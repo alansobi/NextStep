@@ -1,7 +1,6 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -30,10 +29,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +44,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,16 +264,6 @@ private fun HabitProtocolRow(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val checkFill by animateColorAsState(
-        targetValue = if (habit.isCompleted) AccentEmerald else ObsidianBackground,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "habit_check_fill",
-    )
-    val checkBorder by animateColorAsState(
-        targetValue = if (habit.isCompleted) AccentEmerald else BorderStrong,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "habit_check_border",
-    )
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
@@ -286,29 +275,21 @@ private fun HabitProtocolRow(
                 indication = ripple(bounded = true, color = AccentIndigo),
                 onClick = onToggle,
             )
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .testTag("habit_row_${habit.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(checkFill)
-                .border(1.dp, checkBorder, RoundedCornerShape(6.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (habit.isCompleted) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = stringResource(R.string.cd_toggle_protocol),
-                    tint = ObsidianBackground,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
+        Checkbox(
+            checked = habit.isCompleted,
+            onCheckedChange = null,
+            colors = CheckboxDefaults.colors(
+                checkedColor = AccentEmerald,
+                uncheckedColor = TextSecondary,
+                checkmarkColor = ObsidianBackground,
+            ),
+        )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(4.dp))
 
         Text(
             text = habit.title,

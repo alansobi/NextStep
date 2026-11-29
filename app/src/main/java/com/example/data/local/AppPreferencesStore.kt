@@ -18,6 +18,7 @@ data class AppPreferencesSnapshot(
     val hasSeededDefaults: Boolean = false,
     val hasSeededAcademics: Boolean = false,
     val hasSeededFitness: Boolean = false,
+    val hasCleanedDuplicateSeeds: Boolean = false,
     val activeSplitId: Int = -1,
     val vaultPin: String = "1234",
 )
@@ -29,6 +30,7 @@ class AppPreferencesStore(private val context: Context) {
         val HAS_SEEDED_DEFAULTS = booleanPreferencesKey("has_seeded_defaults")
         val HAS_SEEDED_ACADEMICS = booleanPreferencesKey("has_seeded_academics")
         val HAS_SEEDED_FITNESS = booleanPreferencesKey("has_seeded_fitness")
+        val HAS_CLEANED_DUPLICATE_SEEDS = booleanPreferencesKey("has_cleaned_duplicate_seeds")
         val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
         val VAULT_PIN = stringPreferencesKey("vault_pin")
     }
@@ -39,6 +41,7 @@ class AppPreferencesStore(private val context: Context) {
             hasSeededDefaults = prefs[Keys.HAS_SEEDED_DEFAULTS] ?: false,
             hasSeededAcademics = prefs[Keys.HAS_SEEDED_ACADEMICS] ?: false,
             hasSeededFitness = prefs[Keys.HAS_SEEDED_FITNESS] ?: false,
+            hasCleanedDuplicateSeeds = prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] ?: false,
             activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
         )
@@ -62,6 +65,12 @@ class AppPreferencesStore(private val context: Context) {
             if ((prefs[Keys.ACTIVE_SPLIT_ID] ?: -1) <= 0 && defaultSplitId > 0) {
                 prefs[Keys.ACTIVE_SPLIT_ID] = defaultSplitId
             }
+        }
+    }
+
+    suspend fun markDuplicateSeedsCleaned() {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] = true
         }
     }
 

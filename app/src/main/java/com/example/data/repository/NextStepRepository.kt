@@ -16,11 +16,14 @@ import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class NextStepRepository(
     private val dao: NextStepDao,
     private val preferencesStore: AppPreferencesStore,
 ) {
+    private val seedMutex = Mutex()
     val habits: Flow<List<HabitEntity>> = dao.observeHabits()
     val activeDeadlines: Flow<List<DeadlineEntity>> = dao.observeActiveDeadlines()
     val allDeadlines: Flow<List<DeadlineEntity>> = dao.observeAllDeadlines()
@@ -31,7 +34,7 @@ class NextStepRepository(
     val physiqueEntries: Flow<List<PhysiqueEntryEntity>> = dao.observePhysiqueEntries()
     val preferences: Flow<AppPreferencesSnapshot> = preferencesStore.snapshot
 
-    suspend fun ensureSeededDefaults() {
+    suspend fun ensureSeededDefaults() = seedMutex.withLock {
         val snapshot = preferencesStore.snapshot.first()
 
         if (!snapshot.hasSeededDefaults) {
@@ -211,6 +214,125 @@ class NextStepRepository(
             }
 
             preferencesStore.markFitnessSeeded(defaultSplitId)
+        }
+
+        if (!snapshot.hasCleanedDuplicateSeeds) {
+            deduplicateSeededRows(snapshot.activeSplitId)
+            preferencesStore.markDuplicateSeedsCleaned()
+        }
+    }
+
+    private suspend fun deduplicateSeededRows(currentActiveSplitId: Int) {
+        // 1. Deduplicate identical habits
+        val habits = dao.getAllHabitsOnce()
+        habits.groupBy { it.title.trim().lowercase(Locale.US) }.values.forEach { group ->
+            if (group.size > 1) {
+                val keeper = group.minByOrNull { it.id } ?: return@forEach
+                val anyCompleted = group.any { it.isCompleted }
+                if (anyCompleted && !keeper.isCompleted) {
+                    dao.updateHabitCompletion(id = keeper.id, isCompleted = true)
+                }
+                group.filter { it.id != keeper.id }.forEach { dup ->
+                    dao.deleteHabitById(dup.id)
+                }
+            }
+        }
+
+        // 2. Deduplicate identical deadlines
+        val deadlines = dao.getAllDeadlinesOnce()
+        deadlines.groupBy {
+            Triple(
+                it.title.trim().lowercase(Locale.US),
+                it.category,
+                it.courseCode.trim().lowercase(Locale.US),
+            )
+        }.values.forEach { group ->
+            if (group.size > 1) {
+                val keeper = group.minByOrNull { it.id } ?: return@forEach
+                val anyCompleted = group.any { it.isCompleted }
+                if (anyCompleted && !keeper.isCompleted) {
+                    dao.setDeadlineCompleted(
+                        id = keeper.id,
+                        isCompleted = true,
+                        completedAtEpochMs = group.firstNotNullOfOrNull { it.completedAtEpochMs }
+                            ?: System.currentTimeMillis(),
+                    )
+                }
+                group.filter { it.id != keeper.id }.forEach { dup ->
+                    dao.deleteDeadlineById(dup.id)
+                }
+            }
+        }
+
+        // 3. Deduplicate identical ungraduated self-paced courses
+        val courses = dao.getAllSelfPacedCoursesOnce()
+        courses.filter { !it.isGraduated }
+            .groupBy { it.title.trim().lowercase(Locale.US) to it.source.trim().lowercase(Locale.US) }
+            .values
+            .forEach { group ->
+                if (group.size > 1) {
+                    val keeper = group.maxWithOrNull(
+                        compareBy<SelfPacedCourseEntity> { it.completedModules }
+                            .thenBy { it.totalLoggedSeconds }
+                            .thenByDescending { it.id },
+                    ) ?: return@forEach
+                    group.filter { it.id != keeper.id }.forEach { dup ->
+                        dao.deleteSelfPacedCourseById(dup.id)
+                    }
+                }
+            }
+
+        // 4. Deduplicate workout splits and their exercises
+        val splits = dao.getAllWorkoutSplitsOnce()
+        splits.groupBy { it.name.trim().lowercase(Locale.US) }.values.forEach { group ->
+            if (group.size > 1) {
+                val keeper = group.firstOrNull { it.id == currentActiveSplitId }
+                    ?: group.minByOrNull { it.id }
+                    ?: return@forEach
+                val allExercises = dao.getAllWorkoutExercisesOnce()
+                val keeperExerciseNames = allExercises
+                    .filter { it.splitId == keeper.id }
+                    .map { it.name.trim().lowercase(Locale.US) }
+                    .toMutableSet()
+
+                group.filter { it.id != keeper.id }.forEach { dupSplit ->
+                    allExercises
+                        .filter { it.splitId == dupSplit.id }
+                        .forEach { ex ->
+                            val normName = ex.name.trim().lowercase(Locale.US)
+                            if (keeperExerciseNames.contains(normName)) {
+                                dao.deleteExerciseById(ex.id)
+                            } else {
+                                dao.reassignExerciseSplit(ex.id, keeper.id)
+                                keeperExerciseNames.add(normName)
+                            }
+                        }
+                    dao.deleteWorkoutSplitById(dupSplit.id)
+                }
+            }
+        }
+
+        // Also deduplicate exercises with identical (splitId, name)
+        val remainingExercises = dao.getAllWorkoutExercisesOnce()
+        remainingExercises
+            .groupBy { it.splitId to it.name.trim().lowercase(Locale.US) }
+            .values
+            .forEach { group ->
+                if (group.size > 1) {
+                    val keeper = group.maxWithOrNull(
+                        compareBy<WorkoutExerciseEntity> { it.completedSetsMask != 0 }
+                            .thenByDescending { it.id },
+                    ) ?: return@forEach
+                    group.filter { it.id != keeper.id }.forEach { dup ->
+                        dao.deleteExerciseById(dup.id)
+                    }
+                }
+            }
+
+        // Ensure activeSplitId points to a valid remaining split
+        val remainingSplits = dao.getAllWorkoutSplitsOnce()
+        if (remainingSplits.isNotEmpty() && remainingSplits.none { it.id == currentActiveSplitId }) {
+            preferencesStore.setActiveSplitId(remainingSplits.first().id)
         }
     }
 

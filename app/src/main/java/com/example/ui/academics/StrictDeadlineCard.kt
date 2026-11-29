@@ -1,12 +1,7 @@
 package com.example.ui.academics
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,16 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -133,16 +122,6 @@ fun StrictDeadlineCard(
         else -> AccentIndigoLight
     }
 
-    val checkboxFill by animateColorAsState(
-        targetValue = if (isChecked) AccentEmerald else ObsidianBackground,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "deadline_checkbox_fill",
-    )
-    val checkboxBorder by animateColorAsState(
-        targetValue = if (isChecked) AccentEmerald else stripeColor.copy(alpha = 0.8f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "deadline_checkbox_border",
-    )
     val checkDescription = stringResource(R.string.cd_complete_deadline)
 
     Row(
@@ -174,44 +153,23 @@ fun StrictDeadlineCard(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 6.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.Top,
+                .padding(start = 4.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val checkInteraction = remember { MutableInteractionSource() }
-            Box(
+            Checkbox(
+                checked = isChecked,
+                onCheckedChange = { onToggleComplete() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = AccentEmerald,
+                    uncheckedColor = TextSecondary,
+                    checkmarkColor = ObsidianBackground,
+                ),
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
                     .semantics { contentDescription = checkDescription }
-                    .clickable(
-                        interactionSource = checkInteraction,
-                        indication = ripple(bounded = true, color = AccentEmerald),
-                        role = Role.Checkbox,
-                        onClick = onToggleComplete,
-                    )
                     .testTag("complete_deadline_${item.id}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(checkboxFill)
-                        .border(1.5.dp, checkboxBorder, RoundedCornerShape(6.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isChecked) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = ObsidianBackground,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-            }
+            )
 
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(2.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(

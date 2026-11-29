@@ -12,6 +12,9 @@ interface NextStepDao {
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC")
     fun observeHabits(): Flow<List<HabitEntity>>
 
+    @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllHabitsOnce(): List<HabitEntity>
+
     @Query("SELECT COUNT(*) FROM habits")
     suspend fun getHabitCount(): Int
 
@@ -49,8 +52,14 @@ interface NextStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDeadline(deadline: DeadlineEntity)
 
+    @Query("SELECT * FROM deadlines ORDER BY id ASC")
+    suspend fun getAllDeadlinesOnce(): List<DeadlineEntity>
+
     @Query("UPDATE deadlines SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
     suspend fun setDeadlineCompleted(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
+
+    @Query("DELETE FROM deadlines WHERE id = :id")
+    suspend fun deleteDeadlineById(id: Int)
 
     // Self-Paced Velocity Courses
     @Query("SELECT * FROM self_paced_courses WHERE isGraduated = 0 ORDER BY id ASC")
@@ -62,8 +71,14 @@ interface NextStepDao {
     @Query("SELECT * FROM self_paced_courses WHERE id = :id LIMIT 1")
     suspend fun getSelfPacedCourseById(id: Int): SelfPacedCourseEntity?
 
+    @Query("SELECT * FROM self_paced_courses ORDER BY id ASC")
+    suspend fun getAllSelfPacedCoursesOnce(): List<SelfPacedCourseEntity>
+
     @Query("SELECT COUNT(*) FROM self_paced_courses")
     suspend fun getSelfPacedCourseCount(): Int
+
+    @Query("DELETE FROM self_paced_courses WHERE id = :id")
+    suspend fun deleteSelfPacedCourseById(id: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSelfPacedCourse(course: SelfPacedCourseEntity)
@@ -127,6 +142,18 @@ interface NextStepDao {
 
     @Query("UPDATE workout_exercises SET completedSetsMask = 0 WHERE splitId = :splitId")
     suspend fun resetSplitSets(splitId: Int)
+
+    @Query("SELECT * FROM workout_splits ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllWorkoutSplitsOnce(): List<WorkoutSplitEntity>
+
+    @Query("SELECT * FROM workout_exercises ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllWorkoutExercisesOnce(): List<WorkoutExerciseEntity>
+
+    @Query("DELETE FROM workout_splits WHERE id = :id")
+    suspend fun deleteWorkoutSplitById(id: Int)
+
+    @Query("UPDATE workout_exercises SET splitId = :newSplitId WHERE id = :exerciseId")
+    suspend fun reassignExerciseSplit(exerciseId: Int, newSplitId: Int)
 
     @Query("DELETE FROM workout_exercises WHERE id = :id")
     suspend fun deleteExerciseById(id: Int)
