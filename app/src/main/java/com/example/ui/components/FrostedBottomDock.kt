@@ -13,17 +13,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -39,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.navigation.NextStepTab
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoMuted
@@ -149,5 +156,132 @@ fun FrostedBottomDock(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun FrostedNavigationRail(
+    selectedTab: NextStepTab,
+    onTabSelected: (NextStepTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val railBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(
+                ElevatedSurface.copy(alpha = 0.94f),
+                ObsidianBackground.copy(alpha = 0.96f),
+            ),
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(railBrush),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(96.dp)
+                .fillMaxHeight()
+                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
+                .padding(horizontal = 10.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(AccentIndigo),
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    ),
+                    color = TextPrimary,
+                    maxLines = 1,
+                )
+            }
+
+            NextStepTab.entries.forEach { tab ->
+                val isSelected = tab == selectedTab
+                val label = stringResource(id = tab.labelRes)
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) TextPrimary else TextSecondary,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "rail_item_color",
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (isSelected) AccentIndigo else TextSecondary,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "rail_icon_tint",
+                )
+                val pillBackground by animateColorAsState(
+                    targetValue = if (isSelected) AccentIndigoMuted else ObsidianBackground.copy(alpha = 0f),
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "rail_pill_bg",
+                )
+
+                val interactionSource = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pillBackground)
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    color = AccentIndigo.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = { onTabSelected(tab) },
+                        )
+                        .padding(vertical = 10.dp, horizontal = 6.dp)
+                        .testTag(tab.testTag),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
+                            contentDescription = label,
+                            tint = iconTint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        VerticalDivider(thickness = 1.dp, color = BorderHairline)
     }
 }

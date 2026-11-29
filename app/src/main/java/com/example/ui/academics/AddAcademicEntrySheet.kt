@@ -97,6 +97,7 @@ fun AddAcademicEntrySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = 560.dp,
         containerColor = ElevatedSurface,
         contentColor = TextPrimary,
         scrimColor = Color.Black.copy(alpha = 0.72f),

@@ -41,6 +41,13 @@
     <string name="course_graduate_trophy">Graduate to Trophy Room</string>
     <string name="course_graduate_manual">Finish</string>
     <string name="course_hours_logged">%1$s logged</string>
+    <string name="academics_stat_active">ACTIVE</string>
+    <string name="academics_stat_alerts">ALERTS</string>
+    <string name="academics_stat_next">NEXT DUE</string>
+    <string name="academics_stat_courses">COURSES</string>
+    <string name="academics_stat_logged">LOGGED</string>
+    <string name="academics_stat_avg">AVG PROGRESS</string>
+    <string name="academics_stat_none">—</string>
 
     <!-- Slide-up Add Modal -->
     <string name="modal_add_deadline_title">New Strict Deadline</string>

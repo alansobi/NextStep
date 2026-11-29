@@ -6,14 +6,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -37,13 +38,13 @@ import com.example.data.repository.NextStepRepository
 import com.example.ui.academics.AcademicsScreen
 import com.example.ui.academics.AcademicsViewModel
 import com.example.ui.components.FrostedBottomDock
+import com.example.ui.components.FrostedNavigationRail
 import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
 import com.example.ui.navigation.TodayRoute
 import com.example.ui.navigation.VaultGoalsRoute
 import com.example.ui.placeholders.PlaceholderTabScreen
-import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.NextStepTheme
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.today.TodayScreen
@@ -96,75 +97,91 @@ fun NextStepApp(
         factory = AcademicsViewModel.factory(repository),
     )
 
+    val navigateToTab: (NextStepTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianBackground),
-        contentAlignment = Alignment.TopCenter,
     ) {
-        val isWideViewport = maxWidth > 520.dp
+        val useNavigationRail = maxWidth >= 600.dp
 
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .then(
-                    if (isWideViewport) {
-                        Modifier
-                            .widthIn(max = 480.dp)
-                            .fillMaxWidth()
-                            .border(width = 1.dp, color = BorderHairline)
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useNavigationRail) {
+                FrostedNavigationRail(
+                    selectedTab = selectedTab,
+                    onTabSelected = navigateToTab,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Scaffold(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (useNavigationRail) {
+                                Modifier.widthIn(max = 1120.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = if (useNavigationRail) {
+                        WindowInsets.statusBars.union(WindowInsets.navigationBars)
                     } else {
-                        Modifier.fillMaxWidth()
+                        WindowInsets.statusBars
                     },
-                ),
-        ) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets.statusBars,
-                bottomBar = {
-                    FrostedBottomDock(
-                        selectedTab = selectedTab,
-                        onTabSelected = { tab ->
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                    )
-                },
-            ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = TodayRoute,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    composable<TodayRoute> {
-                        TodayScreen(
-                            viewModel = todayViewModel,
-                            contentPadding = innerPadding,
-                        )
-                    }
-                    composable<AcademicsRoute> {
-                        AcademicsScreen(
-                            viewModel = academicsViewModel,
-                            contentPadding = innerPadding,
-                        )
-                    }
-                    composable<FitnessRoute> {
-                        PlaceholderTabScreen(
-                            title = stringResource(R.string.tab_fitness),
-                            contentPadding = innerPadding,
-                        )
-                    }
-                    composable<VaultGoalsRoute> {
-                        PlaceholderTabScreen(
-                            title = stringResource(R.string.tab_vault_goals),
-                            contentPadding = innerPadding,
-                        )
+                    bottomBar = {
+                        if (!useNavigationRail) {
+                            FrostedBottomDock(
+                                selectedTab = selectedTab,
+                                onTabSelected = navigateToTab,
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = TodayRoute,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        composable<TodayRoute> {
+                            TodayScreen(
+                                viewModel = todayViewModel,
+                                contentPadding = innerPadding,
+                            )
+                        }
+                        composable<AcademicsRoute> {
+                            AcademicsScreen(
+                                viewModel = academicsViewModel,
+                                contentPadding = innerPadding,
+                            )
+                        }
+                        composable<FitnessRoute> {
+                            PlaceholderTabScreen(
+                                title = stringResource(R.string.tab_fitness),
+                                contentPadding = innerPadding,
+                            )
+                        }
+                        composable<VaultGoalsRoute> {
+                            PlaceholderTabScreen(
+                                title = stringResource(R.string.tab_vault_goals),
+                                contentPadding = innerPadding,
+                            )
+                        }
                     }
                 }
             }

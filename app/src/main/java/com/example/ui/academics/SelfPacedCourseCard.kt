@@ -37,19 +37,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentRose
+import com.example.ui.theme.AccentRoseMuted
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentSkyMuted
+import com.example.ui.theme.AccentViolet
+import com.example.ui.theme.AccentVioletMuted
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
-import com.example.ui.theme.SubtleSurface
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
@@ -65,10 +77,19 @@ fun SelfPacedCourseCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
+    val (sourceColor, sourceBg) = when (course.source.lowercase()) {
+        "youtube" -> AccentRose to AccentRoseMuted
+        "coursera" -> AccentSky to AccentSkyMuted
+        "docs" -> AccentEmerald to AccentEmeraldMuted
+        "udemy" -> AccentViolet to AccentVioletMuted
+        "book" -> AccentAmber to AccentAmberMuted
+        else -> AccentIndigoLight to AccentIndigoMuted
+    }
+
     val borderColor by animateColorAsState(
         targetValue = when {
-            course.isStudyTimerRunning -> AccentIndigo.copy(alpha = 0.65f)
-            course.isReadyToGraduate -> AccentEmerald.copy(alpha = 0.6f)
+            course.isStudyTimerRunning -> AccentIndigo.copy(alpha = 0.7f)
+            course.isReadyToGraduate -> AccentEmerald.copy(alpha = 0.65f)
             else -> BorderHairline
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -83,11 +104,29 @@ fun SelfPacedCourseCard(
         label = "course_progress",
     )
 
+    val progressBrush = if (course.isReadyToGraduate) {
+        Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
+    } else {
+        Brush.horizontalGradient(listOf(AccentIndigo, AccentSky))
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            sourceColor.copy(alpha = 0.12f),
+                            sourceColor.copy(alpha = 0f),
+                        ),
+                        center = Offset(32.dp.toPx(), 24.dp.toPx()),
+                        radius = 120.dp.toPx(),
+                    ),
+                )
+            }
             .border(1.dp, borderColor, cardShape)
             .padding(14.dp)
             .testTag("course_card_${course.id}"),
@@ -98,17 +137,25 @@ fun SelfPacedCourseCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(SubtleSurface)
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                        .background(sourceBg)
+                        .border(1.dp, sourceColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(sourceColor),
+                    )
                     Text(
                         text = course.source,
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = TextSecondary,
+                        color = sourceColor,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -127,7 +174,7 @@ fun SelfPacedCourseCard(
                 Text(
                     text = course.ratioLabel,
                     style = TabularMetricTextStyle,
-                    color = if (course.isReadyToGraduate) AccentEmerald else TextPrimary,
+                    color = if (course.isReadyToGraduate) AccentEmerald else AccentSky,
                     modifier = Modifier.testTag("course_ratio_${course.id}"),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -145,15 +192,15 @@ fun SelfPacedCourseCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(BorderHairline),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction = animatedProgress)
                     .fillMaxHeight()
-                    .background(if (course.isReadyToGraduate) AccentEmerald else AccentIndigo),
+                    .background(progressBrush),
             )
         }
 
@@ -170,11 +217,12 @@ fun SelfPacedCourseCard(
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (course.completedModules < course.totalModules) AccentIndigo.copy(alpha = 0.55f) else BorderHairline,
+                    if (course.completedModules < course.totalModules) AccentIndigo.copy(alpha = 0.6f) else BorderHairline,
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ObsidianBackground,
-                    contentColor = TextPrimary,
+                    containerColor = AccentIndigoMuted,
+                    contentColor = AccentIndigoLight,
+                    disabledContainerColor = ObsidianBackground,
                     disabledContentColor = TextTertiary,
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -193,11 +241,11 @@ fun SelfPacedCourseCard(
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (course.isStudyTimerRunning) AccentIndigo else BorderHairline,
+                    if (course.isStudyTimerRunning) AccentIndigo else AccentSky.copy(alpha = 0.35f),
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = if (course.isStudyTimerRunning) AccentIndigoMuted else ObsidianBackground,
-                    contentColor = if (course.isStudyTimerRunning) TextPrimary else TextSecondary,
+                    contentColor = if (course.isStudyTimerRunning) TextPrimary else AccentSky,
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
@@ -210,7 +258,7 @@ fun SelfPacedCourseCard(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(AccentIndigo),
+                            .background(AccentEmerald),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
@@ -241,10 +289,10 @@ fun SelfPacedCourseCard(
                 OutlinedButton(
                     onClick = onGraduate,
                     shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, BorderHairline),
+                    border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.35f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = ObsidianBackground,
-                        contentColor = TextSecondary,
+                        contentColor = AccentEmerald,
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
