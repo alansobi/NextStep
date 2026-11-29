@@ -34,6 +34,8 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.NextStepDatabase
 import com.example.data.repository.NextStepRepository
+import com.example.ui.academics.AcademicsScreen
+import com.example.ui.academics.AcademicsViewModel
 import com.example.ui.components.FrostedBottomDock
 import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.FitnessRoute
@@ -90,6 +92,9 @@ fun NextStepApp(
     val todayViewModel: TodayViewModel = viewModel(
         factory = TodayViewModel.factory(repository),
     )
+    val academicsViewModel: AcademicsViewModel = viewModel(
+        factory = AcademicsViewModel.factory(repository),
+    )
 
     BoxWithConstraints(
         modifier = Modifier
@@ -144,8 +149,8 @@ fun NextStepApp(
                         )
                     }
                     composable<AcademicsRoute> {
-                        PlaceholderTabScreen(
-                            title = stringResource(R.string.tab_academics),
+                        AcademicsScreen(
+                            viewModel = academicsViewModel,
                             contentPadding = innerPadding,
                         )
                     }

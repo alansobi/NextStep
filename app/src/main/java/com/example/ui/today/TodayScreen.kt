@@ -36,10 +36,10 @@ fun TodayScreen(
             )
         }
 
-        uiState.activeDeadline?.let { deadline ->
+        if (uiState.activeAlerts.isNotEmpty()) {
             item(key = "critical_deadline") {
                 CriticalDeadlineBanner(
-                    deadline = deadline,
+                    alerts = uiState.activeAlerts,
                     isCollapsed = uiState.isDeadlineCollapsed,
                     onToggleCollapse = viewModel::toggleDeadlineBanner,
                 )

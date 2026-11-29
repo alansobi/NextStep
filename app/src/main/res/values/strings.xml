@@ -5,7 +5,10 @@
     <string name="tab_academics">Academics</string>
     <string name="tab_fitness">Fitness</string>
     <string name="tab_vault_goals">Vault &amp; Goals</string>
+
+    <!-- Today Command Center -->
     <string name="section_critical_deadline">CRITICAL DEADLINE</string>
+    <string name="section_critical_deadlines_count">CRITICAL DEADLINES · %1$d</string>
     <string name="section_daily_protocol">DAILY EXECUTION PROTOCOL</string>
     <string name="action_reset_cycle">Reset Cycle</string>
     <string name="placeholder_new_protocol">New daily protocol item…</string>
@@ -18,4 +21,50 @@
     <string name="cd_cancel_add_protocol">Cancel adding protocol</string>
     <string name="cd_toggle_protocol">Toggle protocol completion</string>
     <string name="cd_completion_ring">Daily completion progress</string>
+
+    <!-- Academics Tab -->
+    <string name="academics_segment_deadlines">Strict Deadlines</string>
+    <string name="academics_segment_velocity">Self-Paced Velocity</string>
+    <string name="academics_add_entry">Add</string>
+    <string name="cd_add_academic_entry">Add academic entry</string>
+    <string name="cd_complete_deadline">Mark deadline complete</string>
+    <string name="empty_deadlines_message">No active deadlines. Tap + Add to schedule an exam, assignment, or course.</string>
+    <string name="empty_courses_message">No active self-paced courses. Tap + Add to track a playlist or skill track.</string>
+    <string name="category_exam">Exam</string>
+    <string name="category_assignment">Assignment</string>
+    <string name="category_certified_course">Certified Course</string>
+    <string name="deadline_overdue">OVERDUE</string>
+    <string name="deadline_alert_lead">Alert %1$dd prior</string>
+    <string name="deadline_warning_active">ALERT ACTIVE</string>
+    <string name="course_increment_plus_one">+1</string>
+    <string name="course_study_start">Study</string>
+    <string name="course_graduate_trophy">Graduate to Trophy Room</string>
+    <string name="course_graduate_manual">Finish</string>
+    <string name="course_hours_logged">%1$s logged</string>
+
+    <!-- Slide-up Add Modal -->
+    <string name="modal_add_deadline_title">New Strict Deadline</string>
+    <string name="modal_add_course_title">New Self-Paced Course</string>
+    <string name="field_title_deadline">Title</string>
+    <string name="placeholder_title_deadline">e.g. Algorithms Final Exam</string>
+    <string name="field_course_code">Course Tag (Optional)</string>
+    <string name="placeholder_course_code">e.g. CS 301</string>
+    <string name="field_category">Category</string>
+    <string name="field_due_date_time">Due Date &amp; Time</string>
+    <string name="field_alert_lead_time">Alert Lead Time (Days Prior)</string>
+    <string name="preset_24h">+24h</string>
+    <string name="preset_48h">+48h</string>
+    <string name="preset_3d">+3d</string>
+    <string name="preset_7d">+7d</string>
+    <string name="action_pick_date">Date</string>
+    <string name="action_pick_time">Time</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="field_course_title">Course Title</string>
+    <string name="placeholder_course_title">e.g. Rust Systems Programming</string>
+    <string name="field_source">Source</string>
+    <string name="field_total_modules">Total Modules / Videos</string>
+    <string name="field_completed_modules">Completed Modules</string>
+    <string name="field_hours_logged">Hours Logged</string>
+    <string name="action_save_entry">Save Entry</string>
 </resources>

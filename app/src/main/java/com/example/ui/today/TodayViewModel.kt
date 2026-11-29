@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppPreferencesSnapshot
+import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.HabitEntity
 import com.example.data.repository.NextStepRepository
+import com.example.util.AcademicFormatters
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,18 +32,21 @@ class TodayViewModel(
     )
 
     private val draftState = MutableStateFlow(DraftState())
+    private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
 
     val uiState: StateFlow<TodayUiState> = combine(
         repository.habits,
         repository.activeDeadlines,
         repository.preferences,
         draftState,
-    ) { habits, deadlines, prefs, draft ->
+        tickerNowMs,
+    ) { habits, deadlines, prefs, draft, nowMs ->
         buildUiState(
             habits = habits,
             deadlines = deadlines,
             prefs = prefs,
             draft = draft,
+            nowMs = nowMs,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -52,6 +58,12 @@ class TodayViewModel(
         viewModelScope.launch {
             repository.ensureSeededDefaults()
         }
+        viewModelScope.launch {
+            while (true) {
+                delay(30_000L)
+                tickerNowMs.value = System.currentTimeMillis()
+            }
+        }
     }
 
     private fun buildUiState(
@@ -59,19 +71,41 @@ class TodayViewModel(
         deadlines: List<DeadlineEntity>,
         prefs: AppPreferencesSnapshot,
         draft: DraftState,
+        nowMs: Long,
     ): TodayUiState {
         val total = habits.size
         val completed = habits.count { it.isCompleted }
         val fraction = if (total > 0) completed.toFloat() / total.toFloat() else 0f
         val percent = (fraction * 100f).roundToInt()
 
+        val activeAlerts = deadlines
+            .filter { deadline ->
+                !deadline.isCompleted &&
+                    AcademicFormatters.isWithinAlertWindow(
+                        dueAtEpochMs = deadline.dueAtEpochMs,
+                        alertLeadTimeDays = deadline.alertLeadTimeDays,
+                        nowMs = nowMs,
+                    )
+            }
+            .sortedBy { it.dueAtEpochMs }
+            .map { deadline ->
+                CriticalDeadlineAlertUi(
+                    id = deadline.id,
+                    title = deadline.title,
+                    category = DeadlineCategory.fromStorage(deadline.category),
+                    courseCode = deadline.courseCode,
+                    countdownLabel = AcademicFormatters.formatCountdown(deadline.dueAtEpochMs, nowMs),
+                    isOverdue = deadline.dueAtEpochMs <= nowMs,
+                )
+            }
+
         return TodayUiState(
-            dateReadout = formatCurrentDate(System.currentTimeMillis()),
+            dateReadout = formatCurrentDate(nowMs),
             completedCount = completed,
             totalCount = total,
             completionPercent = percent,
             completionFraction = fraction,
-            activeDeadline = deadlines.firstOrNull(),
+            activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
             habits = habits,
             isAddingHabit = draft.isAddingHabit,

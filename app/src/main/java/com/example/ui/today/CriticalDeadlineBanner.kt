@@ -42,9 +42,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.local.DeadlineEntity
+import com.example.data.local.DeadlineCategory
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentRose
@@ -57,11 +58,14 @@ import com.example.ui.theme.TextSecondary
 
 @Composable
 fun CriticalDeadlineBanner(
-    deadline: DeadlineEntity,
+    alerts: List<CriticalDeadlineAlertUi>,
     isCollapsed: Boolean,
     onToggleCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (alerts.isEmpty()) return
+
+    val primaryAlert = alerts.first()
     val shape = RoundedCornerShape(12.dp)
     val glowBorderBrush = remember {
         Brush.linearGradient(
@@ -119,16 +123,21 @@ fun CriticalDeadlineBanner(
                         .background(AccentRose),
                 )
                 Text(
-                    text = stringResource(R.string.section_critical_deadline),
+                    text = if (alerts.size > 1) {
+                        stringResource(R.string.section_critical_deadlines_count, alerts.size)
+                    } else {
+                        stringResource(R.string.section_critical_deadline)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = AccentRose,
                 )
                 if (isCollapsed) {
                     Text(
-                        text = "· ${deadline.title}",
+                        text = "· ${primaryAlert.title}",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -140,14 +149,18 @@ fun CriticalDeadlineBanner(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(AccentAmberMuted)
-                        .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                        .background(if (primaryAlert.isOverdue) AccentRoseMuted else AccentAmberMuted)
+                        .border(
+                            1.dp,
+                            (if (primaryAlert.isOverdue) AccentRose else AccentAmber).copy(alpha = 0.4f),
+                            RoundedCornerShape(6.dp),
+                        )
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = deadline.dueLabel,
+                        text = primaryAlert.countdownLabel,
                         style = TabularMicroTextStyle,
-                        color = AccentAmber,
+                        color = if (primaryAlert.isOverdue) AccentRose else AccentAmber,
                     )
                 }
                 Icon(
@@ -167,35 +180,70 @@ fun CriticalDeadlineBanner(
             exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
-                        tint = AccentAmber,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${deadline.title} — ${deadline.dueLabel}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${deadline.courseCode} · Synced with Academics",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                        )
-                    }
+                alerts.forEach { alert ->
+                    HorizontalDivider(thickness = 1.dp, color = BorderHairline)
+                    AlertBannerRow(alert = alert)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AlertBannerRow(alert: CriticalDeadlineAlertUi) {
+    val categoryLabel = when (alert.category) {
+        DeadlineCategory.EXAM -> stringResource(R.string.category_exam)
+        DeadlineCategory.ASSIGNMENT -> stringResource(R.string.category_assignment)
+        DeadlineCategory.CERTIFIED_COURSE -> stringResource(R.string.category_certified_course)
+    }
+    val subLabel = buildString {
+        if (alert.courseCode.isNotBlank()) {
+            append(alert.courseCode)
+            append(" · ")
+        }
+        append(categoryLabel)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.WarningAmber,
+            contentDescription = null,
+            tint = if (alert.isOverdue) AccentRose else AccentAmber,
+            modifier = Modifier.size(18.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = alert.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(AccentRoseMuted)
+                .border(1.dp, AccentRose.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = alert.countdownLabel,
+                style = TabularMicroTextStyle,
+                color = AccentRose,
+            )
         }
     }
 }

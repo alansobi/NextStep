@@ -1,7 +1,16 @@
 package com.example.ui.today
 
-import com.example.data.local.DeadlineEntity
+import com.example.data.local.DeadlineCategory
 import com.example.data.local.HabitEntity
+
+data class CriticalDeadlineAlertUi(
+    val id: Int,
+    val title: String,
+    val category: DeadlineCategory,
+    val courseCode: String,
+    val countdownLabel: String,
+    val isOverdue: Boolean,
+)
 
 data class TodayUiState(
     val dateReadout: String = "",
@@ -9,7 +18,7 @@ data class TodayUiState(
     val totalCount: Int = 0,
     val completionPercent: Int = 0,
     val completionFraction: Float = 0f,
-    val activeDeadline: DeadlineEntity? = null,
+    val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
     val isDeadlineCollapsed: Boolean = false,
     val habits: List<HabitEntity> = emptyList(),
     val isAddingHabit: Boolean = false,
