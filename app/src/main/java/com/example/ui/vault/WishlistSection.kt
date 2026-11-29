@@ -1,0 +1,332 @@
+package com.example.ui.vault
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.local.WishlistCategory
+import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentAmberMuted
+import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentRose
+import com.example.ui.theme.AccentRoseMuted
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentSkyMuted
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.ElevatedSurface
+import com.example.ui.theme.TabularMicroTextStyle
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
+
+@Composable
+fun WishlistSection(
+    items: List<WishlistItemUi>,
+    activeFilter: WishlistCategory?,
+    isTabletWidth: Boolean,
+    horizontalPad: Dp,
+    onSelectFilter: (WishlistCategory?) -> Unit,
+    onPromoteItem: (WishlistItemUi) -> Unit,
+    onDeleteItem: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val columns = if (isTabletWidth) 2 else 1
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPad),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WishlistFilterChip(
+                label = stringResource(R.string.wishlist_filter_all),
+                selected = activeFilter == null,
+                onClick = { onSelectFilter(null) },
+                modifier = Modifier.testTag("wishlist_filter_all"),
+            )
+            WishlistCategory.entries.forEach { category ->
+                val labelRes = when (category) {
+                    WishlistCategory.BOOK -> R.string.wishlist_cat_book
+                    WishlistCategory.YOUTUBE_COURSE -> R.string.wishlist_cat_youtube
+                    WishlistCategory.BUILD_PROJECT -> R.string.wishlist_cat_project
+                }
+                WishlistFilterChip(
+                    label = stringResource(labelRes),
+                    selected = activeFilter == category,
+                    onClick = { onSelectFilter(category) },
+                    modifier = Modifier.testTag("wishlist_filter_${category.storageValue}"),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = horizontalPad,
+                end = horizontalPad,
+                bottom = 24.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (items.isEmpty()) {
+                item(
+                    key = "empty_wishlist",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    WishlistEmptyCard()
+                }
+            } else {
+                items(
+                    items = items,
+                    key = { "wishlist_${it.id}" },
+                ) { item ->
+                    WishlistItemCard(
+                        item = item,
+                        onPromote = { onPromoteItem(item) },
+                        onDelete = { onDeleteItem(item.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WishlistFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) AccentIndigoMuted else ElevatedSurface)
+            .border(
+                1.dp,
+                if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
+                RoundedCornerShape(10.dp),
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+            color = if (selected) TextPrimary else TextSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun WishlistItemCard(
+    item: WishlistItemUi,
+    onPromote: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val cardShape = RoundedCornerShape(14.dp)
+    val categoryColor = when (item.category) {
+        WishlistCategory.BOOK -> AccentSky
+        WishlistCategory.YOUTUBE_COURSE -> AccentRose
+        WishlistCategory.BUILD_PROJECT -> AccentAmber
+    }
+    val categoryBg = when (item.category) {
+        WishlistCategory.BOOK -> AccentSkyMuted
+        WishlistCategory.YOUTUBE_COURSE -> AccentRoseMuted
+        WishlistCategory.BUILD_PROJECT -> AccentAmberMuted
+    }
+    val categoryLabel = when (item.category) {
+        WishlistCategory.BOOK -> stringResource(R.string.wishlist_cat_book)
+        WishlistCategory.YOUTUBE_COURSE -> stringResource(R.string.wishlist_cat_youtube)
+        WishlistCategory.BUILD_PROJECT -> stringResource(R.string.wishlist_cat_project)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, cardShape)
+            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)
+            .testTag("wishlist_card_${item.id}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(categoryBg)
+                    .border(1.dp, categoryColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(categoryColor),
+                )
+                Text(
+                    text = categoryLabel,
+                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                    color = categoryColor,
+                )
+            }
+
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.testTag("delete_wishlist_${item.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.cd_delete_wishlist),
+                    tint = TextTertiary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+
+        if (item.notes.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = item.notes,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Button(
+            onClick = onPromote,
+            shape = RoundedCornerShape(9.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AccentIndigo,
+                contentColor = TextPrimary,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 8.dp)
+                .heightIn(min = 48.dp)
+                .testTag("promote_wishlist_${item.id}"),
+        ) {
+            Text(
+                text = stringResource(R.string.wishlist_promote_button),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WishlistEmptyCard() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, RoundedCornerShape(14.dp))
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.BookmarkBorder,
+            contentDescription = null,
+            tint = AccentIndigo.copy(alpha = 0.8f),
+            modifier = Modifier.size(28.dp),
+        )
+        Text(
+            text = stringResource(R.string.vault_empty_wishlist),
+            style = MaterialTheme.typography.bodySmall,
+            color = TextTertiary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}

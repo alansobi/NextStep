@@ -132,4 +132,51 @@
     <string name="vault_field_new_pin">New 4-Digit PIN</string>
     <string name="cd_delete_vault_entry">Delete physique entry</string>
     <string name="cd_backspace_pin">Backspace</string>
+
+    <!-- Vault & Goals Tab -->
+    <string name="vault_segment_trophies">Trophy Room</string>
+    <string name="vault_segment_wishlist">Backlog Wishlist</string>
+    <string name="vault_log_milestone">+ Log Milestone</string>
+    <string name="vault_add_wishlist">+ Add Item</string>
+    <string name="vault_empty_trophies">No milestones archived yet. Graduate a course in Academics or tap + Log Milestone.</string>
+    <string name="vault_empty_wishlist">Your backlog queue is empty. Tap + Add Item to queue a book, course, or build project.</string>
+    <string name="trophy_cat_course">Course</string>
+    <string name="trophy_cat_project">Academic Project</string>
+    <string name="trophy_cat_physique">Physique</string>
+    <string name="trophy_cat_skill">Skill</string>
+    <string name="trophy_verified_badge">VERIFIED</string>
+    <string name="wishlist_filter_all">All</string>
+    <string name="wishlist_cat_book">Book</string>
+    <string name="wishlist_cat_youtube">YouTube Course</string>
+    <string name="wishlist_cat_project">Build Project</string>
+    <string name="wishlist_promote_button">Promote to Active</string>
+    <string name="cd_delete_trophy">Delete milestone</string>
+    <string name="cd_delete_wishlist">Delete wishlist item</string>
+
+    <!-- Vault & Goals Modals -->
+    <string name="modal_log_milestone_title">Log Verified Milestone</string>
+    <string name="field_milestone_title">Milestone Title</string>
+    <string name="placeholder_milestone_title">e.g. Distributed Raft Engine</string>
+    <string name="field_completion_date">Completion Date</string>
+    <string name="field_takeaway_notes">Key Takeaway / Notes</string>
+    <string name="placeholder_takeaway_notes">What clicked, metrics achieved, or lessons learned…</string>
+    <string name="action_save_milestone">Save Milestone</string>
+
+    <string name="modal_add_wishlist_title">Add to Backlog Wishlist</string>
+    <string name="field_wishlist_title">Title</string>
+    <string name="placeholder_wishlist_title">e.g. Designing Data-Intensive Apps</string>
+    <string name="field_wishlist_notes">Scope / Notes (Optional)</string>
+    <string name="placeholder_wishlist_notes">Why this matters or target modules…</string>
+    <string name="action_save_wishlist">Add to Queue</string>
+
+    <string name="modal_promote_youtube_title">Promote to Self-Paced Velocity</string>
+    <string name="modal_promote_project_title">Schedule Build Project</string>
+    <string name="promote_target_due">Target Completion Date &amp; Time</string>
+    <string name="preset_14d">+14d</string>
+    <string name="action_promote_course">Move to Velocity</string>
+    <string name="action_promote_project">Add to Strict Deadlines</string>
+
+    <string name="feedback_promoted_book">Added \"Read: %1$s\" to Daily Execution Protocol</string>
+    <string name="feedback_promoted_youtube">Moved \"%1$s\" to Self-Paced Velocity</string>
+    <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
 </resources>

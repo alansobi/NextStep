@@ -9,8 +9,13 @@ import com.example.data.local.NextStepDao
 import com.example.data.local.PhysiqueEntryEntity
 import com.example.data.local.SelfPacedCourseEntity
 import com.example.data.local.SleepLogEntity
+import com.example.data.local.TrophyCategory
+import com.example.data.local.TrophyEntity
+import com.example.data.local.WishlistCategory
+import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
+import com.example.util.AcademicFormatters
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -32,6 +37,8 @@ class NextStepRepository(
     val workoutExercises: Flow<List<WorkoutExerciseEntity>> = dao.observeWorkoutExercises()
     val sleepLogs: Flow<List<SleepLogEntity>> = dao.observeSleepLogs()
     val physiqueEntries: Flow<List<PhysiqueEntryEntity>> = dao.observePhysiqueEntries()
+    val trophies: Flow<List<TrophyEntity>> = dao.observeTrophies()
+    val wishlistItems: Flow<List<WishlistItemEntity>> = dao.observeWishlistItems()
     val preferences: Flow<AppPreferencesSnapshot> = preferencesStore.snapshot
 
     suspend fun ensureSeededDefaults() = seedMutex.withLock {
@@ -216,6 +223,53 @@ class NextStepRepository(
             preferencesStore.markFitnessSeeded(defaultSplitId)
         }
 
+        if (!snapshot.hasSeededVault) {
+            val nowMs = System.currentTimeMillis()
+            if (dao.getTrophyCount() == 0) {
+                dao.insertTrophies(
+                    listOf(
+                        TrophyEntity(
+                            title = "CS50x Introduction to Computer Science",
+                            category = TrophyCategory.COURSE.storageValue,
+                            completedAtEpochMs = nowMs - 24L * 86_400_000L,
+                            takeawayNotes = "Completed C memory management, SQL indexing, and backend architecture.",
+                        ),
+                        TrophyEntity(
+                            title = "Campus Route Optimizer CLI",
+                            category = TrophyCategory.ACADEMIC_PROJECT.storageValue,
+                            completedAtEpochMs = nowMs - 11L * 86_400_000L,
+                            takeawayNotes = "Built Dijkstra pathfinding over campus graph in Kotlin with <4ms lookup.",
+                        ),
+                    ),
+                )
+            }
+            if (dao.getWishlistCount() == 0) {
+                dao.insertWishlistItems(
+                    listOf(
+                        WishlistItemEntity(
+                            title = "Designing Data-Intensive Applications",
+                            category = WishlistCategory.BOOK.storageValue,
+                            notes = "Replication, partitioning, and distributed consensus fundamentals.",
+                            createdAtEpochMs = nowMs - 3L * 3_600_000L,
+                        ),
+                        WishlistItemEntity(
+                            title = "Jetpack Compose Canvas & Shaders",
+                            category = WishlistCategory.YOUTUBE_COURSE.storageValue,
+                            notes = "Custom DrawScope telemetry graphs and spring micro-interactions.",
+                            createdAtEpochMs = nowMs - 2L * 3_600_000L,
+                        ),
+                        WishlistItemEntity(
+                            title = "Offline Markdown Note Engine",
+                            category = WishlistCategory.BUILD_PROJECT.storageValue,
+                            notes = "Local-first AST parser with bidirectional wiki-links.",
+                            createdAtEpochMs = nowMs - 1L * 3_600_000L,
+                        ),
+                    ),
+                )
+            }
+            preferencesStore.markVaultSeeded()
+        }
+
         if (!snapshot.hasCleanedDuplicateSeeds) {
             deduplicateSeededRows(snapshot.activeSplitId)
             preferencesStore.markDuplicateSeedsCleaned()
@@ -389,11 +443,35 @@ class NextStepRepository(
     }
 
     suspend fun toggleDeadlineCompleted(deadlineId: Int, targetCompleted: Boolean) {
+        val nowMs = System.currentTimeMillis()
         dao.setDeadlineCompleted(
             id = deadlineId,
             isCompleted = targetCompleted,
-            completedAtEpochMs = if (targetCompleted) System.currentTimeMillis() else null,
+            completedAtEpochMs = if (targetCompleted) nowMs else null,
         )
+
+        if (targetCompleted) {
+            val deadline = dao.getDeadlineById(deadlineId) ?: return
+            if (DeadlineCategory.fromStorage(deadline.category) == DeadlineCategory.CERTIFIED_COURSE) {
+                val sourceRef = "deadline_$deadlineId"
+                if (dao.getTrophyBySourceRef(sourceRef) == null) {
+                    val note = if (deadline.courseCode.isNotBlank()) {
+                        "Certified course completed · ${deadline.courseCode}"
+                    } else {
+                        "Certified course completed"
+                    }
+                    dao.insertTrophy(
+                        TrophyEntity(
+                            title = deadline.title,
+                            category = TrophyCategory.COURSE.storageValue,
+                            completedAtEpochMs = nowMs,
+                            takeawayNotes = note,
+                            sourceRef = sourceRef,
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     // Self-Paced Velocity
@@ -463,11 +541,27 @@ class NextStepRepository(
         } else {
             0L
         }
+        val finalSeconds = course.totalLoggedSeconds + deltaSeconds
         dao.graduateCourse(
             id = courseId,
             graduatedAtEpochMs = nowMs,
-            totalLoggedSeconds = course.totalLoggedSeconds + deltaSeconds,
+            totalLoggedSeconds = finalSeconds,
         )
+
+        val sourceRef = "course_$courseId"
+        if (dao.getTrophyBySourceRef(sourceRef) == null) {
+            val hoursLabel = AcademicFormatters.formatHoursLogged(finalSeconds)
+            val note = "${course.completedModules}/${course.totalModules} modules · $hoursLabel (${course.source})"
+            dao.insertTrophy(
+                TrophyEntity(
+                    title = course.title,
+                    category = TrophyCategory.COURSE.storageValue,
+                    completedAtEpochMs = nowMs,
+                    takeawayNotes = note,
+                    sourceRef = sourceRef,
+                ),
+            )
+        }
     }
 
     // Fitness: Splits & Exercises
@@ -560,5 +654,106 @@ class NextStepRepository(
 
     suspend fun updateVaultPin(newPin: String) {
         preferencesStore.setVaultPin(newPin)
+    }
+
+    // Vault & Goals: Trophy Room
+    suspend fun addTrophy(
+        title: String,
+        category: TrophyCategory,
+        completedAtEpochMs: Long,
+        takeawayNotes: String,
+    ) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        dao.insertTrophy(
+            TrophyEntity(
+                title = trimmed,
+                category = category.storageValue,
+                completedAtEpochMs = completedAtEpochMs,
+                takeawayNotes = takeawayNotes.trim(),
+            ),
+        )
+    }
+
+    suspend fun deleteTrophy(id: Int) {
+        dao.deleteTrophyById(id)
+    }
+
+    // Vault & Goals: Backlog Wishlist & Promotion Pipelines
+    suspend fun addWishlistItem(
+        title: String,
+        category: WishlistCategory,
+        notes: String,
+    ) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        dao.insertWishlistItem(
+            WishlistItemEntity(
+                title = trimmed,
+                category = category.storageValue,
+                notes = notes.trim(),
+                createdAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun deleteWishlistItem(id: Int) {
+        dao.deleteWishlistItemById(id)
+    }
+
+    suspend fun promoteBookWishlistItem(itemId: Int): String? {
+        val item = dao.getWishlistItemById(itemId) ?: return null
+        val habitTitle = "Read: ${item.title}"
+        val nextSortOrder = dao.getMaxHabitSortOrder() + 1
+        dao.insertHabit(
+            HabitEntity(
+                title = habitTitle,
+                isCompleted = false,
+                sortOrder = nextSortOrder,
+            ),
+        )
+        dao.deleteWishlistItemById(itemId)
+        return item.title
+    }
+
+    suspend fun promoteYouTubeWishlistItem(
+        itemId: Int,
+        totalModules: Int,
+        initialHoursLogged: Double,
+    ): String? {
+        val item = dao.getWishlistItemById(itemId) ?: return null
+        val safeTotal = totalModules.coerceIn(1, 999)
+        val safeSeconds = (initialHoursLogged.coerceAtLeast(0.0) * 3600.0).toLong()
+        dao.insertSelfPacedCourse(
+            SelfPacedCourseEntity(
+                title = item.title,
+                source = "YouTube",
+                totalModules = safeTotal,
+                completedModules = 0,
+                totalLoggedSeconds = safeSeconds,
+            ),
+        )
+        dao.deleteWishlistItemById(itemId)
+        return item.title
+    }
+
+    suspend fun promoteBuildProjectWishlistItem(
+        itemId: Int,
+        dueAtEpochMs: Long,
+        alertLeadTimeDays: Int,
+    ): String? {
+        val item = dao.getWishlistItemById(itemId) ?: return null
+        dao.insertDeadline(
+            DeadlineEntity(
+                title = item.title,
+                category = DeadlineCategory.ASSIGNMENT.storageValue,
+                courseCode = "Project",
+                dueAtEpochMs = dueAtEpochMs,
+                alertLeadTimeDays = alertLeadTimeDays.coerceIn(1, 30),
+                isCompleted = false,
+            ),
+        )
+        dao.deleteWishlistItemById(itemId)
+        return item.title
     }
 }

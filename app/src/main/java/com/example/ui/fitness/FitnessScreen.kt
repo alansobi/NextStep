@@ -1,6 +1,11 @@
 package com.example.ui.fitness
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,6 +71,7 @@ fun FitnessScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 52.dp)
                     .padding(horizontal = horizontalPad),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -96,63 +102,72 @@ fun FitnessScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            when (uiState.activeSubTab) {
-                FitnessSubTab.WORKOUT -> {
-                    WorkoutSection(
-                        splits = uiState.splits,
-                        activeSplitId = uiState.activeSplitId,
-                        exercises = uiState.exercises,
-                        isTabletWidth = isTabletWidth,
-                        horizontalPad = horizontalPad,
-                        onSelectSplit = viewModel::selectSplit,
-                        onOpenAddSplit = viewModel::openAddSplitDialog,
-                        onOpenAddExercise = viewModel::openAddExerciseModal,
-                        onResetSets = viewModel::resetActiveSplitSets,
-                        onToggleSet = viewModel::toggleExerciseSet,
-                        onDeleteExercise = viewModel::deleteExercise,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            AnimatedContent(
+                targetState = uiState.activeSubTab,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                },
+                modifier = Modifier.weight(1f),
+                label = "fitness_subtab_content",
+            ) { subTab ->
+                when (subTab) {
+                    FitnessSubTab.WORKOUT -> {
+                        WorkoutSection(
+                            splits = uiState.splits,
+                            activeSplitId = uiState.activeSplitId,
+                            exercises = uiState.exercises,
+                            isTabletWidth = isTabletWidth,
+                            horizontalPad = horizontalPad,
+                            onSelectSplit = viewModel::selectSplit,
+                            onOpenAddSplit = viewModel::openAddSplitDialog,
+                            onOpenAddExercise = viewModel::openAddExerciseModal,
+                            onResetSets = viewModel::resetActiveSplitSets,
+                            onToggleSet = viewModel::toggleExerciseSet,
+                            onDeleteExercise = viewModel::deleteExercise,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
-                FitnessSubTab.RECOVERY -> {
-                    RecoverySection(
-                        draftHours = uiState.sleepDraftHours,
-                        todayLogged = uiState.sleepTodayLogged,
-                        last7Days = uiState.sleepLast7Days,
-                        averageLabel = uiState.sleepAverageLabel,
-                        isTabletWidth = isTabletWidth,
-                        horizontalPad = horizontalPad,
-                        onStepHours = viewModel::stepSleepHours,
-                        onSaveSleep = viewModel::saveTodaySleep,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                    FitnessSubTab.RECOVERY -> {
+                        RecoverySection(
+                            draftHours = uiState.sleepDraftHours,
+                            todayLogged = uiState.sleepTodayLogged,
+                            last7Days = uiState.sleepLast7Days,
+                            averageLabel = uiState.sleepAverageLabel,
+                            isTabletWidth = isTabletWidth,
+                            horizontalPad = horizontalPad,
+                            onStepHours = viewModel::stepSleepHours,
+                            onSaveSleep = viewModel::saveTodaySleep,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
-                FitnessSubTab.PHYSIQUE_VAULT -> {
-                    PhysiqueVaultSection(
-                        uiState = uiState,
-                        isTabletWidth = isTabletWidth,
-                        horizontalPad = horizontalPad,
-                        onAppendPinDigit = viewModel::appendPinDigit,
-                        onBackspacePin = viewModel::backspacePinDigit,
-                        onLockVault = viewModel::lockVault,
-                        onOpenUpdatePin = viewModel::openUpdatePinDialog,
-                        onCloseUpdatePin = viewModel::closeUpdatePinDialog,
-                        onNewPinDraftChange = viewModel::updateNewPinDraft,
-                        onSubmitNewPin = viewModel::submitNewPin,
-                        onToggleCompareMode = viewModel::toggleCompareMode,
-                        onSelectLeftCompare = viewModel::selectLeftCompareEntry,
-                        onSelectRightCompare = viewModel::selectRightCompareEntry,
-                        onOpenAddPhoto = viewModel::openAddVaultPhotoModal,
-                        onCloseAddPhoto = viewModel::closeAddVaultPhotoModal,
-                        onPhotoDataUrlReady = viewModel::updateVaultPhotoDataUrl,
-                        onPhotoDateSelected = viewModel::updateVaultPhotoDateMillis,
-                        onWeightDraftChange = viewModel::updateVaultWeightDraft,
-                        onNotesDraftChange = viewModel::updateVaultNotesDraft,
-                        onSubmitVaultPhoto = viewModel::submitVaultPhotoEntry,
-                        onDeletePhysiqueEntry = viewModel::deletePhysiqueEntry,
-                        modifier = Modifier.weight(1f),
-                    )
+                    FitnessSubTab.PHYSIQUE_VAULT -> {
+                        PhysiqueVaultSection(
+                            uiState = uiState,
+                            isTabletWidth = isTabletWidth,
+                            horizontalPad = horizontalPad,
+                            onAppendPinDigit = viewModel::appendPinDigit,
+                            onBackspacePin = viewModel::backspacePinDigit,
+                            onLockVault = viewModel::lockVault,
+                            onOpenUpdatePin = viewModel::openUpdatePinDialog,
+                            onCloseUpdatePin = viewModel::closeUpdatePinDialog,
+                            onNewPinDraftChange = viewModel::updateNewPinDraft,
+                            onSubmitNewPin = viewModel::submitNewPin,
+                            onToggleCompareMode = viewModel::toggleCompareMode,
+                            onSelectLeftCompare = viewModel::selectLeftCompareEntry,
+                            onSelectRightCompare = viewModel::selectRightCompareEntry,
+                            onOpenAddPhoto = viewModel::openAddVaultPhotoModal,
+                            onCloseAddPhoto = viewModel::closeAddVaultPhotoModal,
+                            onPhotoDataUrlReady = viewModel::updateVaultPhotoDataUrl,
+                            onPhotoDateSelected = viewModel::updateVaultPhotoDateMillis,
+                            onWeightDraftChange = viewModel::updateVaultWeightDraft,
+                            onNotesDraftChange = viewModel::updateVaultNotesDraft,
+                            onSubmitVaultPhoto = viewModel::submitVaultPhotoEntry,
+                            onDeletePhysiqueEntry = viewModel::deletePhysiqueEntry,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }

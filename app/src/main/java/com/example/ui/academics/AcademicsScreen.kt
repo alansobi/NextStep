@@ -1,6 +1,11 @@
 package com.example.ui.academics
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +92,7 @@ fun AcademicsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 52.dp)
                     .padding(horizontal = horizontalPad),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -158,64 +164,73 @@ fun AcademicsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = horizontalPad,
-                    end = horizontalPad,
-                    bottom = 20.dp,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (uiState.selectedSegment == AcademicsSegment.STRICT_DEADLINES) {
-                    if (uiState.deadlines.isEmpty()) {
-                        item(
-                            key = "empty_deadlines",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            AcademicsEmptyCard(
-                                message = stringResource(R.string.empty_deadlines_message),
-                            )
+            AnimatedContent(
+                targetState = uiState.selectedSegment,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                },
+                modifier = Modifier.weight(1f),
+                label = "academics_segment_content",
+            ) { segment ->
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = horizontalPad,
+                        end = horizontalPad,
+                        bottom = 20.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (segment == AcademicsSegment.STRICT_DEADLINES) {
+                        if (uiState.deadlines.isEmpty()) {
+                            item(
+                                key = "empty_deadlines",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                AcademicsEmptyCard(
+                                    message = stringResource(R.string.empty_deadlines_message),
+                                )
+                            }
+                        } else {
+                            items(
+                                items = uiState.deadlines,
+                                key = { "deadline_${it.id}" },
+                            ) { deadline ->
+                                StrictDeadlineCard(
+                                    item = deadline,
+                                    onToggleComplete = {
+                                        viewModel.toggleDeadlineCompleted(
+                                            deadlineId = deadline.id,
+                                            currentlyCompleted = deadline.isCompleted,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     } else {
-                        items(
-                            items = uiState.deadlines,
-                            key = { "deadline_${it.id}" },
-                        ) { deadline ->
-                            StrictDeadlineCard(
-                                item = deadline,
-                                onToggleComplete = {
-                                    viewModel.toggleDeadlineCompleted(
-                                        deadlineId = deadline.id,
-                                        currentlyCompleted = deadline.isCompleted,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    if (uiState.courses.isEmpty()) {
-                        item(
-                            key = "empty_courses",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            AcademicsEmptyCard(
-                                message = stringResource(R.string.empty_courses_message),
-                            )
-                        }
-                    } else {
-                        items(
-                            items = uiState.courses,
-                            key = { "course_${it.id}" },
-                        ) { course ->
-                            SelfPacedCourseCard(
-                                course = course,
-                                onIncrementModule = { viewModel.incrementCourseModule(course.id) },
-                                onToggleStudyTimer = { viewModel.toggleCourseStudyTimer(course.id) },
-                                onGraduate = { viewModel.graduateCourse(course.id) },
-                            )
+                        if (uiState.courses.isEmpty()) {
+                            item(
+                                key = "empty_courses",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                AcademicsEmptyCard(
+                                    message = stringResource(R.string.empty_courses_message),
+                                )
+                            }
+                        } else {
+                            items(
+                                items = uiState.courses,
+                                key = { "course_${it.id}" },
+                            ) { course ->
+                                SelfPacedCourseCard(
+                                    course = course,
+                                    onIncrementModule = { viewModel.incrementCourseModule(course.id) },
+                                    onToggleStudyTimer = { viewModel.toggleCourseStudyTimer(course.id) },
+                                    onGraduate = { viewModel.graduateCourse(course.id) },
+                                )
+                            }
                         }
                     }
                 }

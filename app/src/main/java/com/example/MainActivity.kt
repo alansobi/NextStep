@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -46,11 +48,12 @@ import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
 import com.example.ui.navigation.TodayRoute
 import com.example.ui.navigation.VaultGoalsRoute
-import com.example.ui.placeholders.PlaceholderTabScreen
 import com.example.ui.theme.NextStepTheme
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.today.TodayScreen
 import com.example.ui.today.TodayViewModel
+import com.example.ui.vault.VaultGoalsScreen
+import com.example.ui.vault.VaultGoalsViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +103,9 @@ fun NextStepApp(
     )
     val fitnessViewModel: FitnessViewModel = viewModel(
         factory = FitnessViewModel.factory(repository),
+    )
+    val vaultGoalsViewModel: VaultGoalsViewModel = viewModel(
+        factory = VaultGoalsViewModel.factory(repository),
     )
 
     val navigateToTab: (NextStepTab) -> Unit = { tab ->
@@ -161,6 +167,10 @@ fun NextStepApp(
                     NavHost(
                         navController = navController,
                         startDestination = TodayRoute,
+                        enterTransition = { fadeIn(tween(180)) },
+                        exitTransition = { fadeOut(tween(140)) },
+                        popEnterTransition = { fadeIn(tween(180)) },
+                        popExitTransition = { fadeOut(tween(140)) },
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         composable<TodayRoute> {
@@ -183,8 +193,8 @@ fun NextStepApp(
                             )
                         }
                         composable<VaultGoalsRoute> {
-                            PlaceholderTabScreen(
-                                title = stringResource(R.string.tab_vault_goals),
+                            VaultGoalsScreen(
+                                viewModel = vaultGoalsViewModel,
                                 contentPadding = innerPadding,
                             )
                         }

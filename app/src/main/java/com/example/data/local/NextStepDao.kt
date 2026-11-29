@@ -55,6 +55,9 @@ interface NextStepDao {
     @Query("SELECT * FROM deadlines ORDER BY id ASC")
     suspend fun getAllDeadlinesOnce(): List<DeadlineEntity>
 
+    @Query("SELECT * FROM deadlines WHERE id = :id LIMIT 1")
+    suspend fun getDeadlineById(id: Int): DeadlineEntity?
+
     @Query("UPDATE deadlines SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
     suspend fun setDeadlineCompleted(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
 
@@ -180,4 +183,42 @@ interface NextStepDao {
 
     @Query("DELETE FROM physique_entries WHERE id = :id")
     suspend fun deletePhysiqueEntryById(id: Int)
+
+    // Trophy Room
+    @Query("SELECT * FROM trophies ORDER BY completedAtEpochMs DESC, id DESC")
+    fun observeTrophies(): Flow<List<TrophyEntity>>
+
+    @Query("SELECT COUNT(*) FROM trophies")
+    suspend fun getTrophyCount(): Int
+
+    @Query("SELECT * FROM trophies WHERE sourceRef = :sourceRef LIMIT 1")
+    suspend fun getTrophyBySourceRef(sourceRef: String): TrophyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrophy(trophy: TrophyEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrophies(trophies: List<TrophyEntity>)
+
+    @Query("DELETE FROM trophies WHERE id = :id")
+    suspend fun deleteTrophyById(id: Int)
+
+    // Backlog Wishlist
+    @Query("SELECT * FROM wishlist_items ORDER BY createdAtEpochMs DESC, id DESC")
+    fun observeWishlistItems(): Flow<List<WishlistItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM wishlist_items")
+    suspend fun getWishlistCount(): Int
+
+    @Query("SELECT * FROM wishlist_items WHERE id = :id LIMIT 1")
+    suspend fun getWishlistItemById(id: Int): WishlistItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWishlistItem(item: WishlistItemEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWishlistItems(items: List<WishlistItemEntity>)
+
+    @Query("DELETE FROM wishlist_items WHERE id = :id")
+    suspend fun deleteWishlistItemById(id: Int)
 }
