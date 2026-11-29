@@ -39,6 +39,8 @@ import com.example.ui.academics.AcademicsScreen
 import com.example.ui.academics.AcademicsViewModel
 import com.example.ui.components.FrostedBottomDock
 import com.example.ui.components.FrostedNavigationRail
+import com.example.ui.fitness.FitnessScreen
+import com.example.ui.fitness.FitnessViewModel
 import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
@@ -95,6 +97,9 @@ fun NextStepApp(
     )
     val academicsViewModel: AcademicsViewModel = viewModel(
         factory = AcademicsViewModel.factory(repository),
+    )
+    val fitnessViewModel: FitnessViewModel = viewModel(
+        factory = FitnessViewModel.factory(repository),
     )
 
     val navigateToTab: (NextStepTab) -> Unit = { tab ->
@@ -162,6 +167,7 @@ fun NextStepApp(
                             TodayScreen(
                                 viewModel = todayViewModel,
                                 contentPadding = innerPadding,
+                                onOpenFitness = { navigateToTab(NextStepTab.FITNESS) },
                             )
                         }
                         composable<AcademicsRoute> {
@@ -171,8 +177,8 @@ fun NextStepApp(
                             )
                         }
                         composable<FitnessRoute> {
-                            PlaceholderTabScreen(
-                                title = stringResource(R.string.tab_fitness),
+                            FitnessScreen(
+                                viewModel = fitnessViewModel,
                                 contentPadding = innerPadding,
                             )
                         }

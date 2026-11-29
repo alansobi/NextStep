@@ -186,7 +186,12 @@ fun AcademicsScreen(
                         ) { deadline ->
                             StrictDeadlineCard(
                                 item = deadline,
-                                onComplete = { viewModel.completeDeadline(deadline.id) },
+                                onToggleComplete = {
+                                    viewModel.toggleDeadlineCompleted(
+                                        deadlineId = deadline.id,
+                                        currentlyCompleted = deadline.isCompleted,
+                                    )
+                                },
                             )
                         }
                     }
@@ -258,9 +263,10 @@ private fun AcademicsSummaryStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (uiState.selectedSegment == AcademicsSegment.STRICT_DEADLINES) {
-            val alertCount = uiState.deadlines.count { it.urgency == DeadlineUrgency.CRITICAL_WARNING }
-            val nextLabel = uiState.deadlines.firstOrNull()?.countdownLabel ?: noneText
-            val nextColor = when (uiState.deadlines.firstOrNull()?.urgency) {
+            val activeItems = uiState.deadlines.filter { !it.isCompleted }
+            val alertCount = activeItems.count { it.urgency == DeadlineUrgency.CRITICAL_WARNING }
+            val nextLabel = activeItems.firstOrNull()?.countdownLabel ?: noneText
+            val nextColor = when (activeItems.firstOrNull()?.urgency) {
                 DeadlineUrgency.CRITICAL_WARNING -> AccentRose
                 DeadlineUrgency.UPCOMING_SOON -> AccentAmber
                 DeadlineUrgency.STANDARD -> AccentIndigoLight
@@ -268,7 +274,7 @@ private fun AcademicsSummaryStrip(
             }
             SummaryStatPill(
                 label = stringResource(R.string.academics_stat_active),
-                value = uiState.deadlines.size.toString(),
+                value = activeItems.size.toString(),
                 valueColor = AccentSky,
             )
             SummaryStatPill(

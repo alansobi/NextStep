@@ -37,6 +37,9 @@ interface NextStepDao {
     @Query("SELECT * FROM deadlines WHERE isCompleted = 0 ORDER BY dueAtEpochMs ASC")
     fun observeActiveDeadlines(): Flow<List<DeadlineEntity>>
 
+    @Query("SELECT * FROM deadlines ORDER BY isCompleted ASC, dueAtEpochMs ASC")
+    fun observeAllDeadlines(): Flow<List<DeadlineEntity>>
+
     @Query("SELECT COUNT(*) FROM deadlines")
     suspend fun getDeadlineCount(): Int
 
@@ -46,8 +49,8 @@ interface NextStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDeadline(deadline: DeadlineEntity)
 
-    @Query("UPDATE deadlines SET isCompleted = 1, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
-    suspend fun markDeadlineCompleted(id: Int, completedAtEpochMs: Long)
+    @Query("UPDATE deadlines SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
+    suspend fun setDeadlineCompleted(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
 
     // Self-Paced Velocity Courses
     @Query("SELECT * FROM self_paced_courses WHERE isGraduated = 0 ORDER BY id ASC")
@@ -90,4 +93,64 @@ interface NextStepDao {
         graduatedAtEpochMs: Long,
         totalLoggedSeconds: Long,
     )
+
+    // Workout Splits & Exercises
+    @Query("SELECT * FROM workout_splits ORDER BY sortOrder ASC, id ASC")
+    fun observeWorkoutSplits(): Flow<List<WorkoutSplitEntity>>
+
+    @Query("SELECT * FROM workout_exercises ORDER BY sortOrder ASC, id ASC")
+    fun observeWorkoutExercises(): Flow<List<WorkoutExerciseEntity>>
+
+    @Query("SELECT COUNT(*) FROM workout_splits")
+    suspend fun getWorkoutSplitCount(): Int
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM workout_splits")
+    suspend fun getMaxSplitSortOrder(): Int
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM workout_exercises WHERE splitId = :splitId")
+    suspend fun getMaxExerciseSortOrder(splitId: Int): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutSplit(split: WorkoutSplitEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutExercises(exercises: List<WorkoutExerciseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutExercise(exercise: WorkoutExerciseEntity)
+
+    @Query("SELECT * FROM workout_exercises WHERE id = :id LIMIT 1")
+    suspend fun getExerciseById(id: Int): WorkoutExerciseEntity?
+
+    @Query("UPDATE workout_exercises SET completedSetsMask = :mask WHERE id = :id")
+    suspend fun updateExerciseSetsMask(id: Int, mask: Int)
+
+    @Query("UPDATE workout_exercises SET completedSetsMask = 0 WHERE splitId = :splitId")
+    suspend fun resetSplitSets(splitId: Int)
+
+    @Query("DELETE FROM workout_exercises WHERE id = :id")
+    suspend fun deleteExerciseById(id: Int)
+
+    // Sleep Telemetry
+    @Query("SELECT * FROM sleep_logs ORDER BY dateKey ASC")
+    fun observeSleepLogs(): Flow<List<SleepLogEntity>>
+
+    @Query("SELECT COUNT(*) FROM sleep_logs")
+    suspend fun getSleepLogCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSleepLog(log: SleepLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSleepLogs(logs: List<SleepLogEntity>)
+
+    // Private Physique Vault
+    @Query("SELECT * FROM physique_entries ORDER BY dateEpochMs DESC, id DESC")
+    fun observePhysiqueEntries(): Flow<List<PhysiqueEntryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPhysiqueEntry(entry: PhysiqueEntryEntity)
+
+    @Query("DELETE FROM physique_entries WHERE id = :id")
+    suspend fun deletePhysiqueEntryById(id: Int)
 }

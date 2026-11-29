@@ -6,7 +6,14 @@ import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.HabitEntity
 import com.example.data.local.NextStepDao
+import com.example.data.local.PhysiqueEntryEntity
 import com.example.data.local.SelfPacedCourseEntity
+import com.example.data.local.SleepLogEntity
+import com.example.data.local.WorkoutExerciseEntity
+import com.example.data.local.WorkoutSplitEntity
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -16,7 +23,12 @@ class NextStepRepository(
 ) {
     val habits: Flow<List<HabitEntity>> = dao.observeHabits()
     val activeDeadlines: Flow<List<DeadlineEntity>> = dao.observeActiveDeadlines()
+    val allDeadlines: Flow<List<DeadlineEntity>> = dao.observeAllDeadlines()
     val activeSelfPacedCourses: Flow<List<SelfPacedCourseEntity>> = dao.observeActiveSelfPacedCourses()
+    val workoutSplits: Flow<List<WorkoutSplitEntity>> = dao.observeWorkoutSplits()
+    val workoutExercises: Flow<List<WorkoutExerciseEntity>> = dao.observeWorkoutExercises()
+    val sleepLogs: Flow<List<SleepLogEntity>> = dao.observeSleepLogs()
+    val physiqueEntries: Flow<List<PhysiqueEntryEntity>> = dao.observePhysiqueEntries()
     val preferences: Flow<AppPreferencesSnapshot> = preferencesStore.snapshot
 
     suspend fun ensureSeededDefaults() {
@@ -64,7 +76,7 @@ class NextStepRepository(
                             title = "Operating Systems Lab 4",
                             category = DeadlineCategory.ASSIGNMENT.storageValue,
                             courseCode = "CS 301",
-                            dueAtEpochMs = nowMs + 132L * 60L * 60L * 1000L, // 5d 12h
+                            dueAtEpochMs = nowMs + 132L * 60L * 60L * 1000L,
                             alertLeadTimeDays = 2,
                         ),
                     ),
@@ -94,6 +106,111 @@ class NextStepRepository(
             }
 
             preferencesStore.markAcademicsSeeded()
+        }
+
+        if (!snapshot.hasSeededFitness) {
+            var defaultSplitId = -1
+            if (dao.getWorkoutSplitCount() == 0) {
+                val pushId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Push", sortOrder = 0)).toInt()
+                val pullId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Pull", sortOrder = 1)).toInt()
+                val legsId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Legs", sortOrder = 2)).toInt()
+                defaultSplitId = pushId
+
+                dao.insertWorkoutExercises(
+                    listOf(
+                        WorkoutExerciseEntity(
+                            splitId = pushId,
+                            name = "Bench Press",
+                            sets = 4,
+                            reps = 8,
+                            targetWeight = "80 kg",
+                            sortOrder = 0,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = pushId,
+                            name = "Overhead Press",
+                            sets = 3,
+                            reps = 10,
+                            targetWeight = "45 kg",
+                            sortOrder = 1,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = pushId,
+                            name = "Incline DB Press",
+                            sets = 3,
+                            reps = 12,
+                            targetWeight = "26 kg",
+                            sortOrder = 2,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = pullId,
+                            name = "Weighted Pull-Ups",
+                            sets = 4,
+                            reps = 8,
+                            targetWeight = "BW + 10 kg",
+                            sortOrder = 0,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = pullId,
+                            name = "Barbell Row",
+                            sets = 4,
+                            reps = 10,
+                            targetWeight = "70 kg",
+                            sortOrder = 1,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = pullId,
+                            name = "Face Pulls",
+                            sets = 3,
+                            reps = 15,
+                            targetWeight = "22 kg",
+                            sortOrder = 2,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = legsId,
+                            name = "Barbell Back Squat",
+                            sets = 4,
+                            reps = 6,
+                            targetWeight = "105 kg",
+                            sortOrder = 0,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = legsId,
+                            name = "Romanian Deadlift",
+                            sets = 3,
+                            reps = 10,
+                            targetWeight = "85 kg",
+                            sortOrder = 1,
+                        ),
+                        WorkoutExerciseEntity(
+                            splitId = legsId,
+                            name = "Leg Press",
+                            sets = 3,
+                            reps = 12,
+                            targetWeight = "160 kg",
+                            sortOrder = 2,
+                        ),
+                    ),
+                )
+            }
+
+            if (dao.getSleepLogCount() == 0) {
+                val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val sampleHours = listOf(7.5f, 8.0f, 6.5f, 8.5f, 7.0f, 8.0f)
+                val seededLogs = sampleHours.mapIndexed { index, hours ->
+                    val cal = Calendar.getInstance().apply {
+                        add(Calendar.DAY_OF_YEAR, -(6 - index))
+                    }
+                    SleepLogEntity(
+                        dateKey = dateFmt.format(cal.time),
+                        hours = hours,
+                        loggedAtEpochMs = cal.timeInMillis,
+                    )
+                }
+                dao.insertSleepLogs(seededLogs)
+            }
+
+            preferencesStore.markFitnessSeeded(defaultSplitId)
         }
     }
 
@@ -149,10 +266,11 @@ class NextStepRepository(
         )
     }
 
-    suspend fun completeDeadline(deadlineId: Int) {
-        dao.markDeadlineCompleted(
+    suspend fun toggleDeadlineCompleted(deadlineId: Int, targetCompleted: Boolean) {
+        dao.setDeadlineCompleted(
             id = deadlineId,
-            completedAtEpochMs = System.currentTimeMillis(),
+            isCompleted = targetCompleted,
+            completedAtEpochMs = if (targetCompleted) System.currentTimeMillis() else null,
         )
     }
 
@@ -191,7 +309,6 @@ class NextStepRepository(
         val target = dao.getSelfPacedCourseById(courseId) ?: return
         val runningCourses = dao.getRunningStudyCourses()
 
-        // Pause any active study timers first and commit their elapsed seconds
         runningCourses.forEach { running ->
             val startedAt = running.activeStudyStartedEpochMs
             val deltaSeconds = if (startedAt != null && nowMs > startedAt) {
@@ -206,7 +323,6 @@ class NextStepRepository(
             )
         }
 
-        // If target wasn't already running, start it now
         if (target.activeStudyStartedEpochMs == null) {
             dao.updateCourseStudyTimer(
                 id = target.id,
@@ -230,5 +346,97 @@ class NextStepRepository(
             graduatedAtEpochMs = nowMs,
             totalLoggedSeconds = course.totalLoggedSeconds + deltaSeconds,
         )
+    }
+
+    // Fitness: Splits & Exercises
+    suspend fun selectActiveSplit(splitId: Int) {
+        preferencesStore.setActiveSplitId(splitId)
+    }
+
+    suspend fun createSplit(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val sortOrder = dao.getMaxSplitSortOrder() + 1
+        val id = dao.insertWorkoutSplit(
+            WorkoutSplitEntity(name = trimmed, sortOrder = sortOrder),
+        ).toInt()
+        preferencesStore.setActiveSplitId(id)
+    }
+
+    suspend fun addExercise(
+        splitId: Int,
+        name: String,
+        sets: Int,
+        reps: Int,
+        targetWeight: String,
+    ) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || splitId <= 0) return
+        val sortOrder = dao.getMaxExerciseSortOrder(splitId) + 1
+        dao.insertWorkoutExercise(
+            WorkoutExerciseEntity(
+                splitId = splitId,
+                name = trimmedName,
+                sets = sets.coerceIn(1, 12),
+                reps = reps.coerceIn(1, 100),
+                targetWeight = targetWeight.trim().ifEmpty { "BW" },
+                completedSetsMask = 0,
+                sortOrder = sortOrder,
+            ),
+        )
+    }
+
+    suspend fun deleteExercise(exerciseId: Int) {
+        dao.deleteExerciseById(exerciseId)
+    }
+
+    suspend fun toggleExerciseSet(exerciseId: Int, setIndex: Int) {
+        val exercise = dao.getExerciseById(exerciseId) ?: return
+        if (setIndex !in 0 until exercise.sets) return
+        val bit = 1 shl setIndex
+        val newMask = exercise.completedSetsMask xor bit
+        dao.updateExerciseSetsMask(id = exerciseId, mask = newMask)
+    }
+
+    suspend fun resetSplitSets(splitId: Int) {
+        dao.resetSplitSets(splitId)
+    }
+
+    // Fitness: Sleep Telemetry
+    suspend fun upsertSleepLog(dateKey: String, hours: Float) {
+        val safeHours = hours.coerceIn(0f, 16f)
+        dao.upsertSleepLog(
+            SleepLogEntity(
+                dateKey = dateKey,
+                hours = safeHours,
+                loggedAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    // Fitness: Physique Vault
+    suspend fun addPhysiqueEntry(
+        dateEpochMs: Long,
+        weightKg: Float,
+        notes: String,
+        photoDataUrl: String,
+    ) {
+        if (photoDataUrl.isBlank()) return
+        dao.insertPhysiqueEntry(
+            PhysiqueEntryEntity(
+                dateEpochMs = dateEpochMs,
+                weightKg = weightKg.coerceIn(20f, 350f),
+                notes = notes.trim(),
+                photoDataUrl = photoDataUrl,
+            ),
+        )
+    }
+
+    suspend fun deletePhysiqueEntry(id: Int) {
+        dao.deletePhysiqueEntryById(id)
+    }
+
+    suspend fun updateVaultPin(newPin: String) {
+        preferencesStore.setVaultPin(newPin)
     }
 }

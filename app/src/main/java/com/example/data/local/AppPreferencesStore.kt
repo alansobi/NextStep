@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -15,6 +17,9 @@ data class AppPreferencesSnapshot(
     val isDeadlineBannerCollapsed: Boolean = false,
     val hasSeededDefaults: Boolean = false,
     val hasSeededAcademics: Boolean = false,
+    val hasSeededFitness: Boolean = false,
+    val activeSplitId: Int = -1,
+    val vaultPin: String = "1234",
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -23,6 +28,9 @@ class AppPreferencesStore(private val context: Context) {
         val IS_DEADLINE_COLLAPSED = booleanPreferencesKey("is_deadline_collapsed")
         val HAS_SEEDED_DEFAULTS = booleanPreferencesKey("has_seeded_defaults")
         val HAS_SEEDED_ACADEMICS = booleanPreferencesKey("has_seeded_academics")
+        val HAS_SEEDED_FITNESS = booleanPreferencesKey("has_seeded_fitness")
+        val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
+        val VAULT_PIN = stringPreferencesKey("vault_pin")
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
@@ -30,6 +38,9 @@ class AppPreferencesStore(private val context: Context) {
             isDeadlineBannerCollapsed = prefs[Keys.IS_DEADLINE_COLLAPSED] ?: false,
             hasSeededDefaults = prefs[Keys.HAS_SEEDED_DEFAULTS] ?: false,
             hasSeededAcademics = prefs[Keys.HAS_SEEDED_ACADEMICS] ?: false,
+            hasSeededFitness = prefs[Keys.HAS_SEEDED_FITNESS] ?: false,
+            activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
+            vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
         )
     }
 
@@ -42,6 +53,29 @@ class AppPreferencesStore(private val context: Context) {
     suspend fun markAcademicsSeeded() {
         context.nextStepDataStore.edit { prefs ->
             prefs[Keys.HAS_SEEDED_ACADEMICS] = true
+        }
+    }
+
+    suspend fun markFitnessSeeded(defaultSplitId: Int) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.HAS_SEEDED_FITNESS] = true
+            if ((prefs[Keys.ACTIVE_SPLIT_ID] ?: -1) <= 0 && defaultSplitId > 0) {
+                prefs[Keys.ACTIVE_SPLIT_ID] = defaultSplitId
+            }
+        }
+    }
+
+    suspend fun setActiveSplitId(splitId: Int) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_SPLIT_ID] = splitId
+        }
+    }
+
+    suspend fun setVaultPin(pin: String) {
+        if (pin.length == 4 && pin.all { it.isDigit() }) {
+            context.nextStepDataStore.edit { prefs ->
+                prefs[Keys.VAULT_PIN] = pin
+            }
         }
     }
 

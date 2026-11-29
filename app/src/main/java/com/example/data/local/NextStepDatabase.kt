@@ -12,8 +12,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HabitEntity::class,
         DeadlineEntity::class,
         SelfPacedCourseEntity::class,
+        WorkoutSplitEntity::class,
+        WorkoutExerciseEntity::class,
+        SleepLogEntity::class,
+        PhysiqueEntryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class NextStepDatabase : RoomDatabase() {
@@ -78,6 +82,60 @@ abstract class NextStepDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS workout_splits (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS workout_exercises (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        splitId INTEGER NOT NULL,
+                        name TEXT NOT NULL,
+                        sets INTEGER NOT NULL,
+                        reps INTEGER NOT NULL,
+                        targetWeight TEXT NOT NULL,
+                        completedSetsMask INTEGER NOT NULL,
+                        sortOrder INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_workout_exercises_splitId
+                    ON workout_exercises(splitId)
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sleep_logs (
+                        dateKey TEXT NOT NULL PRIMARY KEY,
+                        hours REAL NOT NULL,
+                        loggedAtEpochMs INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS physique_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        dateEpochMs INTEGER NOT NULL,
+                        weightKg REAL NOT NULL,
+                        notes TEXT NOT NULL,
+                        photoDataUrl TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun getInstance(context: Context): NextStepDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -85,7 +143,7 @@ abstract class NextStepDatabase : RoomDatabase() {
                     NextStepDatabase::class.java,
                     "nextstep.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

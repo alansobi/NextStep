@@ -17,6 +17,7 @@ data class StrictDeadlineUi(
     val countdownLabel: String,
     val alertLeadTimeDays: Int,
     val urgency: DeadlineUrgency,
+    val isCompleted: Boolean,
 )
 
 data class SelfPacedCourseUi(

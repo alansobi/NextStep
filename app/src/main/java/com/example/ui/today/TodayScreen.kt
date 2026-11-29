@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun TodayScreen(
     viewModel: TodayViewModel,
     contentPadding: PaddingValues,
+    onOpenFitness: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -42,6 +43,15 @@ fun TodayScreen(
                     completionPercent = uiState.completionPercent,
                     completionFraction = uiState.completionFraction,
                 )
+            }
+
+            uiState.activeSplitSummary?.let { splitSummary ->
+                item(key = "active_training_split") {
+                    ActiveSplitSummaryCard(
+                        summary = splitSummary,
+                        onClick = onOpenFitness,
+                    )
+                }
             }
 
             if (isTabletWidth && uiState.activeAlerts.isNotEmpty()) {

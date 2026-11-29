@@ -29,11 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +51,7 @@ import com.example.data.local.DeadlineCategory
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
@@ -64,7 +62,6 @@ import com.example.ui.theme.AccentSkyMuted
 import com.example.ui.theme.AccentViolet
 import com.example.ui.theme.AccentVioletMuted
 import com.example.ui.theme.BorderHairline
-import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.TabularMicroTextStyle
@@ -72,23 +69,14 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 import com.example.util.DeadlineUrgency
-import kotlinx.coroutines.delay
 
 @Composable
 fun StrictDeadlineCard(
     item: StrictDeadlineUi,
-    onComplete: () -> Unit,
+    onToggleComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var isCompleting by remember(item.id) { mutableStateOf(false) }
-
-    LaunchedEffect(isCompleting) {
-        if (isCompleting) {
-            delay(240L)
-            onComplete()
-        }
-    }
-
+    val isChecked = item.isCompleted
     val cardShape = RoundedCornerShape(14.dp)
 
     val categoryColor = when (item.category) {
@@ -107,46 +95,51 @@ fun StrictDeadlineCard(
         DeadlineCategory.CERTIFIED_COURSE -> stringResource(R.string.category_certified_course)
     }
 
-    val stripeColor = when (item.urgency) {
-        DeadlineUrgency.CRITICAL_WARNING -> AccentRose
-        DeadlineUrgency.UPCOMING_SOON -> AccentAmber
-        DeadlineUrgency.STANDARD -> categoryColor
+    val stripeColor = when {
+        isChecked -> AccentEmerald
+        item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRose
+        item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmber
+        else -> categoryColor
     }
     val borderColor = when {
-        isCompleting -> AccentEmerald.copy(alpha = 0.7f)
+        isChecked -> AccentEmerald.copy(alpha = 0.45f)
         item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRose.copy(alpha = 0.65f)
         item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmber.copy(alpha = 0.55f)
         else -> BorderHairline
     }
-    val auraColor = when (item.urgency) {
-        DeadlineUrgency.CRITICAL_WARNING -> AccentRoseMuted
-        DeadlineUrgency.UPCOMING_SOON -> AccentAmberMuted
-        DeadlineUrgency.STANDARD -> AccentIndigoMuted.copy(alpha = 0.10f)
+    val auraColor = when {
+        isChecked -> AccentEmeraldMuted.copy(alpha = 0.4f)
+        item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRoseMuted
+        item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmberMuted
+        else -> AccentIndigoMuted.copy(alpha = 0.10f)
     }
 
-    val pillBg = when (item.urgency) {
-        DeadlineUrgency.CRITICAL_WARNING -> AccentRoseMuted
-        DeadlineUrgency.UPCOMING_SOON -> AccentAmberMuted
-        DeadlineUrgency.STANDARD -> AccentIndigoMuted
+    val pillBg = when {
+        isChecked -> AccentEmeraldMuted
+        item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRoseMuted
+        item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmberMuted
+        else -> AccentIndigoMuted
     }
-    val pillBorder = when (item.urgency) {
-        DeadlineUrgency.CRITICAL_WARNING -> AccentRose.copy(alpha = 0.5f)
-        DeadlineUrgency.UPCOMING_SOON -> AccentAmber.copy(alpha = 0.45f)
-        DeadlineUrgency.STANDARD -> AccentIndigo.copy(alpha = 0.35f)
+    val pillBorder = when {
+        isChecked -> AccentEmerald.copy(alpha = 0.45f)
+        item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRose.copy(alpha = 0.5f)
+        item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmber.copy(alpha = 0.45f)
+        else -> AccentIndigo.copy(alpha = 0.35f)
     }
-    val pillText = when (item.urgency) {
-        DeadlineUrgency.CRITICAL_WARNING -> AccentRose
-        DeadlineUrgency.UPCOMING_SOON -> AccentAmber
-        DeadlineUrgency.STANDARD -> AccentIndigoLight
+    val pillText = when {
+        isChecked -> AccentEmerald
+        item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRose
+        item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmber
+        else -> AccentIndigoLight
     }
 
     val checkboxFill by animateColorAsState(
-        targetValue = if (isCompleting) AccentEmerald else ObsidianBackground,
+        targetValue = if (isChecked) AccentEmerald else ObsidianBackground,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "deadline_checkbox_fill",
     )
     val checkboxBorder by animateColorAsState(
-        targetValue = if (isCompleting) AccentEmerald else stripeColor.copy(alpha = 0.75f),
+        targetValue = if (isChecked) AccentEmerald else stripeColor.copy(alpha = 0.8f),
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "deadline_checkbox_border",
     )
@@ -171,12 +164,11 @@ fun StrictDeadlineCard(
             .testTag("deadline_card_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left semantic color accent bar
         Box(
             modifier = Modifier
                 .width(3.dp)
                 .fillMaxHeight()
-                .background(if (isCompleting) AccentEmerald else stripeColor),
+                .background(stripeColor),
         )
 
         Row(
@@ -195,8 +187,7 @@ fun StrictDeadlineCard(
                         interactionSource = checkInteraction,
                         indication = ripple(bounded = true, color = AccentEmerald),
                         role = Role.Checkbox,
-                        enabled = !isCompleting,
-                        onClick = { isCompleting = true },
+                        onClick = onToggleComplete,
                     )
                     .testTag("complete_deadline_${item.id}"),
                 contentAlignment = Alignment.Center,
@@ -209,7 +200,7 @@ fun StrictDeadlineCard(
                         .border(1.5.dp, checkboxBorder, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isCompleting) {
+                    if (isChecked) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
@@ -232,13 +223,13 @@ fun StrictDeadlineCard(
                         Text(
                             text = item.title,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                textDecoration = if (isCompleting) {
+                                textDecoration = if (isChecked) {
                                     TextDecoration.LineThrough
                                 } else {
                                     TextDecoration.None
                                 },
                             ),
-                            color = if (isCompleting) TextTertiary else TextPrimary,
+                            color = if (isChecked) TextTertiary else TextPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -297,7 +288,11 @@ fun StrictDeadlineCard(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = item.countdownLabel,
+                            text = if (isChecked) {
+                                stringResource(R.string.deadline_done_badge)
+                            } else {
+                                item.countdownLabel
+                            },
                             style = TabularMicroTextStyle,
                             color = pillText,
                         )
@@ -318,16 +313,18 @@ fun StrictDeadlineCard(
                     )
 
                     Text(
-                        text = if (item.urgency == DeadlineUrgency.CRITICAL_WARNING) {
-                            stringResource(R.string.deadline_warning_active)
-                        } else {
-                            stringResource(R.string.deadline_alert_lead, item.alertLeadTimeDays)
+                        text = when {
+                            isChecked -> stringResource(R.string.deadline_done_badge)
+                            item.urgency == DeadlineUrgency.CRITICAL_WARNING ->
+                                stringResource(R.string.deadline_warning_active)
+                            else -> stringResource(R.string.deadline_alert_lead, item.alertLeadTimeDays)
                         },
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = when (item.urgency) {
-                            DeadlineUrgency.CRITICAL_WARNING -> AccentRose
-                            DeadlineUrgency.UPCOMING_SOON -> AccentAmber
-                            DeadlineUrgency.STANDARD -> categoryColor.copy(alpha = 0.85f)
+                        color = when {
+                            isChecked -> AccentEmerald
+                            item.urgency == DeadlineUrgency.CRITICAL_WARNING -> AccentRose
+                            item.urgency == DeadlineUrgency.UPCOMING_SOON -> AccentAmber
+                            else -> categoryColor.copy(alpha = 0.85f)
                         },
                     )
                 }

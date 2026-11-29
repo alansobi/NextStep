@@ -28,7 +28,7 @@ class AcademicsViewModel(
 
     val uiState: StateFlow<AcademicsUiState> = combine(
         selectedSegment,
-        repository.activeDeadlines,
+        repository.allDeadlines,
         repository.activeSelfPacedCourses,
         addModalState,
         tickerNowMs,
@@ -37,7 +37,7 @@ class AcademicsViewModel(
         AcademicsUiState(
             selectedSegment = segment,
             deadlines = deadlines
-                .sortedBy { it.dueAtEpochMs }
+                .sortedWith(compareBy<DeadlineEntity> { it.isCompleted }.thenBy { it.dueAtEpochMs })
                 .map { mapDeadline(it, nowMs) },
             courses = courses.map { mapCourse(it, nowMs) },
             addModal = modal,
@@ -79,6 +79,7 @@ class AcademicsViewModel(
                 alertLeadTimeDays = entity.alertLeadTimeDays,
                 nowMs = nowMs,
             ),
+            isCompleted = entity.isCompleted,
         )
     }
 
@@ -113,9 +114,12 @@ class AcademicsViewModel(
         selectedSegment.value = segment
     }
 
-    fun completeDeadline(deadlineId: Int) {
+    fun toggleDeadlineCompleted(deadlineId: Int, currentlyCompleted: Boolean) {
         viewModelScope.launch {
-            repository.completeDeadline(deadlineId)
+            repository.toggleDeadlineCompleted(
+                deadlineId = deadlineId,
+                targetCompleted = !currentlyCompleted,
+            )
         }
     }
 

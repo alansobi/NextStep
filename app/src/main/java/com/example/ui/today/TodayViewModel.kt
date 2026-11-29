@@ -7,6 +7,8 @@ import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.HabitEntity
+import com.example.data.local.WorkoutExerciseEntity
+import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
 import com.example.util.AcademicFormatters
 import java.text.SimpleDateFormat
@@ -31,20 +33,43 @@ class TodayViewModel(
         val newHabitDraft: String = "",
     )
 
+    private data class FitnessSnapshot(
+        val splits: List<WorkoutSplitEntity>,
+        val exercises: List<WorkoutExerciseEntity>,
+    )
+
     private val draftState = MutableStateFlow(DraftState())
     private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
+
+    private val fitnessSnapshotFlow = combine(
+        repository.workoutSplits,
+        repository.workoutExercises,
+    ) { splits, exercises ->
+        FitnessSnapshot(splits = splits, exercises = exercises)
+    }
 
     val uiState: StateFlow<TodayUiState> = combine(
         repository.habits,
         repository.activeDeadlines,
         repository.preferences,
+        fitnessSnapshotFlow,
         draftState,
         tickerNowMs,
-    ) { habits, deadlines, prefs, draft, nowMs ->
+    ) { args ->
+        @Suppress("UNCHECKED_CAST")
+        val habits = args[0] as List<HabitEntity>
+        @Suppress("UNCHECKED_CAST")
+        val deadlines = args[1] as List<DeadlineEntity>
+        val prefs = args[2] as AppPreferencesSnapshot
+        val fitness = args[3] as FitnessSnapshot
+        val draft = args[4] as DraftState
+        val nowMs = args[5] as Long
+
         buildUiState(
             habits = habits,
             deadlines = deadlines,
             prefs = prefs,
+            fitness = fitness,
             draft = draft,
             nowMs = nowMs,
         )
@@ -70,6 +95,7 @@ class TodayViewModel(
         habits: List<HabitEntity>,
         deadlines: List<DeadlineEntity>,
         prefs: AppPreferencesSnapshot,
+        fitness: FitnessSnapshot,
         draft: DraftState,
         nowMs: Long,
     ): TodayUiState {
@@ -99,6 +125,32 @@ class TodayViewModel(
                 )
             }
 
+        val activeSplit = fitness.splits.firstOrNull { it.id == prefs.activeSplitId }
+            ?: fitness.splits.firstOrNull()
+        val splitSummary = activeSplit?.let { split ->
+            val splitExercises = fitness.exercises.filter { it.splitId == split.id }
+            val totalExercises = splitExercises.size
+            val completedExercises = splitExercises.count { ex ->
+                val fullMask = if (ex.sets >= 31) Int.MAX_VALUE else (1 shl ex.sets) - 1
+                ex.sets > 0 && (ex.completedSetsMask and fullMask) == fullMask
+            }
+            val totalSets = splitExercises.sumOf { it.sets }
+            val completedSets = splitExercises.sumOf { ex ->
+                var count = 0
+                for (i in 0 until ex.sets) {
+                    if ((ex.completedSetsMask and (1 shl i)) != 0) count++
+                }
+                count
+            }
+            ActiveSplitSummaryUi(
+                splitName = split.name,
+                completedExercises = completedExercises,
+                totalExercises = totalExercises,
+                completedSets = completedSets,
+                totalSets = totalSets,
+            )
+        }
+
         return TodayUiState(
             dateReadout = formatCurrentDate(nowMs),
             completedCount = completed,
@@ -107,6 +159,7 @@ class TodayViewModel(
             completionFraction = fraction,
             activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
+            activeSplitSummary = splitSummary,
             habits = habits,
             isAddingHabit = draft.isAddingHabit,
             newHabitDraft = draft.newHabitDraft,

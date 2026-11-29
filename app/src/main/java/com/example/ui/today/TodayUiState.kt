@@ -12,6 +12,17 @@ data class CriticalDeadlineAlertUi(
     val isOverdue: Boolean,
 )
 
+data class ActiveSplitSummaryUi(
+    val splitName: String,
+    val completedExercises: Int,
+    val totalExercises: Int,
+    val completedSets: Int,
+    val totalSets: Int,
+) {
+    val isSessionComplete: Boolean
+        get() = totalSets > 0 && completedSets >= totalSets
+}
+
 data class TodayUiState(
     val dateReadout: String = "",
     val completedCount: Int = 0,
@@ -20,6 +31,7 @@ data class TodayUiState(
     val completionFraction: Float = 0f,
     val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
     val isDeadlineCollapsed: Boolean = false,
+    val activeSplitSummary: ActiveSplitSummaryUi? = null,
     val habits: List<HabitEntity> = emptyList(),
     val isAddingHabit: Boolean = false,
     val newHabitDraft: String = "",

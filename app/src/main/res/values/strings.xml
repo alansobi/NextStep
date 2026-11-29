@@ -9,6 +9,9 @@
     <!-- Today Command Center -->
     <string name="section_critical_deadline">CRITICAL DEADLINE</string>
     <string name="section_critical_deadlines_count">CRITICAL DEADLINES · %1$d</string>
+    <string name="section_active_split">ACTIVE TRAINING SPLIT</string>
+    <string name="today_split_status">%1$d/%2$d exercises · %3$d/%4$d sets</string>
+    <string name="today_split_complete">Session Complete</string>
     <string name="section_daily_protocol">DAILY EXECUTION PROTOCOL</string>
     <string name="action_reset_cycle">Reset Cycle</string>
     <string name="placeholder_new_protocol">New daily protocol item…</string>
@@ -28,6 +31,7 @@
     <string name="academics_add_entry">Add</string>
     <string name="cd_add_academic_entry">Add academic entry</string>
     <string name="cd_complete_deadline">Mark deadline complete</string>
+    <string name="deadline_done_badge">DONE</string>
     <string name="empty_deadlines_message">No active deadlines. Tap + Add to schedule an exam, assignment, or course.</string>
     <string name="empty_courses_message">No active self-paced courses. Tap + Add to track a playlist or skill track.</string>
     <string name="category_exam">Exam</string>
@@ -74,4 +78,58 @@
     <string name="field_completed_modules">Completed Modules</string>
     <string name="field_hours_logged">Hours Logged</string>
     <string name="action_save_entry">Save Entry</string>
+
+    <!-- Fitness Tab -->
+    <string name="fitness_tab_workout">Workout</string>
+    <string name="fitness_tab_recovery">Recovery</string>
+    <string name="fitness_tab_vault">Physique Vault</string>
+    <string name="fitness_new_split">+ Split</string>
+    <string name="fitness_add_exercise">+ Exercise</string>
+    <string name="fitness_reset_sets">Reset Sets</string>
+    <string name="fitness_empty_exercises">No exercises in this split yet. Tap + Exercise to add one.</string>
+    <string name="fitness_dialog_new_split">Create Training Split</string>
+    <string name="fitness_placeholder_split">e.g. Upper Body, Cardio</string>
+    <string name="fitness_dialog_new_exercise">Add Exercise</string>
+    <string name="fitness_field_exercise_name">Exercise Name</string>
+    <string name="fitness_placeholder_exercise">e.g. Barbell Curl</string>
+    <string name="fitness_field_sets">Sets</string>
+    <string name="fitness_field_reps">Reps</string>
+    <string name="fitness_field_target_weight">Target Weight</string>
+    <string name="fitness_placeholder_weight">e.g. 60 kg or BW</string>
+    <string name="cd_delete_exercise">Delete exercise</string>
+
+    <!-- Recovery & Sleep -->
+    <string name="recovery_today_title">TONIGHT / TODAY SLEEP</string>
+    <string name="recovery_log_button">Log Sleep</string>
+    <string name="recovery_logged_badge">Logged</string>
+    <string name="recovery_chart_title">7-DAY SLEEP CONSISTENCY</string>
+    <string name="recovery_target_label">8h Target</string>
+    <string name="recovery_avg_label">7d Avg: %1$s</string>
+
+    <!-- Private Physique Vault -->
+    <string name="vault_pin_title">PRIVATE PHYSIQUE VAULT</string>
+    <string name="vault_pin_subtitle">Enter 4-digit PIN to decrypt progress archive</string>
+    <string name="vault_pin_default_hint">Default PIN · 1234</string>
+    <string name="vault_pin_error">Incorrect PIN. Try again.</string>
+    <string name="vault_lock_button">Lock Vault</string>
+    <string name="vault_update_pin">Update PIN</string>
+    <string name="vault_compare_mode">Compare</string>
+    <string name="vault_gallery_mode">Gallery</string>
+    <string name="vault_add_photo">+ Photo</string>
+    <string name="vault_empty_message">No progress photos archived yet. Capture or pick a photo to begin tracking.</string>
+    <string name="vault_compare_need_two">Log at least 2 physique entries to use Side-by-Side Comparison.</string>
+    <string name="vault_compare_before">Before</string>
+    <string name="vault_compare_after">After</string>
+    <string name="vault_weight_delta">Weight Delta</string>
+    <string name="vault_modal_add_title">Archive Physique Entry</string>
+    <string name="vault_pick_gallery">Photo Picker</string>
+    <string name="vault_take_photo">Camera</string>
+    <string name="vault_field_weight">Bodyweight (kg)</string>
+    <string name="vault_field_notes">Condition Notes</string>
+    <string name="vault_placeholder_notes">e.g. Fasted morning check-in, post-deload</string>
+    <string name="vault_save_entry">Save to Vault</string>
+    <string name="vault_dialog_pin_title">Update Vault PIN</string>
+    <string name="vault_field_new_pin">New 4-Digit PIN</string>
+    <string name="cd_delete_vault_entry">Delete physique entry</string>
+    <string name="cd_backspace_pin">Backspace</string>
 </resources>

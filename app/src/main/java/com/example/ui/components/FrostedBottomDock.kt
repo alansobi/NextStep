@@ -181,7 +181,7 @@ fun FrostedNavigationRail(
     ) {
         Column(
             modifier = Modifier
-                .width(96.dp)
+                .width(116.dp)
                 .fillMaxHeight()
                 .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
                 .padding(horizontal = 10.dp, vertical = 16.dp),
