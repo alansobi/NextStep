@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">NextStep</string>
+    <string name="badge_semester_focus">FALL \u002726 · DEEP WORK</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_academics">Academics</string>
+    <string name="tab_fitness">Fitness</string>
+    <string name="tab_vault_goals">Vault &amp; Goals</string>
+    <string name="section_critical_deadline">CRITICAL DEADLINE</string>
+    <string name="section_daily_protocol">DAILY EXECUTION PROTOCOL</string>
+    <string name="action_reset_cycle">Reset Cycle</string>
+    <string name="placeholder_new_protocol">New daily protocol item…</string>
+    <string name="action_save">Add</string>
+    <string name="empty_habits_message">No execution protocols queued. Tap + above to add one.</string>
+    <string name="cd_expand_deadline">Expand deadline banner</string>
+    <string name="cd_collapse_deadline">Collapse deadline banner</string>
+    <string name="cd_delete_protocol">Delete protocol</string>
+    <string name="cd_add_protocol">Add new protocol</string>
+    <string name="cd_cancel_add_protocol">Cancel adding protocol</string>
+    <string name="cd_toggle_protocol">Toggle protocol completion</string>
+    <string name="cd_completion_ring">Daily completion progress</string>
+</resources>

@@ -1,0 +1,168 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.data.local.AppPreferencesStore
+import com.example.data.local.NextStepDatabase
+import com.example.data.repository.NextStepRepository
+import com.example.ui.components.FrostedBottomDock
+import com.example.ui.navigation.AcademicsRoute
+import com.example.ui.navigation.FitnessRoute
+import com.example.ui.navigation.NextStepTab
+import com.example.ui.navigation.TodayRoute
+import com.example.ui.navigation.VaultGoalsRoute
+import com.example.ui.placeholders.PlaceholderTabScreen
+import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.NextStepTheme
+import com.example.ui.theme.ObsidianBackground
+import com.example.ui.today.TodayScreen
+import com.example.ui.today.TodayViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+
+        val database = NextStepDatabase.getInstance(applicationContext)
+        val preferencesStore = AppPreferencesStore(applicationContext)
+        val repository = NextStepRepository(
+            dao = database.nextStepDao(),
+            preferencesStore = preferencesStore,
+        )
+
+        setContent {
+            NextStepTheme {
+                NextStepApp(repository = repository)
+            }
+        }
+    }
+}
+
+@Composable
+fun NextStepApp(
+    repository: NextStepRepository,
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+
+    val selectedTab = remember(currentDestination) {
+        when {
+            currentDestination?.hasRoute<AcademicsRoute>() == true -> NextStepTab.ACADEMICS
+            currentDestination?.hasRoute<FitnessRoute>() == true -> NextStepTab.FITNESS
+            currentDestination?.hasRoute<VaultGoalsRoute>() == true -> NextStepTab.VAULT_GOALS
+            else -> NextStepTab.TODAY
+        }
+    }
+
+    val todayViewModel: TodayViewModel = viewModel(
+        factory = TodayViewModel.factory(repository),
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianBackground),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val isWideViewport = maxWidth > 520.dp
+
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .then(
+                    if (isWideViewport) {
+                        Modifier
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .border(width = 1.dp, color = BorderHairline)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
+                ),
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.statusBars,
+                bottomBar = {
+                    FrostedBottomDock(
+                        selectedTab = selectedTab,
+                        onTabSelected = { tab ->
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = TodayRoute,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    composable<TodayRoute> {
+                        TodayScreen(
+                            viewModel = todayViewModel,
+                            contentPadding = innerPadding,
+                        )
+                    }
+                    composable<AcademicsRoute> {
+                        PlaceholderTabScreen(
+                            title = stringResource(R.string.tab_academics),
+                            contentPadding = innerPadding,
+                        )
+                    }
+                    composable<FitnessRoute> {
+                        PlaceholderTabScreen(
+                            title = stringResource(R.string.tab_fitness),
+                            contentPadding = innerPadding,
+                        )
+                    }
+                    composable<VaultGoalsRoute> {
+                        PlaceholderTabScreen(
+                            title = stringResource(R.string.tab_vault_goals),
+                            contentPadding = innerPadding,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

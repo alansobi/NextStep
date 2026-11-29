@@ -1,0 +1,6 @@
+{
+  "name": "NextStep",
+  "description": "Executive-grade dark mode personal productivity and focus command center for students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
