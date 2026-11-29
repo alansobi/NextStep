@@ -27,9 +27,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,19 +50,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoLight
+import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentSky
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SubtleSurface
+import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
 
 @Composable
 fun VaultGoalsScreen(
     viewModel: VaultGoalsViewModel,
     contentPadding: PaddingValues,
+    onOpenToday: () -> Unit,
+    onOpenAcademicsVelocity: () -> Unit,
+    onOpenAcademicsDeadlines: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,7 +89,18 @@ fun VaultGoalsScreen(
                 is VaultFeedbackEvent.ProjectPromoted ->
                     context.getString(R.string.feedback_promoted_project, event.title)
             }
-            snackbarHostState.showSnackbar(msg)
+            val result = snackbarHostState.showSnackbar(
+                message = msg,
+                actionLabel = context.getString(R.string.action_open),
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                when (event) {
+                    is VaultFeedbackEvent.BookPromoted -> onOpenToday()
+                    is VaultFeedbackEvent.YouTubePromoted -> onOpenAcademicsVelocity()
+                    is VaultFeedbackEvent.ProjectPromoted -> onOpenAcademicsDeadlines()
+                }
+            }
         }
     }
 
@@ -138,11 +164,36 @@ fun VaultGoalsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            VaultSegmentedControl(
-                selectedSegment = uiState.selectedSegment,
-                onSelectSegment = viewModel::selectSegment,
-                modifier = Modifier.padding(horizontal = horizontalPad),
-            )
+            if (isTabletWidth) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VaultSegmentedControl(
+                        selectedSegment = uiState.selectedSegment,
+                        onSelectSegment = viewModel::selectSegment,
+                        modifier = Modifier.weight(1f),
+                    )
+                    VaultSummaryStrip(
+                        uiState = uiState,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                VaultSegmentedControl(
+                    selectedSegment = uiState.selectedSegment,
+                    onSelectSegment = viewModel::selectSegment,
+                    modifier = Modifier.padding(horizontal = horizontalPad),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                VaultSummaryStrip(
+                    uiState = uiState,
+                    modifier = Modifier.padding(horizontal = horizontalPad),
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -190,6 +241,17 @@ fun VaultGoalsScreen(
                 contentColor = TextPrimary,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.border(1.dp, BorderStrong, RoundedCornerShape(10.dp)),
+                action = {
+                    data.visuals.actionLabel?.let { actionLabel ->
+                        TextButton(onClick = { data.performAction() }) {
+                            Text(
+                                text = actionLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentIndigoLight,
+                            )
+                        }
+                    }
+                },
             ) {
                 Text(
                     text = data.visuals.message,
@@ -242,6 +304,87 @@ fun VaultGoalsScreen(
             onLeadDaysChange = viewModel::updatePromoteProjectLeadDays,
             onDismiss = viewModel::closePromoteProjectModal,
             onSubmit = viewModel::submitPromoteProject,
+        )
+    }
+}
+
+@Composable
+private fun VaultSummaryStrip(
+    uiState: VaultGoalsUiState,
+    modifier: Modifier = Modifier,
+) {
+    val stripBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface),
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(stripBrush)
+            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (uiState.selectedSegment == VaultGoalsSegment.TROPHY_ROOM) {
+            val total = uiState.trophies.size
+            val autoCount = uiState.trophies.count { it.isAutomated }
+            val manualCount = total - autoCount
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_trophies),
+                value = total.toString(),
+                valueColor = AccentAmber,
+            )
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_automated),
+                value = autoCount.toString(),
+                valueColor = AccentEmerald,
+            )
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_manual),
+                value = manualCount.toString(),
+                valueColor = AccentSky,
+            )
+        } else {
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_queued),
+                value = uiState.totalWishlistCount.toString(),
+                valueColor = AccentIndigoLight,
+            )
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_books),
+                value = uiState.wishlistBooksCount.toString(),
+                valueColor = AccentSky,
+            )
+            VaultStatCell(
+                label = stringResource(R.string.vault_stat_courses_projects),
+                value = uiState.wishlistBuildAndCourseCount.toString(),
+                valueColor = AccentAmber,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VaultStatCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+) {
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = TextTertiary,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = TabularMetricTextStyle.copy(fontSize = 13.sp),
+            color = valueColor,
         )
     }
 }
@@ -304,7 +447,16 @@ private fun VaultSegmentTabItem(
             .background(bgColor)
             .then(
                 if (selected) {
-                    Modifier.border(1.dp, AccentIndigo.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    AccentIndigoMuted,
+                                    SubtleSurface.copy(alpha = 0.85f),
+                                ),
+                            ),
+                        )
+                        .border(1.dp, AccentIndigo.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                 } else {
                     Modifier
                 },

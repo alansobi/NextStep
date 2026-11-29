@@ -60,24 +60,28 @@ class VaultGoalsViewModel(
                 isAutomated = !entity.sourceRef.isNullOrBlank(),
             )
         }
-        val filteredWishlist = wishlistItems
-            .map { entity ->
-                WishlistItemUi(
-                    id = entity.id,
-                    title = entity.title,
-                    category = WishlistCategory.fromStorage(entity.category),
-                    notes = entity.notes,
-                )
-            }
-            .filter { item ->
-                local.wishlistFilter == null || item.category == local.wishlistFilter
-            }
+        val allWishlistUis = wishlistItems.map { entity ->
+            WishlistItemUi(
+                id = entity.id,
+                title = entity.title,
+                category = WishlistCategory.fromStorage(entity.category),
+                notes = entity.notes,
+            )
+        }
+        val filteredWishlist = allWishlistUis.filter { item ->
+            local.wishlistFilter == null || item.category == local.wishlistFilter
+        }
+        val booksCount = allWishlistUis.count { it.category == WishlistCategory.BOOK }
+        val buildCourseCount = allWishlistUis.size - booksCount
 
         VaultGoalsUiState(
             selectedSegment = local.selectedSegment,
             trophies = trophyUis,
             wishlistFilter = local.wishlistFilter,
             wishlistItems = filteredWishlist,
+            totalWishlistCount = allWishlistUis.size,
+            wishlistBooksCount = booksCount,
+            wishlistBuildAndCourseCount = buildCourseCount,
             addMilestoneModal = local.addMilestoneModal,
             addWishlistModal = local.addWishlistModal,
             promoteYouTubeModal = local.promoteYouTubeModal,

@@ -23,6 +23,12 @@ data class ActiveSplitSummaryUi(
         get() = totalSets > 0 && completedSets >= totalSets
 }
 
+data class TodaySleepSummaryUi(
+    val hoursLabel: String?,
+    val isOptimal: Boolean,
+    val isLogged: Boolean,
+)
+
 data class TodayUiState(
     val dateReadout: String = "",
     val completedCount: Int = 0,
@@ -32,6 +38,11 @@ data class TodayUiState(
     val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
     val isDeadlineCollapsed: Boolean = false,
     val activeSplitSummary: ActiveSplitSummaryUi? = null,
+    val sleepSummary: TodaySleepSummaryUi = TodaySleepSummaryUi(
+        hoursLabel = null,
+        isOptimal = false,
+        isLogged = false,
+    ),
     val habits: List<HabitEntity> = emptyList(),
     val isAddingHabit: Boolean = false,
     val newHabitDraft: String = "",

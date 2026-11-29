@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,13 +26,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,12 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.AccentRose
+import com.example.ui.theme.AccentRoseMuted
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
@@ -55,6 +64,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun RecoverySection(
@@ -65,6 +75,7 @@ fun RecoverySection(
     isTabletWidth: Boolean,
     horizontalPad: Dp,
     onStepHours: (Float) -> Unit,
+    onSelectPresetHours: (Float) -> Unit,
     onSaveSleep: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +97,7 @@ fun RecoverySection(
                     draftHours = draftHours,
                     todayLogged = todayLogged,
                     onStepHours = onStepHours,
+                    onSelectPresetHours = onSelectPresetHours,
                     onSaveSleep = onSaveSleep,
                     modifier = Modifier.weight(0.85f),
                 )
@@ -100,6 +112,7 @@ fun RecoverySection(
                 draftHours = draftHours,
                 todayLogged = todayLogged,
                 onStepHours = onStepHours,
+                onSelectPresetHours = onSelectPresetHours,
                 onSaveSleep = onSaveSleep,
             )
             SleepConsistencyChartCard(
@@ -115,6 +128,7 @@ private fun SleepInputCard(
     draftHours: Float,
     todayLogged: Boolean,
     onStepHours: (Float) -> Unit,
+    onSelectPresetHours: (Float) -> Unit,
     onSaveSleep: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,12 +138,36 @@ private fun SleepInputCard(
         draftHours >= 6.5f -> AccentAmber
         else -> AccentRose
     }
+    val valueAura = when {
+        draftHours >= 8.0f -> AccentEmeraldMuted
+        draftHours >= 6.5f -> AccentAmberMuted
+        else -> AccentRoseMuted
+    }
+    val statusLabel = when {
+        draftHours >= 8.0f -> stringResource(R.string.recovery_status_optimal)
+        draftHours >= 6.5f -> stringResource(R.string.recovery_status_moderate)
+        else -> stringResource(R.string.recovery_status_low)
+    }
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(metallicBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(valueAura, valueAura.copy(alpha = 0f)),
+                        center = Offset(size.width * 0.5f, 68.dp.toPx()),
+                        radius = 120.dp.toPx(),
+                    ),
+                )
+            }
             .border(1.dp, BorderHairline, cardShape)
             .padding(16.dp)
             .testTag("sleep_input_card"),
@@ -144,19 +182,37 @@ private fun SleepInputCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
-            if (todayLogged) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(AccentEmeraldMuted)
-                        .border(1.dp, AccentEmerald.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                        .background(valueAura)
+                        .border(1.dp, valueColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.recovery_logged_badge),
+                        text = statusLabel,
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = AccentEmerald,
+                        color = valueColor,
                     )
+                }
+                if (todayLogged) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AccentEmeraldMuted)
+                            .border(1.dp, AccentEmerald.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.recovery_logged_badge),
+                            style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                            color = AccentEmerald,
+                        )
+                    }
                 }
             }
         }
@@ -208,6 +264,44 @@ private fun SleepInputCard(
             }
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val presets = listOf(6.5f, 7.5f, 8.0f, 8.5f)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            presets.forEach { preset ->
+                val isSelected = abs(draftHours - preset) < 0.05f
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 38.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSelected) AccentIndigoMuted else ObsidianBackground)
+                        .border(
+                            1.dp,
+                            if (isSelected) AccentIndigo.copy(alpha = 0.6f) else BorderHairline,
+                            RoundedCornerShape(8.dp),
+                        )
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = { onSelectPresetHours(preset) },
+                        )
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%.1fh", preset),
+                        style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                        color = if (isSelected) AccentIndigoLight else TextSecondary,
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
         Button(
@@ -237,12 +331,26 @@ private fun SleepConsistencyChartCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(metallicBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(AccentIndigoMuted.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
+                        radius = 150.dp.toPx(),
+                    ),
+                )
+            }
             .border(1.dp, BorderHairline, cardShape)
             .padding(16.dp)
             .testTag("sleep_chart_card"),
@@ -287,7 +395,7 @@ private fun SleepConsistencyChartCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp),
+                .height(152.dp),
         ) {
             val maxScaleHours = 10f
             val targetHours = 8f
@@ -301,7 +409,7 @@ private fun SleepConsistencyChartCard(
                 // Dashed 8h target line
                 val targetY = chartHeight * (1f - (targetHours / maxScaleHours))
                 drawLine(
-                    color = AccentIndigo.copy(alpha = 0.7f),
+                    color = AccentIndigoLight.copy(alpha = 0.65f),
                     start = Offset(0f, targetY),
                     end = Offset(size.width, targetY),
                     strokeWidth = 1.5.dp.toPx(),
@@ -328,15 +436,32 @@ private fun SleepConsistencyChartCard(
                             bar.hours >= 6.5f -> AccentAmber
                             else -> AccentRose
                         }
+                        val barTop = chartHeight - barHeight
                         drawRoundRect(
-                            color = barColor,
-                            topLeft = Offset(left, chartHeight - barHeight),
+                            brush = Brush.verticalGradient(
+                                colors = listOf(barColor, barColor.copy(alpha = 0.42f)),
+                                startY = barTop,
+                                endY = chartHeight,
+                            ),
+                            topLeft = Offset(left, barTop),
                             size = Size(barWidth, barHeight),
                             cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                         )
                     }
                 }
             }
+
+            Text(
+                text = stringResource(R.string.recovery_target_short),
+                style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                color = AccentIndigoLight,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(ElevatedSurface.copy(alpha = 0.9f))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -361,6 +486,16 @@ private fun SleepConsistencyChartCard(
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                         color = if (day.isToday) AccentIndigoLight else TextSecondary,
                     )
+                    if (day.isToday) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(14.dp)
+                                .height(2.dp)
+                                .clip(RoundedCornerShape(1.dp))
+                                .background(AccentIndigoLight),
+                        )
+                    }
                 }
             }
         }

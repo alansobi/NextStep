@@ -442,7 +442,7 @@ class NextStepRepository(
         )
     }
 
-    suspend fun toggleDeadlineCompleted(deadlineId: Int, targetCompleted: Boolean) {
+    suspend fun toggleDeadlineCompleted(deadlineId: Int, targetCompleted: Boolean): String? {
         val nowMs = System.currentTimeMillis()
         dao.setDeadlineCompleted(
             id = deadlineId,
@@ -451,7 +451,7 @@ class NextStepRepository(
         )
 
         if (targetCompleted) {
-            val deadline = dao.getDeadlineById(deadlineId) ?: return
+            val deadline = dao.getDeadlineById(deadlineId) ?: return null
             if (DeadlineCategory.fromStorage(deadline.category) == DeadlineCategory.CERTIFIED_COURSE) {
                 val sourceRef = "deadline_$deadlineId"
                 if (dao.getTrophyBySourceRef(sourceRef) == null) {
@@ -469,9 +469,15 @@ class NextStepRepository(
                             sourceRef = sourceRef,
                         ),
                     )
+                    return deadline.title
                 }
             }
         }
+        return null
+    }
+
+    suspend fun deleteDeadline(deadlineId: Int) {
+        dao.deleteDeadlineById(deadlineId)
     }
 
     // Self-Paced Velocity
@@ -504,6 +510,16 @@ class NextStepRepository(
         dao.updateCourseModules(id = courseId, completedModules = next)
     }
 
+    suspend fun decrementCourseModule(courseId: Int) {
+        val course = dao.getSelfPacedCourseById(courseId) ?: return
+        val next = (course.completedModules - 1).coerceAtLeast(0)
+        dao.updateCourseModules(id = courseId, completedModules = next)
+    }
+
+    suspend fun deleteSelfPacedCourse(courseId: Int) {
+        dao.deleteSelfPacedCourseById(courseId)
+    }
+
     suspend fun toggleCourseStudyTimer(courseId: Int) {
         val nowMs = System.currentTimeMillis()
         val target = dao.getSelfPacedCourseById(courseId) ?: return
@@ -532,9 +548,9 @@ class NextStepRepository(
         }
     }
 
-    suspend fun graduateCourse(courseId: Int) {
+    suspend fun graduateCourse(courseId: Int): String? {
         val nowMs = System.currentTimeMillis()
-        val course = dao.getSelfPacedCourseById(courseId) ?: return
+        val course = dao.getSelfPacedCourseById(courseId) ?: return null
         val startedAt = course.activeStudyStartedEpochMs
         val deltaSeconds = if (startedAt != null && nowMs > startedAt) {
             (nowMs - startedAt) / 1000L
@@ -562,6 +578,7 @@ class NextStepRepository(
                 ),
             )
         }
+        return course.title
     }
 
     // Fitness: Splits & Exercises
@@ -577,6 +594,20 @@ class NextStepRepository(
             WorkoutSplitEntity(name = trimmed, sortOrder = sortOrder),
         ).toInt()
         preferencesStore.setActiveSplitId(id)
+    }
+
+    suspend fun deleteWorkoutSplit(splitId: Int): String? {
+        val splits = dao.getAllWorkoutSplitsOnce()
+        if (splits.size <= 1) return null
+        val target = splits.firstOrNull { it.id == splitId } ?: return null
+        val exercises = dao.getAllWorkoutExercisesOnce().filter { it.splitId == splitId }
+        exercises.forEach { dao.deleteExerciseById(it.id) }
+        dao.deleteWorkoutSplitById(splitId)
+        val fallback = splits.firstOrNull { it.id != splitId }
+        if (fallback != null) {
+            preferencesStore.setActiveSplitId(fallback.id)
+        }
+        return target.name
     }
 
     suspend fun addExercise(

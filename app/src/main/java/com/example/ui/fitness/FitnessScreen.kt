@@ -24,14 +24,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,10 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
+import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SubtleSurface
+import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -55,6 +65,25 @@ fun FitnessScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.feedbackEvents.collect { event ->
+            val msg = when (event) {
+                is FitnessFeedbackEvent.SleepLogged ->
+                    context.getString(R.string.feedback_sleep_logged, event.hoursLabel)
+                is FitnessFeedbackEvent.PinUpdated ->
+                    context.getString(R.string.feedback_pin_updated)
+                is FitnessFeedbackEvent.SplitDeleted ->
+                    context.getString(R.string.feedback_split_deleted, event.name)
+            }
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -84,11 +113,19 @@ fun FitnessScreen(
                 )
 
                 if (uiState.activeSplitName.isNotEmpty() && uiState.activeSubTab == FitnessSubTab.WORKOUT) {
-                    Text(
-                        text = uiState.activeSplitName.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AccentIndigoLight,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AccentIndigoMuted)
+                            .border(1.dp, AccentIndigo.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = uiState.activeSplitName.uppercase(),
+                            style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                            color = AccentIndigoLight,
+                        )
+                    }
                 }
             }
 
@@ -120,6 +157,7 @@ fun FitnessScreen(
                             horizontalPad = horizontalPad,
                             onSelectSplit = viewModel::selectSplit,
                             onOpenAddSplit = viewModel::openAddSplitDialog,
+                            onDeleteSplit = viewModel::deleteSplit,
                             onOpenAddExercise = viewModel::openAddExerciseModal,
                             onResetSets = viewModel::resetActiveSplitSets,
                             onToggleSet = viewModel::toggleExerciseSet,
@@ -137,6 +175,7 @@ fun FitnessScreen(
                             isTabletWidth = isTabletWidth,
                             horizontalPad = horizontalPad,
                             onStepHours = viewModel::stepSleepHours,
+                            onSelectPresetHours = viewModel::setSleepHours,
                             onSaveSleep = viewModel::saveTodaySleep,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -169,6 +208,26 @@ fun FitnessScreen(
                         )
                     }
                 }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = horizontalPad, vertical = 12.dp),
+        ) { data ->
+            Snackbar(
+                containerColor = ElevatedSurface,
+                contentColor = TextPrimary,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.border(1.dp, BorderStrong, RoundedCornerShape(10.dp)),
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary,
+                )
             }
         }
     }
@@ -235,7 +294,16 @@ private fun FitnessSubTabSwitcher(
                     .background(bgColor)
                     .then(
                         if (selected) {
-                            Modifier.border(1.dp, AccentIndigo.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            Modifier
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            AccentIndigoMuted,
+                                            SubtleSurface.copy(alpha = 0.85f),
+                                        ),
+                                    ),
+                                )
+                                .border(1.dp, AccentIndigo.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                         } else {
                             Modifier
                         },

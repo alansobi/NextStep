@@ -23,23 +23,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,11 +76,18 @@ import com.example.ui.theme.TextTertiary
 fun SelfPacedCourseCard(
     course: SelfPacedCourseUi,
     onIncrementModule: () -> Unit,
+    onDecrementModule: () -> Unit,
     onToggleStudyTimer: () -> Unit,
     onGraduate: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
     val (sourceColor, sourceBg) = when (course.source.lowercase()) {
         "youtube" -> AccentRose to AccentRoseMuted
         "coursera" -> AccentSky to AccentSkyMuted
@@ -114,7 +125,7 @@ fun SelfPacedCourseCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(metallicBrush)
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -170,20 +181,37 @@ fun SelfPacedCourseCard(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = course.ratioLabel,
-                    style = TabularMetricTextStyle,
-                    color = if (course.isReadyToGraduate) AccentEmerald else AccentSky,
-                    modifier = Modifier.testTag("course_ratio_${course.id}"),
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.course_hours_logged, course.hoursLoggedLabel),
-                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                    color = TextSecondary,
-                    modifier = Modifier.testTag("course_hours_${course.id}"),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = course.ratioLabel,
+                        style = TabularMetricTextStyle,
+                        color = if (course.isReadyToGraduate) AccentEmerald else AccentSky,
+                        modifier = Modifier.testTag("course_ratio_${course.id}"),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.course_hours_logged, course.hoursLoggedLabel),
+                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                        color = TextSecondary,
+                        modifier = Modifier.testTag("course_hours_${course.id}"),
+                    )
+                }
+
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("delete_course_${course.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_delete_course),
+                        tint = TextTertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
 
@@ -211,6 +239,27 @@ fun SelfPacedCourseCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (course.completedModules > 0) {
+                OutlinedButton(
+                    onClick = onDecrementModule,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, BorderHairline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = TextSecondary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("decrement_module_${course.id}"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.course_decrement_minus_one),
+                        style = TabularMetricTextStyle,
+                    )
+                }
+            }
+
             OutlinedButton(
                 onClick = onIncrementModule,
                 enabled = course.completedModules < course.totalModules,

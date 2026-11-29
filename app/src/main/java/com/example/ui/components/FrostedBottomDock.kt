@@ -48,10 +48,12 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.navigation.NextStepTab
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.SubtleSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -93,7 +95,7 @@ fun FrostedBottomDock(
                     label = "dock_item_color",
                 )
                 val iconTint by animateColorAsState(
-                    targetValue = if (isSelected) AccentIndigo else TextSecondary,
+                    targetValue = if (isSelected) AccentIndigoLight else TextSecondary,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "dock_icon_tint",
                 )
@@ -112,11 +114,20 @@ fun FrostedBottomDock(
                         .background(pillBackground)
                         .then(
                             if (isSelected) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = AccentIndigo.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
+                                Modifier
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                AccentIndigoMuted,
+                                                SubtleSurface.copy(alpha = 0.72f),
+                                            ),
+                                        ),
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = AccentIndigo.copy(alpha = 0.45f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
                             } else {
                                 Modifier
                             },
@@ -126,7 +137,7 @@ fun FrostedBottomDock(
                             indication = ripple(bounded = true, color = AccentIndigo),
                             onClick = { onTabSelected(tab) },
                         )
-                        .padding(vertical = 8.dp, horizontal = 4.dp)
+                        .padding(top = 5.dp, bottom = 8.dp, start = 4.dp, end = 4.dp)
                         .testTag(tab.testTag),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -134,6 +145,18 @@ fun FrostedBottomDock(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(AccentIndigoLight),
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        } else {
+                            Spacer(modifier = Modifier.height(6.5.dp))
+                        }
                         Icon(
                             imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
                             contentDescription = label,
@@ -219,7 +242,7 @@ fun FrostedNavigationRail(
                     label = "rail_item_color",
                 )
                 val iconTint by animateColorAsState(
-                    targetValue = if (isSelected) AccentIndigo else TextSecondary,
+                    targetValue = if (isSelected) AccentIndigoLight else TextSecondary,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "rail_icon_tint",
                 )
@@ -238,11 +261,20 @@ fun FrostedNavigationRail(
                         .background(pillBackground)
                         .then(
                             if (isSelected) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = AccentIndigo.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
+                                Modifier
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                AccentIndigoMuted,
+                                                SubtleSurface.copy(alpha = 0.72f),
+                                            ),
+                                        ),
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = AccentIndigo.copy(alpha = 0.45f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
                             } else {
                                 Modifier
                             },

@@ -2,6 +2,7 @@ package com.example.ui.fitness
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,10 +55,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,16 +81,19 @@ import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentRose
 import com.example.ui.theme.AccentSky
 import com.example.ui.theme.AccentSkyMuted
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
+import kotlin.math.roundToInt
 
 @Composable
 fun WorkoutSection(
@@ -94,6 +104,7 @@ fun WorkoutSection(
     horizontalPad: androidx.compose.ui.unit.Dp,
     onSelectSplit: (Int) -> Unit,
     onOpenAddSplit: () -> Unit,
+    onDeleteSplit: (Int) -> Unit,
     onOpenAddExercise: () -> Unit,
     onResetSets: () -> Unit,
     onToggleSet: (Int, Int) -> Unit,
@@ -101,6 +112,7 @@ fun WorkoutSection(
     modifier: Modifier = Modifier,
 ) {
     val columns = if (isTabletWidth) 2 else 1
+    var splitToDelete by remember { mutableStateOf<WorkoutSplitEntity?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -114,7 +126,7 @@ fun WorkoutSection(
             splits.forEach { split ->
                 val selected = split.id == activeSplitId
                 val interaction = remember { MutableInteractionSource() }
-                Box(
+                Row(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
@@ -129,15 +141,38 @@ fun WorkoutSection(
                             indication = ripple(bounded = true, color = AccentIndigo),
                             onClick = { onSelectSplit(split.id) },
                         )
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(
+                            start = 16.dp,
+                            end = if (selected && splits.size > 1) 8.dp else 16.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        )
                         .testTag("split_chip_${split.id}"),
-                    contentAlignment = Alignment.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = split.name,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) TextPrimary else TextSecondary,
                     )
+                    if (selected && splits.size > 1) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { splitToDelete = split }
+                                .testTag("delete_split_${split.id}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_delete_split),
+                                tint = TextSecondary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -160,6 +195,13 @@ fun WorkoutSection(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        WorkoutSummaryStrip(
+            exercises = exercises,
+            modifier = Modifier.padding(horizontal = horizontalPad),
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -263,6 +305,144 @@ fun WorkoutSection(
             }
         }
     }
+
+    splitToDelete?.let { pendingSplit ->
+        AlertDialog(
+            onDismissRequest = { splitToDelete = null },
+            containerColor = ElevatedSurface,
+            title = {
+                Text(
+                    text = stringResource(R.string.fitness_delete_split_title, pendingSplit.name),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.fitness_delete_split_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSplit(pendingSplit.id)
+                        splitToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentRose,
+                        contentColor = TextPrimary,
+                    ),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { splitToDelete = null }) {
+                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun WorkoutSummaryStrip(
+    exercises: List<WorkoutExerciseUi>,
+    modifier: Modifier = Modifier,
+) {
+    val totalExercises = exercises.size
+    val completedExercises = exercises.count { it.isAllSetsDone }
+    val totalSets = exercises.sumOf { it.sets }
+    val completedSets = exercises.sumOf { it.completedCount }
+    val progress = if (totalSets > 0) (completedSets.toFloat() / totalSets.toFloat()).coerceIn(0f, 1f) else 0f
+    val pct = (progress * 100f).roundToInt()
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "workout_strip_progress",
+    )
+    val allDone = totalSets > 0 && completedSets >= totalSets
+    val stripBrush = remember {
+        Brush.linearGradient(colors = listOf(Color(0xFF17171D), ElevatedSurface))
+    }
+    val barBrush = if (allDone) {
+        Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
+    } else {
+        Brush.horizontalGradient(listOf(AccentIndigo, AccentSky))
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(stripBrush)
+            .border(
+                1.dp,
+                if (allDone) AccentEmerald.copy(alpha = 0.45f) else BorderHairline,
+                RoundedCornerShape(10.dp),
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WorkoutStatCell(
+                label = stringResource(R.string.workout_stat_exercises),
+                value = "$completedExercises/$totalExercises",
+                color = if (totalExercises > 0 && completedExercises == totalExercises) AccentEmerald else AccentSky,
+            )
+            WorkoutStatCell(
+                label = stringResource(R.string.workout_stat_sets),
+                value = "$completedSets/$totalSets",
+                color = if (allDone) AccentEmerald else TextPrimary,
+            )
+            WorkoutStatCell(
+                label = stringResource(R.string.workout_stat_completion),
+                value = "$pct%",
+                color = if (allDone) AccentEmerald else AccentIndigoLight,
+            )
+        }
+        Spacer(modifier = Modifier.height(7.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(BorderHairline),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction = animatedProgress)
+                    .fillMaxHeight()
+                    .background(barBrush),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorkoutStatCell(
+    label: String,
+    value: String,
+    color: Color,
+) {
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = TextTertiary,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = TabularMetricTextStyle.copy(fontSize = 13.sp),
+            color = color,
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -278,12 +458,27 @@ private fun ExerciseCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "exercise_border",
     )
+    val auraColor = if (exercise.isAllSetsDone) AccentEmeraldMuted else AccentSkyMuted.copy(alpha = 0.08f)
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(metallicBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(auraColor, auraColor.copy(alpha = 0f)),
+                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
+                        radius = 120.dp.toPx(),
+                    ),
+                )
+            }
             .border(1.dp, borderColor, cardShape)
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp)
             .testTag("exercise_card_${exercise.id}"),

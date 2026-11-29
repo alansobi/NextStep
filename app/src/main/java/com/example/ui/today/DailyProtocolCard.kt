@@ -1,7 +1,9 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,10 +47,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -58,7 +66,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.HabitEntity
 import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentSky
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
@@ -85,13 +96,52 @@ fun DailyProtocolCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
+    val allDone = totalCount > 0 && completedCount >= totalCount
+    val progressFraction = if (totalCount > 0) {
+        (completedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressFraction,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "protocol_progress",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (allDone) AccentEmerald.copy(alpha = 0.5f) else BorderHairline,
+        label = "protocol_border",
+    )
+    val auraColor = if (allDone) AccentEmeraldMuted else AccentIndigoMuted.copy(alpha = 0.10f)
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF17171D),
+                ElevatedSurface,
+                Color(0xFF101014),
+            ),
+        )
+    }
+    val barBrush = if (allDone) {
+        Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
+    } else {
+        Brush.horizontalGradient(listOf(AccentIndigo, AccentSky))
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
-            .border(1.dp, BorderHairline, cardShape)
+            .background(metallicBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(auraColor, auraColor.copy(alpha = 0f)),
+                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
+                        radius = 140.dp.toPx(),
+                    ),
+                )
+            }
+            .border(1.dp, borderColor, cardShape)
             .testTag("daily_protocol_card"),
     ) {
         Row(
@@ -162,6 +212,22 @@ fun DailyProtocolCard(
                     )
                 }
             }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(BorderHairline),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction = animatedProgress)
+                    .fillMaxHeight()
+                    .background(barBrush),
+            )
         }
 
         AnimatedVisibility(

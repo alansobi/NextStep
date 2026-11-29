@@ -35,15 +35,24 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -55,9 +64,11 @@ import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
+import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.AccentRose
 import com.example.ui.theme.AccentSky
 import com.example.ui.theme.BorderHairline
+import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SubtleSurface
@@ -72,9 +83,29 @@ import kotlin.math.roundToInt
 fun AcademicsScreen(
     viewModel: AcademicsViewModel,
     contentPadding: PaddingValues,
+    onOpenVault: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.feedbackEvents.collect { event ->
+            when (event) {
+                is AcademicFeedbackEvent.TrophyArchived -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_archived_trophy, event.title),
+                        actionLabel = context.getString(R.string.action_view_vault),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onOpenVault()
+                    }
+                }
+            }
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -206,6 +237,7 @@ fun AcademicsScreen(
                                             currentlyCompleted = deadline.isCompleted,
                                         )
                                     },
+                                    onDelete = { viewModel.deleteDeadline(deadline.id) },
                                 )
                             }
                         }
@@ -227,13 +259,46 @@ fun AcademicsScreen(
                                 SelfPacedCourseCard(
                                     course = course,
                                     onIncrementModule = { viewModel.incrementCourseModule(course.id) },
+                                    onDecrementModule = { viewModel.decrementCourseModule(course.id) },
                                     onToggleStudyTimer = { viewModel.toggleCourseStudyTimer(course.id) },
                                     onGraduate = { viewModel.graduateCourse(course.id) },
+                                    onDelete = { viewModel.deleteCourse(course.id) },
                                 )
                             }
                         }
                     }
                 }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = horizontalPad, vertical = 12.dp),
+        ) { data ->
+            Snackbar(
+                containerColor = ElevatedSurface,
+                contentColor = TextPrimary,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.border(1.dp, BorderStrong, RoundedCornerShape(10.dp)),
+                action = {
+                    data.visuals.actionLabel?.let { actionLabel ->
+                        TextButton(onClick = { data.performAction() }) {
+                            Text(
+                                text = actionLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentIndigoLight,
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary,
+                )
             }
         }
     }
@@ -267,11 +332,17 @@ private fun AcademicsSummaryStrip(
 ) {
     val noneText = stringResource(R.string.academics_stat_none)
 
+    val stripBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface),
+        )
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(ElevatedSurface)
+            .background(stripBrush)
             .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -408,7 +479,16 @@ private fun SegmentTabItem(
             .background(bgColor)
             .then(
                 if (selected) {
-                    Modifier.border(1.dp, AccentIndigo.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    AccentIndigoMuted,
+                                    SubtleSurface.copy(alpha = 0.85f),
+                                ),
+                            ),
+                        )
+                        .border(1.dp, AccentIndigo.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                 } else {
                     Modifier
                 },

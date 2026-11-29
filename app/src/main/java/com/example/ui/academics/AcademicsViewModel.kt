@@ -10,13 +10,20 @@ import com.example.data.repository.NextStepRepository
 import com.example.util.AcademicFormatters
 import java.util.Calendar
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+sealed interface AcademicFeedbackEvent {
+    data class TrophyArchived(val title: String) : AcademicFeedbackEvent
+}
 
 class AcademicsViewModel(
     private val repository: NextStepRepository,
@@ -25,6 +32,8 @@ class AcademicsViewModel(
     private val selectedSegment = MutableStateFlow(AcademicsSegment.STRICT_DEADLINES)
     private val addModalState = MutableStateFlow(AddEntryModalState())
     private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
+    private val _feedbackEvents = MutableSharedFlow<AcademicFeedbackEvent>(extraBufferCapacity = 4)
+    val feedbackEvents: SharedFlow<AcademicFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     val uiState: StateFlow<AcademicsUiState> = combine(
         selectedSegment,
@@ -116,16 +125,37 @@ class AcademicsViewModel(
 
     fun toggleDeadlineCompleted(deadlineId: Int, currentlyCompleted: Boolean) {
         viewModelScope.launch {
-            repository.toggleDeadlineCompleted(
+            val archivedTitle = repository.toggleDeadlineCompleted(
                 deadlineId = deadlineId,
                 targetCompleted = !currentlyCompleted,
             )
+            if (archivedTitle != null) {
+                _feedbackEvents.tryEmit(AcademicFeedbackEvent.TrophyArchived(archivedTitle))
+            }
+        }
+    }
+
+    fun deleteDeadline(deadlineId: Int) {
+        viewModelScope.launch {
+            repository.deleteDeadline(deadlineId)
         }
     }
 
     fun incrementCourseModule(courseId: Int) {
         viewModelScope.launch {
             repository.incrementCourseModule(courseId)
+        }
+    }
+
+    fun decrementCourseModule(courseId: Int) {
+        viewModelScope.launch {
+            repository.decrementCourseModule(courseId)
+        }
+    }
+
+    fun deleteCourse(courseId: Int) {
+        viewModelScope.launch {
+            repository.deleteSelfPacedCourse(courseId)
         }
     }
 
@@ -139,7 +169,10 @@ class AcademicsViewModel(
 
     fun graduateCourse(courseId: Int) {
         viewModelScope.launch {
-            repository.graduateCourse(courseId)
+            val graduatedTitle = repository.graduateCourse(courseId)
+            if (graduatedTitle != null) {
+                _feedbackEvents.tryEmit(AcademicFeedbackEvent.TrophyArchived(graduatedTitle))
+            }
         }
     }
 

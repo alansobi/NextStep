@@ -7,6 +7,7 @@ import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.HabitEntity
+import com.example.data.local.SleepLogEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
@@ -36,6 +37,7 @@ class TodayViewModel(
     private data class FitnessSnapshot(
         val splits: List<WorkoutSplitEntity>,
         val exercises: List<WorkoutExerciseEntity>,
+        val sleepLogs: List<SleepLogEntity>,
     )
 
     private val draftState = MutableStateFlow(DraftState())
@@ -44,8 +46,9 @@ class TodayViewModel(
     private val fitnessSnapshotFlow = combine(
         repository.workoutSplits,
         repository.workoutExercises,
-    ) { splits, exercises ->
-        FitnessSnapshot(splits = splits, exercises = exercises)
+        repository.sleepLogs,
+    ) { splits, exercises, sleepLogs ->
+        FitnessSnapshot(splits = splits, exercises = exercises, sleepLogs = sleepLogs)
     }
 
     val uiState: StateFlow<TodayUiState> = combine(
@@ -151,6 +154,14 @@ class TodayViewModel(
             )
         }
 
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
+        val todaySleep = fitness.sleepLogs.firstOrNull { it.dateKey == todayKey }
+        val sleepSummary = TodaySleepSummaryUi(
+            hoursLabel = todaySleep?.let { String.format(Locale.US, "%.1fh", it.hours) },
+            isOptimal = (todaySleep?.hours ?: 0f) >= 8.0f,
+            isLogged = todaySleep != null,
+        )
+
         return TodayUiState(
             dateReadout = formatCurrentDate(nowMs),
             completedCount = completed,
@@ -160,6 +171,7 @@ class TodayViewModel(
             activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
             activeSplitSummary = splitSummary,
+            sleepSummary = sleepSummary,
             habits = habits,
             isAddingHabit = draft.isAddingHabit,
             newHabitDraft = draft.newHabitDraft,

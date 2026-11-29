@@ -16,17 +16,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -63,10 +69,16 @@ import com.example.util.DeadlineUrgency
 fun StrictDeadlineCard(
     item: StrictDeadlineUi,
     onToggleComplete: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isChecked = item.isCompleted
     val cardShape = RoundedCornerShape(14.dp)
+    val metallicBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
 
     val categoryColor = when (item.category) {
         DeadlineCategory.EXAM -> AccentIndigoLight
@@ -129,7 +141,7 @@ fun StrictDeadlineCard(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(metallicBrush)
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -238,22 +250,39 @@ fun StrictDeadlineCard(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(pillBg)
-                            .border(1.dp, pillBorder, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = if (isChecked) {
-                                stringResource(R.string.deadline_done_badge)
-                            } else {
-                                item.countdownLabel
-                            },
-                            style = TabularMicroTextStyle,
-                            color = pillText,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (isChecked) {
+                                    stringResource(R.string.deadline_done_badge)
+                                } else {
+                                    item.countdownLabel
+                                },
+                                style = TabularMicroTextStyle,
+                                color = pillText,
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.testTag("delete_deadline_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_delete_deadline),
+                                tint = TextTertiary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
 

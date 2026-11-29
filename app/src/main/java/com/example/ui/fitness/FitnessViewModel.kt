@@ -14,14 +14,23 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+sealed interface FitnessFeedbackEvent {
+    data class SleepLogged(val hoursLabel: String) : FitnessFeedbackEvent
+    data object PinUpdated : FitnessFeedbackEvent
+    data class SplitDeleted(val name: String) : FitnessFeedbackEvent
+}
 
 class FitnessViewModel(
     private val repository: NextStepRepository,
@@ -45,6 +54,8 @@ class FitnessViewModel(
     )
 
     private val localState = MutableStateFlow(LocalUiState())
+    private val _feedbackEvents = MutableSharedFlow<FitnessFeedbackEvent>(extraBufferCapacity = 4)
+    val feedbackEvents: SharedFlow<FitnessFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     private val fitnessDbFlow = combine(
         repository.workoutSplits,
@@ -224,6 +235,15 @@ class FitnessViewModel(
         }
     }
 
+    fun deleteSplit(splitId: Int) {
+        viewModelScope.launch {
+            val deletedName = repository.deleteWorkoutSplit(splitId)
+            if (deletedName != null) {
+                _feedbackEvents.tryEmit(FitnessFeedbackEvent.SplitDeleted(deletedName))
+            }
+        }
+    }
+
     fun openAddExerciseModal() {
         localState.update {
             it.copy(addExerciseModal = AddExerciseModalState(isOpen = true))
@@ -303,12 +323,18 @@ class FitnessViewModel(
         localState.update { it.copy(sleepDraftHours = stepped.coerceIn(0f, 16f)) }
     }
 
+    fun setSleepHours(hours: Float) {
+        localState.update { it.copy(sleepDraftHours = hours.coerceIn(0f, 16f)) }
+    }
+
     fun saveTodaySleep() {
         val hours = uiState.value.sleepDraftHours
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val todayKey = keyFmt.format(Date())
         viewModelScope.launch {
             repository.upsertSleepLog(dateKey = todayKey, hours = hours)
+            val label = String.format(Locale.US, "%.1fh", hours)
+            _feedbackEvents.tryEmit(FitnessFeedbackEvent.SleepLogged(label))
         }
     }
 
@@ -382,6 +408,7 @@ class FitnessViewModel(
         localState.update { it.copy(isUpdatePinDialogOpen = false, newPinDraft = "") }
         viewModelScope.launch {
             repository.updateVaultPin(pin)
+            _feedbackEvents.tryEmit(FitnessFeedbackEvent.PinUpdated)
         }
     }
 

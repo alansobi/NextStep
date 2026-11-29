@@ -179,4 +179,35 @@
     <string name="feedback_promoted_book">Added \"Read: %1$s\" to Daily Execution Protocol</string>
     <string name="feedback_promoted_youtube">Moved \"%1$s\" to Self-Paced Velocity</string>
     <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
+    <string name="feedback_archived_trophy">Archived \"%1$s\" to Trophy Room</string>
+    <string name="feedback_sleep_logged">Logged %1$s sleep telemetry</string>
+    <string name="feedback_pin_updated">Physique Vault PIN updated</string>
+    <string name="feedback_split_deleted">Deleted \"%1$s\" split</string>
+    <string name="action_open">Open</string>
+    <string name="action_view_vault">View</string>
+
+    <!-- Cross-app Polish & Telemetry -->
+    <string name="section_today_recovery">RECOVERY TELEMETRY</string>
+    <string name="today_sleep_logged">%1$s · vs 8.0h target</string>
+    <string name="today_sleep_unlogged">Log tonight\u0027s sleep</string>
+    <string name="cd_delete_deadline">Delete deadline</string>
+    <string name="cd_delete_course">Delete course</string>
+    <string name="course_decrement_minus_one">-1</string>
+    <string name="workout_stat_exercises">EXERCISES</string>
+    <string name="workout_stat_sets">SETS DONE</string>
+    <string name="workout_stat_completion">PROGRESS</string>
+    <string name="fitness_delete_split_title">Delete \"%1$s\" Split?</string>
+    <string name="fitness_delete_split_message">This will remove the split and its exercises.</string>
+    <string name="action_delete">Delete</string>
+    <string name="cd_delete_split">Delete training split</string>
+    <string name="recovery_status_optimal">Optimal</string>
+    <string name="recovery_status_moderate">Moderate</string>
+    <string name="recovery_status_low">Low</string>
+    <string name="recovery_target_short">8h</string>
+    <string name="vault_stat_trophies">TROPHIES</string>
+    <string name="vault_stat_automated">AUTO-LOGGED</string>
+    <string name="vault_stat_manual">MANUAL</string>
+    <string name="vault_stat_queued">QUEUED</string>
+    <string name="vault_stat_courses_projects">BUILD &amp; VIDEO</string>
+    <string name="vault_stat_books">BOOKS</string>
 </resources>

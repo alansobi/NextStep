@@ -25,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -37,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoLight
+import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.BorderHairline
-import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
@@ -79,14 +83,14 @@ fun TodayHeader(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(ElevatedSurface)
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                        .background(AccentIndigoMuted)
+                        .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.badge_semester_focus),
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = TextSecondary,
+                        color = AccentIndigoLight,
                     )
                 }
             }
@@ -123,11 +127,20 @@ private fun DailyCompletionRing(
         label = "completion_ring_sweep",
     )
     val ringColor = if (completionPercent >= 100) AccentEmerald else AccentIndigo
+    val ringAura = if (completionPercent >= 100) AccentEmeraldMuted else AccentIndigoMuted
     val ringDesc = stringResource(R.string.cd_completion_ring)
 
     Box(
         modifier = modifier
-            .size(56.dp)
+            .size(58.dp)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(ringAura, ringAura.copy(alpha = 0f)),
+                        radius = size.minDimension * 0.72f,
+                    ),
+                )
+            }
             .semantics { contentDescription = "$ringDesc: $completionPercent%" }
             .testTag("header_completion_ring"),
         contentAlignment = Alignment.Center,

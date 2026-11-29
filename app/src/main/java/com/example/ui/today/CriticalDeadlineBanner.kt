@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -61,6 +62,7 @@ fun CriticalDeadlineBanner(
     alerts: List<CriticalDeadlineAlertUi>,
     isCollapsed: Boolean,
     onToggleCollapse: () -> Unit,
+    onOpenAcademics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (alerts.isEmpty()) return
@@ -182,7 +184,10 @@ fun CriticalDeadlineBanner(
             Column(modifier = Modifier.fillMaxWidth()) {
                 alerts.forEach { alert ->
                     HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-                    AlertBannerRow(alert = alert)
+                    AlertBannerRow(
+                        alert = alert,
+                        onClick = onOpenAcademics,
+                    )
                 }
             }
         }
@@ -190,7 +195,10 @@ fun CriticalDeadlineBanner(
 }
 
 @Composable
-private fun AlertBannerRow(alert: CriticalDeadlineAlertUi) {
+private fun AlertBannerRow(
+    alert: CriticalDeadlineAlertUi,
+    onClick: () -> Unit,
+) {
     val categoryLabel = when (alert.category) {
         DeadlineCategory.EXAM -> stringResource(R.string.category_exam)
         DeadlineCategory.ASSIGNMENT -> stringResource(R.string.category_assignment)
@@ -204,10 +212,19 @@ private fun AlertBannerRow(alert: CriticalDeadlineAlertUi) {
         append(categoryLabel)
     }
 
+    val rowInteraction = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .heightIn(min = 52.dp)
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = ripple(bounded = true, color = AccentRose),
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .testTag("critical_alert_row_${alert.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -245,5 +262,11 @@ private fun AlertBannerRow(alert: CriticalDeadlineAlertUi) {
                 color = AccentRose,
             )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }

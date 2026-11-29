@@ -79,6 +79,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -208,13 +211,32 @@ private fun VaultPinGateOverlay(
             .padding(horizontal = horizontalPad, vertical = 12.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val gateBrush = remember {
+            Brush.linearGradient(
+                colors = listOf(Color(0xFF191920), ElevatedSurface, Color(0xFF101014)),
+            )
+        }
+        val gateBorder = remember {
+            Brush.linearGradient(
+                colors = listOf(AccentIndigo.copy(alpha = 0.45f), BorderHairline, Color(0xFF32323A)),
+            )
+        }
         Column(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(ElevatedSurface)
-                .border(1.dp, BorderHairline, RoundedCornerShape(16.dp))
+                .background(gateBrush)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(AccentIndigoMuted, Color.Transparent),
+                            center = Offset(size.width / 2f, 44.dp.toPx()),
+                            radius = 150.dp.toPx(),
+                        ),
+                    )
+                }
+                .border(1.dp, gateBorder, RoundedCornerShape(16.dp))
                 .padding(horizontal = 20.dp, vertical = 22.dp)
                 .testTag("vault_pin_gate"),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -379,11 +401,16 @@ private fun PinKeypadKey(
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val keyBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF18181F), ObsidianBackground),
+        )
+    }
     Box(
         modifier = modifier
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(ObsidianBackground)
+            .background(keyBrush)
             .border(1.dp, BorderHairline, RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interaction,
@@ -597,12 +624,17 @@ private fun PhysiqueEntryCard(
     val imageBitmap = remember(entry.photoDataUrl) {
         PhotoCodec.dataUrlToImageBitmap(entry.photoDataUrl)
     }
+    val cardBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(ElevatedSurface)
+            .background(cardBrush)
             .border(1.dp, BorderHairline, cardShape)
             .testTag("physique_card_${entry.id}"),
     ) {

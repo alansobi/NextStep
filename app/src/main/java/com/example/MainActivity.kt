@@ -38,10 +38,12 @@ import com.example.data.local.AppPreferencesStore
 import com.example.data.local.NextStepDatabase
 import com.example.data.repository.NextStepRepository
 import com.example.ui.academics.AcademicsScreen
+import com.example.ui.academics.AcademicsSegment
 import com.example.ui.academics.AcademicsViewModel
 import com.example.ui.components.FrostedBottomDock
 import com.example.ui.components.FrostedNavigationRail
 import com.example.ui.fitness.FitnessScreen
+import com.example.ui.fitness.FitnessSubTab
 import com.example.ui.fitness.FitnessViewModel
 import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.FitnessRoute
@@ -53,6 +55,7 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.today.TodayScreen
 import com.example.ui.today.TodayViewModel
 import com.example.ui.vault.VaultGoalsScreen
+import com.example.ui.vault.VaultGoalsSegment
 import com.example.ui.vault.VaultGoalsViewModel
 
 class MainActivity : ComponentActivity() {
@@ -177,13 +180,28 @@ fun NextStepApp(
                             TodayScreen(
                                 viewModel = todayViewModel,
                                 contentPadding = innerPadding,
-                                onOpenFitness = { navigateToTab(NextStepTab.FITNESS) },
+                                onOpenFitness = {
+                                    fitnessViewModel.selectSubTab(FitnessSubTab.WORKOUT)
+                                    navigateToTab(NextStepTab.FITNESS)
+                                },
+                                onOpenRecovery = {
+                                    fitnessViewModel.selectSubTab(FitnessSubTab.RECOVERY)
+                                    navigateToTab(NextStepTab.FITNESS)
+                                },
+                                onOpenAcademics = {
+                                    academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
+                                    navigateToTab(NextStepTab.ACADEMICS)
+                                },
                             )
                         }
                         composable<AcademicsRoute> {
                             AcademicsScreen(
                                 viewModel = academicsViewModel,
                                 contentPadding = innerPadding,
+                                onOpenVault = {
+                                    vaultGoalsViewModel.selectSegment(VaultGoalsSegment.TROPHY_ROOM)
+                                    navigateToTab(NextStepTab.VAULT_GOALS)
+                                },
                             )
                         }
                         composable<FitnessRoute> {
@@ -196,6 +214,15 @@ fun NextStepApp(
                             VaultGoalsScreen(
                                 viewModel = vaultGoalsViewModel,
                                 contentPadding = innerPadding,
+                                onOpenToday = { navigateToTab(NextStepTab.TODAY) },
+                                onOpenAcademicsVelocity = {
+                                    academicsViewModel.selectSegment(AcademicsSegment.SELF_PACED_VELOCITY)
+                                    navigateToTab(NextStepTab.ACADEMICS)
+                                },
+                                onOpenAcademicsDeadlines = {
+                                    academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
+                                    navigateToTab(NextStepTab.ACADEMICS)
+                                },
                             )
                         }
                     }

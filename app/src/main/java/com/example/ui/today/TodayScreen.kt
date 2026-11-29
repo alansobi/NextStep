@@ -19,6 +19,8 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     contentPadding: PaddingValues,
     onOpenFitness: () -> Unit,
+    onOpenRecovery: () -> Unit,
+    onOpenAcademics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -45,12 +47,38 @@ fun TodayScreen(
                 )
             }
 
-            uiState.activeSplitSummary?.let { splitSummary ->
-                item(key = "active_training_split") {
-                    ActiveSplitSummaryCard(
-                        summary = splitSummary,
-                        onClick = onOpenFitness,
-                    )
+            item(key = "fitness_recovery_telemetry_row") {
+                if (isTabletWidth) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        uiState.activeSplitSummary?.let { splitSummary ->
+                            ActiveSplitSummaryCard(
+                                summary = splitSummary,
+                                onClick = onOpenFitness,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        TodayRecoverySummaryCard(
+                            sleepSummary = uiState.sleepSummary,
+                            onClick = onOpenRecovery,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        uiState.activeSplitSummary?.let { splitSummary ->
+                            ActiveSplitSummaryCard(
+                                summary = splitSummary,
+                                onClick = onOpenFitness,
+                            )
+                        }
+                        TodayRecoverySummaryCard(
+                            sleepSummary = uiState.sleepSummary,
+                            onClick = onOpenRecovery,
+                        )
+                    }
                 }
             }
 
@@ -65,6 +93,7 @@ fun TodayScreen(
                                 alerts = uiState.activeAlerts,
                                 isCollapsed = uiState.isDeadlineCollapsed,
                                 onToggleCollapse = viewModel::toggleDeadlineBanner,
+                                onOpenAcademics = onOpenAcademics,
                             )
                         }
                         Column(modifier = Modifier.weight(1.25f)) {
@@ -91,6 +120,7 @@ fun TodayScreen(
                             alerts = uiState.activeAlerts,
                             isCollapsed = uiState.isDeadlineCollapsed,
                             onToggleCollapse = viewModel::toggleDeadlineBanner,
+                            onOpenAcademics = onOpenAcademics,
                         )
                     }
                 }
