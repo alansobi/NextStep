@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.NextStepDatabase
+import com.example.data.local.RecycleItemType
 import com.example.data.repository.NextStepRepository
 import com.example.ui.academics.AcademicsScreen
 import com.example.ui.academics.AcademicsSegment
@@ -48,8 +50,11 @@ import com.example.ui.fitness.FitnessViewModel
 import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
+import com.example.ui.navigation.RecycleBinRoute
 import com.example.ui.navigation.TodayRoute
 import com.example.ui.navigation.VaultGoalsRoute
+import com.example.ui.recycle.RecycleBinScreen
+import com.example.ui.recycle.RecycleBinViewModel
 import com.example.ui.theme.NextStepTheme
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.today.TodayScreen
@@ -94,6 +99,7 @@ fun NextStepApp(
             currentDestination?.hasRoute<AcademicsRoute>() == true -> NextStepTab.ACADEMICS
             currentDestination?.hasRoute<FitnessRoute>() == true -> NextStepTab.FITNESS
             currentDestination?.hasRoute<VaultGoalsRoute>() == true -> NextStepTab.VAULT_GOALS
+            currentDestination?.hasRoute<RecycleBinRoute>() == true -> NextStepTab.RECYCLE_BIN
             else -> NextStepTab.TODAY
         }
     }
@@ -110,6 +116,10 @@ fun NextStepApp(
     val vaultGoalsViewModel: VaultGoalsViewModel = viewModel(
         factory = VaultGoalsViewModel.factory(repository),
     )
+    val recycleBinViewModel: RecycleBinViewModel = viewModel(
+        factory = RecycleBinViewModel.factory(repository),
+    )
+    val recycleBinState by recycleBinViewModel.uiState.collectAsStateWithLifecycle()
 
     val navigateToTab: (NextStepTab) -> Unit = { tab ->
         navController.navigate(tab.route) {
@@ -132,6 +142,7 @@ fun NextStepApp(
             if (useNavigationRail) {
                 FrostedNavigationRail(
                     selectedTab = selectedTab,
+                    recycleCount = recycleBinState.totalCount,
                     onTabSelected = navigateToTab,
                 )
             }
@@ -162,6 +173,7 @@ fun NextStepApp(
                         if (!useNavigationRail) {
                             FrostedBottomDock(
                                 selectedTab = selectedTab,
+                                recycleCount = recycleBinState.totalCount,
                                 onTabSelected = navigateToTab,
                             )
                         }
@@ -192,6 +204,9 @@ fun NextStepApp(
                                     academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
                                     navigateToTab(NextStepTab.ACADEMICS)
                                 },
+                                onOpenRecycleBin = {
+                                    navigateToTab(NextStepTab.RECYCLE_BIN)
+                                },
                             )
                         }
                         composable<AcademicsRoute> {
@@ -202,12 +217,18 @@ fun NextStepApp(
                                     vaultGoalsViewModel.selectSegment(VaultGoalsSegment.TROPHY_ROOM)
                                     navigateToTab(NextStepTab.VAULT_GOALS)
                                 },
+                                onOpenRecycleBin = {
+                                    navigateToTab(NextStepTab.RECYCLE_BIN)
+                                },
                             )
                         }
                         composable<FitnessRoute> {
                             FitnessScreen(
                                 viewModel = fitnessViewModel,
                                 contentPadding = innerPadding,
+                                onOpenRecycleBin = {
+                                    navigateToTab(NextStepTab.RECYCLE_BIN)
+                                },
                             )
                         }
                         composable<VaultGoalsRoute> {
@@ -222,6 +243,45 @@ fun NextStepApp(
                                 onOpenAcademicsDeadlines = {
                                     academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
                                     navigateToTab(NextStepTab.ACADEMICS)
+                                },
+                                onOpenRecycleBin = {
+                                    navigateToTab(NextStepTab.RECYCLE_BIN)
+                                },
+                            )
+                        }
+                        composable<RecycleBinRoute> {
+                            RecycleBinScreen(
+                                viewModel = recycleBinViewModel,
+                                contentPadding = innerPadding,
+                                onNavigateToRestoredItem = { itemType ->
+                                    when (itemType) {
+                                        RecycleItemType.HABIT -> navigateToTab(NextStepTab.TODAY)
+                                        RecycleItemType.DEADLINE -> {
+                                            academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
+                                            navigateToTab(NextStepTab.ACADEMICS)
+                                        }
+                                        RecycleItemType.COURSE -> {
+                                            academicsViewModel.selectSegment(AcademicsSegment.SELF_PACED_VELOCITY)
+                                            navigateToTab(NextStepTab.ACADEMICS)
+                                        }
+                                        RecycleItemType.WORKOUT_SPLIT,
+                                        RecycleItemType.WORKOUT_EXERCISE -> {
+                                            fitnessViewModel.selectSubTab(FitnessSubTab.WORKOUT)
+                                            navigateToTab(NextStepTab.FITNESS)
+                                        }
+                                        RecycleItemType.PHYSIQUE_ENTRY -> {
+                                            fitnessViewModel.selectSubTab(FitnessSubTab.PHYSIQUE_VAULT)
+                                            navigateToTab(NextStepTab.FITNESS)
+                                        }
+                                        RecycleItemType.TROPHY -> {
+                                            vaultGoalsViewModel.selectSegment(VaultGoalsSegment.TROPHY_ROOM)
+                                            navigateToTab(NextStepTab.VAULT_GOALS)
+                                        }
+                                        RecycleItemType.WISHLIST_ITEM -> {
+                                            vaultGoalsViewModel.selectSegment(VaultGoalsSegment.BACKLOG_WISHLIST)
+                                            navigateToTab(NextStepTab.VAULT_GOALS)
+                                        }
+                                    }
                                 },
                             )
                         }

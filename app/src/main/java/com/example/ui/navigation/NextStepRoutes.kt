@@ -5,10 +5,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.R
@@ -25,6 +27,9 @@ data object FitnessRoute
 
 @Serializable
 data object VaultGoalsRoute
+
+@Serializable
+data object RecycleBinRoute
 
 enum class NextStepTab(
     val route: Any,
@@ -56,9 +61,16 @@ enum class NextStepTab(
     ),
     VAULT_GOALS(
         route = VaultGoalsRoute,
-        labelRes = R.string.tab_vault_goals,
+        labelRes = R.string.tab_vault_short,
         activeIcon = Icons.Rounded.Layers,
         inactiveIcon = Icons.Outlined.Layers,
         testTag = "nav_tab_vault_goals",
+    ),
+    RECYCLE_BIN(
+        route = RecycleBinRoute,
+        labelRes = R.string.tab_recycle_bin,
+        activeIcon = Icons.Rounded.RestoreFromTrash,
+        inactiveIcon = Icons.Outlined.RestoreFromTrash,
+        testTag = "nav_tab_recycle_bin",
     ),
 }

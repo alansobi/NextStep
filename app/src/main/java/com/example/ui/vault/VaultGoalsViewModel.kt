@@ -25,6 +25,7 @@ sealed interface VaultFeedbackEvent {
     data class BookPromoted(val title: String) : VaultFeedbackEvent
     data class YouTubePromoted(val title: String) : VaultFeedbackEvent
     data class ProjectPromoted(val title: String) : VaultFeedbackEvent
+    data class ItemMovedToBin(val title: String) : VaultFeedbackEvent
 }
 
 class VaultGoalsViewModel(
@@ -169,8 +170,10 @@ class VaultGoalsViewModel(
     }
 
     fun deleteTrophy(id: Int) {
+        val title = uiState.value.trophies.firstOrNull { it.id == id }?.title ?: "Milestone"
         viewModelScope.launch {
             repository.deleteTrophy(id)
+            _feedbackEvents.tryEmit(VaultFeedbackEvent.ItemMovedToBin(title))
         }
     }
 
@@ -225,8 +228,10 @@ class VaultGoalsViewModel(
     }
 
     fun deleteWishlistItem(id: Int) {
+        val title = uiState.value.wishlistItems.firstOrNull { it.id == id }?.title ?: "Wishlist item"
         viewModelScope.launch {
             repository.deleteWishlistItem(id)
+            _feedbackEvents.tryEmit(VaultFeedbackEvent.ItemMovedToBin(title))
         }
     }
 

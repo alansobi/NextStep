@@ -5,6 +5,8 @@
     <string name="tab_academics">Academics</string>
     <string name="tab_fitness">Fitness</string>
     <string name="tab_vault_goals">Vault &amp; Goals</string>
+    <string name="tab_vault_short">Vault</string>
+    <string name="tab_recycle_bin">Bin</string>
 
     <!-- Today Command Center -->
     <string name="section_critical_deadline">CRITICAL DEADLINE</string>
@@ -12,6 +14,9 @@
     <string name="section_active_split">ACTIVE TRAINING SPLIT</string>
     <string name="today_split_status">%1$d/%2$d exercises · %3$d/%4$d sets</string>
     <string name="today_split_complete">Session Complete</string>
+    <string name="today_rest_day_title">Rest Day</string>
+    <string name="today_rest_day_badge">REST DAY</string>
+    <string name="today_scheduled_badge">TODAY</string>
     <string name="section_daily_protocol">DAILY EXECUTION PROTOCOL</string>
     <string name="action_reset_cycle">Reset Cycle</string>
     <string name="placeholder_new_protocol">New daily protocol item…</string>
@@ -210,4 +215,51 @@
     <string name="vault_stat_queued">QUEUED</string>
     <string name="vault_stat_courses_projects">BUILD &amp; VIDEO</string>
     <string name="vault_stat_books">BOOKS</string>
+
+    <!-- Fitness Split Weekday Allocation & Long-Press Delete -->
+    <string name="fitness_schedule_title">WEEKLY SPLIT ALLOCATION</string>
+    <string name="fitness_schedule_button">Schedule</string>
+    <string name="fitness_schedule_rest">Rest</string>
+    <string name="fitness_schedule_today_badge">TODAY · %1$s</string>
+    <string name="fitness_schedule_rest_today">TODAY · REST DAY</string>
+    <string name="fitness_jump_to_today">Today\u0027s Split</string>
+    <string name="fitness_long_press_hint">Long-press a split to delete</string>
+    <string name="fitness_last_split_guard">Keep at least one training split active.</string>
+    <string name="fitness_delete_split_recycle_note">This moves the split and its exercises to the Recycle Bin for 7 days.</string>
+    <string name="fitness_dialog_schedule_title">Weekly Split Allocation</string>
+    <string name="fitness_dialog_schedule_subtitle">Tap any day to assign a split or mark it as a Rest Day. Today\u0027s split auto-activates daily.</string>
+    <string name="fitness_assign_days_label">Assign Weekdays (Optional)</string>
+
+    <!-- Recycle Bin Tab -->
+    <string name="recycle_header_title">Recycle Bin</string>
+    <string name="recycle_retention_notice">Items stay recoverable for 7 days before auto-deletion.</string>
+    <string name="recycle_empty_bin">Empty Bin</string>
+    <string name="recycle_empty_title">Recycle Bin is empty</string>
+    <string name="recycle_empty_message">Deleted tasks, deadlines, courses, splits, workouts, and vault items appear here for 7 days.</string>
+    <string name="recycle_filter_all">All</string>
+    <string name="recycle_filter_today">Today</string>
+    <string name="recycle_filter_academics">Academics</string>
+    <string name="recycle_filter_fitness">Fitness</string>
+    <string name="recycle_filter_vault">Vault</string>
+    <string name="recycle_restore">Restore</string>
+    <string name="recycle_delete_forever">Delete Forever</string>
+    <string name="recycle_expires_days_hours">%1$dd %2$dh left</string>
+    <string name="recycle_expires_hours">%1$dh left</string>
+    <string name="recycle_expires_soon">&lt;1h left</string>
+    <string name="recycle_deleted_just_now">Deleted just now</string>
+    <string name="recycle_deleted_hours_ago">Deleted %1$dh ago</string>
+    <string name="recycle_deleted_days_ago">Deleted %1$dd ago</string>
+    <string name="recycle_physique_protected">Protected photo · Restore to view inside Physique Vault</string>
+    <string name="recycle_dialog_empty_title">Empty Recycle Bin?</string>
+    <string name="recycle_dialog_empty_message">All %1$d items in the bin will be permanently deleted and cannot be recovered.</string>
+    <string name="recycle_dialog_delete_title">Delete Forever?</string>
+    <string name="recycle_dialog_delete_message">\"%1$s\" will be permanently removed and cannot be recovered.</string>
+    <string name="feedback_restored_item">Restored \"%1$s\"</string>
+    <string name="feedback_moved_to_bin">Moved \"%1$s\" to Recycle Bin</string>
+    <string name="feedback_bin_emptied">Recycle Bin emptied</string>
+    <string name="action_view_bin">Bin</string>
+    <string name="recycle_stat_items">TRASHED</string>
+    <string name="recycle_stat_expiring">EXPIRING &lt;48H</string>
+    <string name="recycle_stat_window">RETENTION</string>
+    <string name="recycle_stat_window_value">7 Days</string>
 </resources>

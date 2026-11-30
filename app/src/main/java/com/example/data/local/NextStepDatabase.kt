@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PhysiqueEntryEntity::class,
         TrophyEntity::class,
         WishlistItemEntity::class,
+        RecycleBinEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class NextStepDatabase : RoomDatabase() {
@@ -172,6 +173,34 @@ abstract class NextStepDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE workout_splits ADD COLUMN assignedDaysMask INTEGER NOT NULL DEFAULT 0",
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS recycle_bin_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        itemType TEXT NOT NULL,
+                        sourceSection TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        subtitle TEXT NOT NULL,
+                        payloadJson TEXT NOT NULL,
+                        deletedAtEpochMs INTEGER NOT NULL,
+                        expiresAtEpochMs INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS index_recycle_bin_items_expiresAtEpochMs
+                    ON recycle_bin_items(expiresAtEpochMs)
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun getInstance(context: Context): NextStepDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -179,7 +208,7 @@ abstract class NextStepDatabase : RoomDatabase() {
                     NextStepDatabase::class.java,
                     "nextstep.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

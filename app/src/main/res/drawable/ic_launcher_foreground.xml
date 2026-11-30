@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/nextstep_icon_1795965489028"
+        android:drawable="@drawable/nx_logo"
         android:gravity="center" />
 </layer-list>

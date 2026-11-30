@@ -73,6 +73,7 @@ fun VaultGoalsScreen(
     onOpenToday: () -> Unit,
     onOpenAcademicsVelocity: () -> Unit,
     onOpenAcademicsDeadlines: () -> Unit,
+    onOpenRecycleBin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,17 +82,23 @@ fun VaultGoalsScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
-            val msg = when (event) {
+            val (msg, actionLabel) = when (event) {
                 is VaultFeedbackEvent.BookPromoted ->
-                    context.getString(R.string.feedback_promoted_book, event.title)
+                    context.getString(R.string.feedback_promoted_book, event.title) to
+                        context.getString(R.string.action_open)
                 is VaultFeedbackEvent.YouTubePromoted ->
-                    context.getString(R.string.feedback_promoted_youtube, event.title)
+                    context.getString(R.string.feedback_promoted_youtube, event.title) to
+                        context.getString(R.string.action_open)
                 is VaultFeedbackEvent.ProjectPromoted ->
-                    context.getString(R.string.feedback_promoted_project, event.title)
+                    context.getString(R.string.feedback_promoted_project, event.title) to
+                        context.getString(R.string.action_open)
+                is VaultFeedbackEvent.ItemMovedToBin ->
+                    context.getString(R.string.feedback_moved_to_bin, event.title) to
+                        context.getString(R.string.action_view_bin)
             }
             val result = snackbarHostState.showSnackbar(
                 message = msg,
-                actionLabel = context.getString(R.string.action_open),
+                actionLabel = actionLabel,
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -99,6 +106,7 @@ fun VaultGoalsScreen(
                     is VaultFeedbackEvent.BookPromoted -> onOpenToday()
                     is VaultFeedbackEvent.YouTubePromoted -> onOpenAcademicsVelocity()
                     is VaultFeedbackEvent.ProjectPromoted -> onOpenAcademicsDeadlines()
+                    is VaultFeedbackEvent.ItemMovedToBin -> onOpenRecycleBin()
                 }
             }
         }

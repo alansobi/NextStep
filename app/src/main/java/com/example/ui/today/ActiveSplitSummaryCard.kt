@@ -60,8 +60,16 @@ fun ActiveSplitSummaryCard(
 ) {
     val shape = RoundedCornerShape(12.dp)
     val isDone = summary.isSessionComplete
-    val accentColor = if (isDone) AccentEmerald else AccentIndigoLight
-    val badgeBg = if (isDone) AccentEmeraldMuted else AccentIndigoMuted
+    val accentColor = when {
+        summary.isRestDay -> AccentEmerald
+        isDone -> AccentEmerald
+        else -> AccentIndigoLight
+    }
+    val badgeBg = when {
+        summary.isRestDay -> AccentEmeraldMuted
+        isDone -> AccentEmeraldMuted
+        else -> AccentIndigoMuted
+    }
     val borderBrush = Brush.linearGradient(
         colors = listOf(
             accentColor.copy(alpha = 0.48f),
@@ -134,7 +142,11 @@ fun ActiveSplitSummaryCard(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = summary.splitName,
+                text = if (summary.isRestDay) {
+                    stringResource(R.string.today_rest_day_title)
+                } else {
+                    summary.splitName
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
                 maxLines = 1,
@@ -156,10 +168,10 @@ fun ActiveSplitSummaryCard(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = if (isDone) {
-                        stringResource(R.string.today_split_complete)
-                    } else {
-                        stringResource(
+                    text = when {
+                        summary.isRestDay -> stringResource(R.string.today_rest_day_badge)
+                        isDone -> stringResource(R.string.today_split_complete)
+                        else -> stringResource(
                             R.string.today_split_status,
                             summary.completedExercises,
                             summary.totalExercises,

@@ -5,9 +5,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +34,16 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,11 +71,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -88,23 +97,32 @@ import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.SubtleSurface
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
+import com.example.util.WeekdaySchedule
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WorkoutSection(
     splits: List<WorkoutSplitEntity>,
     activeSplitId: Int,
+    todayWeekdayIndex: Int,
+    scheduledTodaySplitId: Int?,
+    isViewingTodaysSplit: Boolean,
     exercises: List<WorkoutExerciseUi>,
     isTabletWidth: Boolean,
-    horizontalPad: androidx.compose.ui.unit.Dp,
+    horizontalPad: Dp,
     onSelectSplit: (Int) -> Unit,
+    onJumpToTodaysSplit: () -> Unit,
+    onOpenScheduleSheet: () -> Unit,
     onOpenAddSplit: () -> Unit,
     onDeleteSplit: (Int) -> Unit,
+    onCannotDeleteLastSplit: () -> Unit,
     onOpenAddExercise: () -> Unit,
     onResetSets: () -> Unit,
     onToggleSet: (Int, Int) -> Unit,
@@ -113,6 +131,7 @@ fun WorkoutSection(
 ) {
     val columns = if (isTabletWidth) 2 else 1
     var splitToDelete by remember { mutableStateOf<WorkoutSplitEntity?>(null) }
+    val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -125,53 +144,66 @@ fun WorkoutSection(
         ) {
             splits.forEach { split ->
                 val selected = split.id == activeSplitId
+                val isTodayScheduled = split.id == scheduledTodaySplitId
+                val daySummary = WeekdaySchedule.formatAssignedDays(split.assignedDaysMask)
                 val interaction = remember { MutableInteractionSource() }
-                Row(
+
+                Column(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) AccentIndigoMuted else ElevatedSurface)
                         .border(
                             1.dp,
-                            if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
+                            when {
+                                selected -> AccentIndigo.copy(alpha = 0.75f)
+                                isTodayScheduled -> AccentEmerald.copy(alpha = 0.45f)
+                                else -> BorderHairline
+                            },
                             RoundedCornerShape(10.dp),
                         )
-                        .clickable(
+                        .combinedClickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true, color = AccentIndigo),
                             onClick = { onSelectSplit(split.id) },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (splits.size <= 1) {
+                                    onCannotDeleteLastSplit()
+                                } else {
+                                    splitToDelete = split
+                                }
+                            },
                         )
-                        .padding(
-                            start = 16.dp,
-                            end = if (selected && splits.size > 1) 8.dp else 16.dp,
-                            top = 8.dp,
-                            bottom = 8.dp,
-                        )
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                         .testTag("split_chip_${split.id}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(
-                        text = split.name,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) TextPrimary else TextSecondary,
-                    )
-                    if (selected && splits.size > 1) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { splitToDelete = split }
-                                .testTag("delete_split_${split.id}"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.cd_delete_split),
-                                tint = TextSecondary,
-                                modifier = Modifier.size(14.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (isTodayScheduled) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(AccentEmerald),
                             )
                         }
+                        Text(
+                            text = split.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) TextPrimary else TextSecondary,
+                        )
+                    }
+                    if (split.assignedDaysMask != 0) {
+                        Text(
+                            text = daySummary,
+                            style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                            color = if (selected) AccentIndigoLight else TextTertiary,
+                        )
                     }
                 }
             }
@@ -195,6 +227,99 @@ fun WorkoutSection(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPad),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.fitness_long_press_hint),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                color = TextTertiary,
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (scheduledTodaySplitId != null && !isViewingTodaysSplit) {
+                    val interaction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AccentEmeraldMuted)
+                            .border(1.dp, AccentEmerald.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = ripple(bounded = true, color = AccentEmerald),
+                                onClick = onJumpToTodaysSplit,
+                            )
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .testTag("jump_today_split_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Today,
+                            contentDescription = null,
+                            tint = AccentEmerald,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.fitness_jump_to_today),
+                            style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                            color = AccentEmerald,
+                        )
+                    }
+                }
+
+                val schedInteraction = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ElevatedSurface)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(8.dp))
+                        .clickable(
+                            interactionSource = schedInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = onOpenScheduleSheet,
+                        )
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                        .testTag("open_schedule_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = AccentIndigoLight,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.fitness_schedule_button),
+                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                        color = TextPrimary,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        WeeklyScheduleStrip(
+            splits = splits,
+            activeSplitId = activeSplitId,
+            todayWeekdayIndex = todayWeekdayIndex,
+            onOpenSchedule = onOpenScheduleSheet,
+            modifier = Modifier.padding(horizontal = horizontalPad),
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -319,7 +444,7 @@ fun WorkoutSection(
             },
             text = {
                 Text(
-                    text = stringResource(R.string.fitness_delete_split_message),
+                    text = stringResource(R.string.fitness_delete_split_recycle_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
@@ -344,6 +469,252 @@ fun WorkoutSection(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun WeeklyScheduleStrip(
+    splits: List<WorkoutSplitEntity>,
+    activeSplitId: Int,
+    todayWeekdayIndex: Int,
+    onOpenSchedule: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val stripBrush = remember {
+        Brush.linearGradient(colors = listOf(Color(0xFF17171D), ElevatedSurface))
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(stripBrush)
+            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onOpenSchedule,
+            )
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag("weekly_schedule_strip"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
+            val isToday = dayIdx == todayWeekdayIndex
+            val assignedSplit = splits.firstOrNull {
+                WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
+            }
+            val isSelectedSplitDay = assignedSplit != null && assignedSplit.id == activeSplitId
+            val cellBg = when {
+                isToday && assignedSplit != null -> AccentEmeraldMuted
+                isSelectedSplitDay -> AccentIndigoMuted
+                else -> ObsidianBackground
+            }
+            val cellBorder = when {
+                isToday -> AccentEmerald.copy(alpha = 0.7f)
+                isSelectedSplitDay -> AccentIndigo.copy(alpha = 0.6f)
+                else -> BorderHairline
+            }
+            val splitCode = assignedSplit?.name?.trim()?.take(4)?.uppercase()
+                ?: stringResource(R.string.fitness_schedule_rest)
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(cellBg)
+                    .border(1.dp, cellBorder, RoundedCornerShape(7.dp))
+                    .padding(vertical = 5.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = WeekdaySchedule.shortName(dayIdx).uppercase(),
+                    style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                    color = if (isToday) AccentEmerald else TextTertiary,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = splitCode,
+                    style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                    color = when {
+                        assignedSplit == null -> TextTertiary
+                        isToday -> AccentEmerald
+                        isSelectedSplitDay -> AccentIndigoLight
+                        else -> TextSecondary
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun WeeklyScheduleSheet(
+    splits: List<WorkoutSplitEntity>,
+    todayWeekdayIndex: Int,
+    onAssignDay: (Int, Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = 560.dp,
+        containerColor = ElevatedSurface,
+        contentColor = TextPrimary,
+        scrimColor = Color.Black.copy(alpha = 0.72f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.fitness_dialog_schedule_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+            )
+            Text(
+                text = stringResource(R.string.fitness_dialog_schedule_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
+                val isToday = dayIdx == todayWeekdayIndex
+                val assignedSplit = splits.firstOrNull {
+                    WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ObsidianBackground)
+                        .border(
+                            1.dp,
+                            if (isToday) AccentEmerald.copy(alpha = 0.5f) else BorderHairline,
+                            RoundedCornerShape(12.dp),
+                        )
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = WeekdaySchedule.fullName(dayIdx),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                            )
+                            if (isToday) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(AccentEmeraldMuted)
+                                        .border(1.dp, AccentEmerald.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.today_scheduled_badge),
+                                        style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                                        color = AccentEmerald,
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = assignedSplit?.name ?: stringResource(R.string.fitness_schedule_rest),
+                            style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                            color = if (assignedSplit != null) AccentIndigoLight else TextTertiary,
+                        )
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        splits.forEach { split ->
+                            val isSelected = assignedSplit?.id == split.id
+                            val interaction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) AccentIndigoMuted else ElevatedSurface)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) AccentIndigo else BorderHairline,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = ripple(bounded = true, color = AccentIndigo),
+                                        onClick = { onAssignDay(dayIdx, split.id) },
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .testTag("schedule_day_${dayIdx}_split_${split.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = split.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) TextPrimary else TextSecondary,
+                                )
+                            }
+                        }
+
+                        val isRest = assignedSplit == null
+                        val restInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isRest) AccentEmeraldMuted else ElevatedSurface)
+                                .border(
+                                    1.dp,
+                                    if (isRest) AccentEmerald else BorderHairline,
+                                    RoundedCornerShape(8.dp),
+                                )
+                                .clickable(
+                                    interactionSource = restInteraction,
+                                    indication = ripple(bounded = true, color = AccentEmerald),
+                                    onClick = { onAssignDay(dayIdx, null) },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("schedule_day_${dayIdx}_rest"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.fitness_schedule_rest),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isRest) AccentEmerald else TextSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -605,7 +976,9 @@ private fun ExerciseCard(
 @Composable
 fun AddSplitDialog(
     nameDraft: String,
+    selectedDaysMask: Int,
     onNameChange: (String) -> Unit,
+    onToggleDay: (Int) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -620,22 +993,65 @@ fun AddSplitDialog(
             )
         },
         text = {
-            OutlinedTextField(
-                value = nameDraft,
-                onValueChange = onNameChange,
-                placeholder = { Text(stringResource(R.string.fitness_placeholder_split), color = TextTertiary) },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentIndigo,
-                    unfocusedBorderColor = BorderStrong,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = AccentIndigo,
-                    focusedContainerColor = ObsidianBackground,
-                    unfocusedContainerColor = ObsidianBackground,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = onNameChange,
+                    placeholder = { Text(stringResource(R.string.fitness_placeholder_split), color = TextTertiary) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentIndigo,
+                        unfocusedBorderColor = BorderStrong,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        cursorColor = AccentIndigo,
+                        focusedContainerColor = ObsidianBackground,
+                        unfocusedContainerColor = ObsidianBackground,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Text(
+                    text = stringResource(R.string.fitness_assign_days_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
+                        val isSelected = WeekdaySchedule.isDayAssigned(selectedDaysMask, dayIdx)
+                        val interaction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) AccentIndigoMuted else ObsidianBackground)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) AccentIndigo else BorderHairline,
+                                    RoundedCornerShape(8.dp),
+                                )
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = ripple(bounded = true, color = AccentIndigo),
+                                    onClick = { onToggleDay(dayIdx) },
+                                )
+                                .testTag("new_split_day_$dayIdx"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = WeekdaySchedule.singleCharLabel(dayIdx),
+                                style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                                color = if (isSelected) AccentIndigoLight else TextSecondary,
+                            )
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             Button(

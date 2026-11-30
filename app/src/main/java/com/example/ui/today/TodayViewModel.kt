@@ -1,8 +1,5 @@
 package com.example.ui.today
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
@@ -12,18 +9,29 @@ import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
 import com.example.util.AcademicFormatters
+import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+
+sealed interface TodayFeedbackEvent {
+    data class HabitMovedToBin(val title: String) : TodayFeedbackEvent
+}
 
 class TodayViewModel(
     private val repository: NextStepRepository,
@@ -42,6 +50,8 @@ class TodayViewModel(
 
     private val draftState = MutableStateFlow(DraftState())
     private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
+    private val _feedbackEvents = MutableSharedFlow<TodayFeedbackEvent>(extraBufferCapacity = 4)
+    val feedbackEvents: SharedFlow<TodayFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     private val fitnessSnapshotFlow = combine(
         repository.workoutSplits,
@@ -90,6 +100,7 @@ class TodayViewModel(
             while (true) {
                 delay(30_000L)
                 tickerNowMs.value = System.currentTimeMillis()
+                repository.syncTodayScheduledSplit(forceSelectToday = false)
             }
         }
     }
@@ -128,30 +139,44 @@ class TodayViewModel(
                 )
             }
 
-        val activeSplit = fitness.splits.firstOrNull { it.id == prefs.activeSplitId }
-            ?: fitness.splits.firstOrNull()
-        val splitSummary = activeSplit?.let { split ->
-            val splitExercises = fitness.exercises.filter { it.splitId == split.id }
-            val totalExercises = splitExercises.size
-            val completedExercises = splitExercises.count { ex ->
-                val fullMask = if (ex.sets >= 31) Int.MAX_VALUE else (1 shl ex.sets) - 1
-                ex.sets > 0 && (ex.completedSetsMask and fullMask) == fullMask
+        val todayIdx = WeekdaySchedule.todayWeekdayIndex(nowMs)
+        val scheduledToday = fitness.splits.firstOrNull {
+            WeekdaySchedule.isDayAssigned(it.assignedDaysMask, todayIdx)
+        }
+        val hasAnySchedule = fitness.splits.any { it.assignedDaysMask != 0 }
+
+        val splitSummary = when {
+            scheduledToday != null -> {
+                buildSplitSummary(
+                    split = scheduledToday,
+                    allExercises = fitness.exercises,
+                    isScheduledToday = true,
+                )
             }
-            val totalSets = splitExercises.sumOf { it.sets }
-            val completedSets = splitExercises.sumOf { ex ->
-                var count = 0
-                for (i in 0 until ex.sets) {
-                    if ((ex.completedSetsMask and (1 shl i)) != 0) count++
+
+            hasAnySchedule -> {
+                ActiveSplitSummaryUi(
+                    splitName = "",
+                    completedExercises = 0,
+                    totalExercises = 0,
+                    completedSets = 0,
+                    totalSets = 0,
+                    isScheduledToday = false,
+                    isRestDay = true,
+                )
+            }
+
+            else -> {
+                val fallback = fitness.splits.firstOrNull { it.id == prefs.activeSplitId }
+                    ?: fitness.splits.firstOrNull()
+                fallback?.let {
+                    buildSplitSummary(
+                        split = it,
+                        allExercises = fitness.exercises,
+                        isScheduledToday = false,
+                    )
                 }
-                count
             }
-            ActiveSplitSummaryUi(
-                splitName = split.name,
-                completedExercises = completedExercises,
-                totalExercises = totalExercises,
-                completedSets = completedSets,
-                totalSets = totalSets,
-            )
         }
 
         val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
@@ -175,6 +200,36 @@ class TodayViewModel(
             habits = habits,
             isAddingHabit = draft.isAddingHabit,
             newHabitDraft = draft.newHabitDraft,
+        )
+    }
+
+    private fun buildSplitSummary(
+        split: WorkoutSplitEntity,
+        allExercises: List<WorkoutExerciseEntity>,
+        isScheduledToday: Boolean,
+    ): ActiveSplitSummaryUi {
+        val splitExercises = allExercises.filter { it.splitId == split.id }
+        val totalExercises = splitExercises.size
+        val completedExercises = splitExercises.count { ex ->
+            val fullMask = if (ex.sets >= 31) Int.MAX_VALUE else (1 shl ex.sets) - 1
+            ex.sets > 0 && (ex.completedSetsMask and fullMask) == fullMask
+        }
+        val totalSets = splitExercises.sumOf { it.sets }
+        val completedSets = splitExercises.sumOf { ex ->
+            var count = 0
+            for (i in 0 until ex.sets) {
+                if ((ex.completedSetsMask and (1 shl i)) != 0) count++
+            }
+            count
+        }
+        return ActiveSplitSummaryUi(
+            splitName = split.name,
+            completedExercises = completedExercises,
+            totalExercises = totalExercises,
+            completedSets = completedSets,
+            totalSets = totalSets,
+            isScheduledToday = isScheduledToday,
+            isRestDay = false,
         )
     }
 
@@ -213,8 +268,10 @@ class TodayViewModel(
     }
 
     fun deleteHabit(habitId: Int) {
+        val title = uiState.value.habits.firstOrNull { it.id == habitId }?.title ?: return
         viewModelScope.launch {
             repository.deleteHabit(habitId)
+            _feedbackEvents.tryEmit(TodayFeedbackEvent.HabitMovedToBin(title))
         }
     }
 

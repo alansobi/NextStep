@@ -84,6 +84,7 @@ fun AcademicsScreen(
     viewModel: AcademicsViewModel,
     contentPadding: PaddingValues,
     onOpenVault: () -> Unit,
+    onOpenRecycleBin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +102,17 @@ fun AcademicsScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         onOpenVault()
+                    }
+                }
+
+                is AcademicFeedbackEvent.ItemMovedToBin -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_moved_to_bin, event.title),
+                        actionLabel = context.getString(R.string.action_view_bin),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onOpenRecycleBin()
                     }
                 }
             }

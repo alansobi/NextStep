@@ -8,4 +8,5 @@ data class WorkoutSplitEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val sortOrder: Int = 0,
+    val assignedDaysMask: Int = 0,
 )

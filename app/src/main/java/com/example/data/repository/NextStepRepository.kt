@@ -2,33 +2,59 @@ package com.example.data.repository
 
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.AppPreferencesStore
+import com.example.data.local.CourseRecyclePayload
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
+import com.example.data.local.DeadlineRecyclePayload
 import com.example.data.local.HabitEntity
+import com.example.data.local.HabitRecyclePayload
 import com.example.data.local.NextStepDao
 import com.example.data.local.PhysiqueEntryEntity
+import com.example.data.local.PhysiqueEntryRecyclePayload
+import com.example.data.local.RecycleBinEntity
+import com.example.data.local.RecycleItemType
 import com.example.data.local.SelfPacedCourseEntity
 import com.example.data.local.SleepLogEntity
 import com.example.data.local.TrophyCategory
 import com.example.data.local.TrophyEntity
+import com.example.data.local.TrophyRecyclePayload
 import com.example.data.local.WishlistCategory
 import com.example.data.local.WishlistItemEntity
+import com.example.data.local.WishlistItemRecyclePayload
 import com.example.data.local.WorkoutExerciseEntity
+import com.example.data.local.WorkoutExerciseRecyclePayload
 import com.example.data.local.WorkoutSplitEntity
+import com.example.data.local.WorkoutSplitRecyclePayload
 import com.example.util.AcademicFormatters
+import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+data class RestoredItemOutcome(
+    val title: String,
+    val itemType: RecycleItemType,
+)
 
 class NextStepRepository(
     private val dao: NextStepDao,
     private val preferencesStore: AppPreferencesStore,
 ) {
     private val seedMutex = Mutex()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    companion object {
+        const val RECYCLE_RETENTION_DAYS = 7L
+        const val RECYCLE_RETENTION_MS = RECYCLE_RETENTION_DAYS * 24L * 60L * 60L * 1000L
+    }
+
     val habits: Flow<List<HabitEntity>> = dao.observeHabits()
     val activeDeadlines: Flow<List<DeadlineEntity>> = dao.observeActiveDeadlines()
     val allDeadlines: Flow<List<DeadlineEntity>> = dao.observeAllDeadlines()
@@ -39,10 +65,12 @@ class NextStepRepository(
     val physiqueEntries: Flow<List<PhysiqueEntryEntity>> = dao.observePhysiqueEntries()
     val trophies: Flow<List<TrophyEntity>> = dao.observeTrophies()
     val wishlistItems: Flow<List<WishlistItemEntity>> = dao.observeWishlistItems()
+    val recycleBinItems: Flow<List<RecycleBinEntity>> = dao.observeRecycleBinItems()
     val preferences: Flow<AppPreferencesSnapshot> = preferencesStore.snapshot
 
     suspend fun ensureSeededDefaults() = seedMutex.withLock {
         val snapshot = preferencesStore.snapshot.first()
+        dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
 
         if (!snapshot.hasSeededDefaults) {
             if (dao.getHabitCount() == 0) {
@@ -121,9 +149,27 @@ class NextStepRepository(
         if (!snapshot.hasSeededFitness) {
             var defaultSplitId = -1
             if (dao.getWorkoutSplitCount() == 0) {
-                val pushId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Push", sortOrder = 0)).toInt()
-                val pullId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Pull", sortOrder = 1)).toInt()
-                val legsId = dao.insertWorkoutSplit(WorkoutSplitEntity(name = "Legs", sortOrder = 2)).toInt()
+                val pushId = dao.insertWorkoutSplit(
+                    WorkoutSplitEntity(
+                        name = "Push",
+                        sortOrder = 0,
+                        assignedDaysMask = WeekdaySchedule.defaultPushMask,
+                    ),
+                ).toInt()
+                val pullId = dao.insertWorkoutSplit(
+                    WorkoutSplitEntity(
+                        name = "Pull",
+                        sortOrder = 1,
+                        assignedDaysMask = WeekdaySchedule.defaultPullMask,
+                    ),
+                ).toInt()
+                val legsId = dao.insertWorkoutSplit(
+                    WorkoutSplitEntity(
+                        name = "Legs",
+                        sortOrder = 2,
+                        assignedDaysMask = WeekdaySchedule.defaultLegsMask,
+                    ),
+                ).toInt()
                 defaultSplitId = pushId
 
                 dao.insertWorkoutExercises(
@@ -274,6 +320,8 @@ class NextStepRepository(
             deduplicateSeededRows(snapshot.activeSplitId)
             preferencesStore.markDuplicateSeedsCleaned()
         }
+
+        syncTodayScheduledSplitInternal(forceSelectToday = false)
     }
 
     private suspend fun deduplicateSeededRows(currentActiveSplitId: Int) {
@@ -409,6 +457,26 @@ class NextStepRepository(
     }
 
     suspend fun deleteHabit(id: Int) {
+        val habit = dao.getHabitById(id) ?: return
+        val nowMs = System.currentTimeMillis()
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.HABIT.storageValue,
+                sourceSection = RecycleItemType.HABIT.section.storageValue,
+                title = habit.title,
+                subtitle = "Daily Execution Protocol",
+                payloadJson = json.encodeToString(
+                    HabitRecyclePayload(
+                        title = habit.title,
+                        isCompleted = habit.isCompleted,
+                        sortOrder = habit.sortOrder,
+                        createdAtEpochMs = habit.createdAtEpochMs,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteHabitById(id)
     }
 
@@ -477,6 +545,39 @@ class NextStepRepository(
     }
 
     suspend fun deleteDeadline(deadlineId: Int) {
+        val deadline = dao.getDeadlineById(deadlineId) ?: return
+        val nowMs = System.currentTimeMillis()
+        val categoryLabel = when (DeadlineCategory.fromStorage(deadline.category)) {
+            DeadlineCategory.EXAM -> "Exam"
+            DeadlineCategory.ASSIGNMENT -> "Assignment"
+            DeadlineCategory.CERTIFIED_COURSE -> "Certified Course"
+        }
+        val subtitle = if (deadline.courseCode.isNotBlank()) {
+            "$categoryLabel · ${deadline.courseCode}"
+        } else {
+            categoryLabel
+        }
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.DEADLINE.storageValue,
+                sourceSection = RecycleItemType.DEADLINE.section.storageValue,
+                title = deadline.title,
+                subtitle = subtitle,
+                payloadJson = json.encodeToString(
+                    DeadlineRecyclePayload(
+                        title = deadline.title,
+                        category = deadline.category,
+                        courseCode = deadline.courseCode,
+                        dueAtEpochMs = deadline.dueAtEpochMs,
+                        alertLeadTimeDays = deadline.alertLeadTimeDays,
+                        isCompleted = deadline.isCompleted,
+                        completedAtEpochMs = deadline.completedAtEpochMs,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteDeadlineById(deadlineId)
     }
 
@@ -517,6 +618,34 @@ class NextStepRepository(
     }
 
     suspend fun deleteSelfPacedCourse(courseId: Int) {
+        val course = dao.getSelfPacedCourseById(courseId) ?: return
+        val nowMs = System.currentTimeMillis()
+        val finalSeconds = if (course.activeStudyStartedEpochMs != null && nowMs > course.activeStudyStartedEpochMs) {
+            course.totalLoggedSeconds + (nowMs - course.activeStudyStartedEpochMs) / 1000L
+        } else {
+            course.totalLoggedSeconds
+        }
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.COURSE.storageValue,
+                sourceSection = RecycleItemType.COURSE.section.storageValue,
+                title = course.title,
+                subtitle = "${course.completedModules}/${course.totalModules} modules · ${course.source}",
+                payloadJson = json.encodeToString(
+                    CourseRecyclePayload(
+                        title = course.title,
+                        source = course.source,
+                        totalModules = course.totalModules,
+                        completedModules = course.completedModules,
+                        totalLoggedSeconds = finalSeconds,
+                        isGraduated = course.isGraduated,
+                        graduatedAtEpochMs = course.graduatedAtEpochMs,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteSelfPacedCourseById(courseId)
     }
 
@@ -586,14 +715,87 @@ class NextStepRepository(
         preferencesStore.setActiveSplitId(splitId)
     }
 
-    suspend fun createSplit(name: String) {
+    suspend fun createSplit(name: String, assignedDaysMask: Int = 0) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
+        val cleanMask = assignedDaysMask and WeekdaySchedule.ALL_DAYS_MASK
         val sortOrder = dao.getMaxSplitSortOrder() + 1
+        if (cleanMask != 0) {
+            dao.getAllWorkoutSplitsOnce().forEach { existing ->
+                val remaining = existing.assignedDaysMask and cleanMask.inv()
+                if (remaining != existing.assignedDaysMask) {
+                    dao.updateSplitAssignedDays(existing.id, remaining)
+                }
+            }
+        }
         val id = dao.insertWorkoutSplit(
-            WorkoutSplitEntity(name = trimmed, sortOrder = sortOrder),
+            WorkoutSplitEntity(
+                name = trimmed,
+                sortOrder = sortOrder,
+                assignedDaysMask = cleanMask,
+            ),
         ).toInt()
         preferencesStore.setActiveSplitId(id)
+    }
+
+    suspend fun updateSplitSchedule(splitId: Int, newDaysMask: Int) {
+        val cleanMask = newDaysMask and WeekdaySchedule.ALL_DAYS_MASK
+        val splits = dao.getAllWorkoutSplitsOnce()
+        splits.forEach { split ->
+            if (split.id == splitId) {
+                dao.updateSplitAssignedDays(split.id, cleanMask)
+            } else if (cleanMask != 0) {
+                val cleared = split.assignedDaysMask and cleanMask.inv()
+                if (cleared != split.assignedDaysMask) {
+                    dao.updateSplitAssignedDays(split.id, cleared)
+                }
+            }
+        }
+        val todayIdx = WeekdaySchedule.todayWeekdayIndex()
+        if (WeekdaySchedule.isDayAssigned(cleanMask, todayIdx)) {
+            preferencesStore.setActiveSplitForDate(splitId, WeekdaySchedule.todayDateKey())
+        }
+    }
+
+    suspend fun assignDayToSplit(dayIndex: Int, targetSplitId: Int?) {
+        if (dayIndex !in 0 until WeekdaySchedule.ALL_DAYS_COUNT) return
+        val bit = 1 shl dayIndex
+        val splits = dao.getAllWorkoutSplitsOnce()
+        splits.forEach { split ->
+            val nextMask = if (targetSplitId != null && split.id == targetSplitId) {
+                split.assignedDaysMask or bit
+            } else {
+                split.assignedDaysMask and bit.inv()
+            }
+            if (nextMask != split.assignedDaysMask) {
+                dao.updateSplitAssignedDays(split.id, nextMask)
+            }
+        }
+        if (targetSplitId != null && dayIndex == WeekdaySchedule.todayWeekdayIndex()) {
+            preferencesStore.setActiveSplitForDate(targetSplitId, WeekdaySchedule.todayDateKey())
+        }
+    }
+
+    suspend fun syncTodayScheduledSplit(forceSelectToday: Boolean = false) {
+        syncTodayScheduledSplitInternal(forceSelectToday = forceSelectToday)
+    }
+
+    private suspend fun syncTodayScheduledSplitInternal(forceSelectToday: Boolean) {
+        val nowMs = System.currentTimeMillis()
+        val todayKey = WeekdaySchedule.todayDateKey(nowMs)
+        val prefs = preferencesStore.snapshot.first()
+        if (!forceSelectToday && prefs.lastAutoScheduledDateKey == todayKey) return
+
+        val todayIdx = WeekdaySchedule.todayWeekdayIndex(nowMs)
+        val splits = dao.getAllWorkoutSplitsOnce()
+        val scheduledToday = splits.firstOrNull {
+            WeekdaySchedule.isDayAssigned(it.assignedDaysMask, todayIdx)
+        }
+        if (scheduledToday != null) {
+            preferencesStore.setActiveSplitForDate(scheduledToday.id, todayKey)
+        } else {
+            preferencesStore.setLastAutoScheduledDateKey(todayKey)
+        }
     }
 
     suspend fun deleteWorkoutSplit(splitId: Int): String? {
@@ -601,6 +803,37 @@ class NextStepRepository(
         if (splits.size <= 1) return null
         val target = splits.firstOrNull { it.id == splitId } ?: return null
         val exercises = dao.getAllWorkoutExercisesOnce().filter { it.splitId == splitId }
+        val nowMs = System.currentTimeMillis()
+        val scheduleNote = WeekdaySchedule.formatAssignedDays(target.assignedDaysMask)
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.WORKOUT_SPLIT.storageValue,
+                sourceSection = RecycleItemType.WORKOUT_SPLIT.section.storageValue,
+                title = target.name,
+                subtitle = "${exercises.size} exercises · $scheduleNote",
+                payloadJson = json.encodeToString(
+                    WorkoutSplitRecyclePayload(
+                        originalSplitId = target.id,
+                        name = target.name,
+                        sortOrder = target.sortOrder,
+                        assignedDaysMask = target.assignedDaysMask,
+                        exercises = exercises.map { ex ->
+                            WorkoutExerciseRecyclePayload(
+                                splitId = ex.splitId,
+                                name = ex.name,
+                                sets = ex.sets,
+                                reps = ex.reps,
+                                targetWeight = ex.targetWeight,
+                                completedSetsMask = ex.completedSetsMask,
+                                sortOrder = ex.sortOrder,
+                            )
+                        },
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         exercises.forEach { dao.deleteExerciseById(it.id) }
         dao.deleteWorkoutSplitById(splitId)
         val fallback = splits.firstOrNull { it.id != splitId }
@@ -634,6 +867,30 @@ class NextStepRepository(
     }
 
     suspend fun deleteExercise(exerciseId: Int) {
+        val exercise = dao.getExerciseById(exerciseId) ?: return
+        val splitName = dao.getWorkoutSplitById(exercise.splitId)?.name ?: "Workout"
+        val nowMs = System.currentTimeMillis()
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.WORKOUT_EXERCISE.storageValue,
+                sourceSection = RecycleItemType.WORKOUT_EXERCISE.section.storageValue,
+                title = exercise.name,
+                subtitle = "$splitName · ${exercise.sets}×${exercise.reps} · ${exercise.targetWeight}",
+                payloadJson = json.encodeToString(
+                    WorkoutExerciseRecyclePayload(
+                        splitId = exercise.splitId,
+                        name = exercise.name,
+                        sets = exercise.sets,
+                        reps = exercise.reps,
+                        targetWeight = exercise.targetWeight,
+                        completedSetsMask = exercise.completedSetsMask,
+                        sortOrder = exercise.sortOrder,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteExerciseById(exerciseId)
     }
 
@@ -680,6 +937,28 @@ class NextStepRepository(
     }
 
     suspend fun deletePhysiqueEntry(id: Int) {
+        val entry = dao.getPhysiqueEntryById(id) ?: return
+        val nowMs = System.currentTimeMillis()
+        val dateLabel = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(entry.dateEpochMs))
+        val weightLabel = String.format(Locale.US, "%.1f kg", entry.weightKg)
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.PHYSIQUE_ENTRY.storageValue,
+                sourceSection = RecycleItemType.PHYSIQUE_ENTRY.section.storageValue,
+                title = "Physique Check-In · $dateLabel",
+                subtitle = "$weightLabel · Protected Vault entry",
+                payloadJson = json.encodeToString(
+                    PhysiqueEntryRecyclePayload(
+                        dateEpochMs = entry.dateEpochMs,
+                        weightKg = entry.weightKg,
+                        notes = entry.notes,
+                        photoDataUrl = entry.photoDataUrl,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deletePhysiqueEntryById(id)
     }
 
@@ -707,6 +986,33 @@ class NextStepRepository(
     }
 
     suspend fun deleteTrophy(id: Int) {
+        val trophy = dao.getTrophyById(id) ?: return
+        val nowMs = System.currentTimeMillis()
+        val catLabel = when (TrophyCategory.fromStorage(trophy.category)) {
+            TrophyCategory.COURSE -> "Course"
+            TrophyCategory.ACADEMIC_PROJECT -> "Academic Project"
+            TrophyCategory.PHYSIQUE -> "Physique"
+            TrophyCategory.SKILL -> "Skill"
+        }
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.TROPHY.storageValue,
+                sourceSection = RecycleItemType.TROPHY.section.storageValue,
+                title = trophy.title,
+                subtitle = "Trophy Room · $catLabel",
+                payloadJson = json.encodeToString(
+                    TrophyRecyclePayload(
+                        title = trophy.title,
+                        category = trophy.category,
+                        completedAtEpochMs = trophy.completedAtEpochMs,
+                        takeawayNotes = trophy.takeawayNotes,
+                        sourceRef = trophy.sourceRef,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteTrophyById(id)
     }
 
@@ -729,6 +1035,31 @@ class NextStepRepository(
     }
 
     suspend fun deleteWishlistItem(id: Int) {
+        val item = dao.getWishlistItemById(id) ?: return
+        val nowMs = System.currentTimeMillis()
+        val catLabel = when (WishlistCategory.fromStorage(item.category)) {
+            WishlistCategory.BOOK -> "Book"
+            WishlistCategory.YOUTUBE_COURSE -> "YouTube Course"
+            WishlistCategory.BUILD_PROJECT -> "Build Project"
+        }
+        dao.insertRecycleBinItem(
+            RecycleBinEntity(
+                itemType = RecycleItemType.WISHLIST_ITEM.storageValue,
+                sourceSection = RecycleItemType.WISHLIST_ITEM.section.storageValue,
+                title = item.title,
+                subtitle = "Backlog Wishlist · $catLabel",
+                payloadJson = json.encodeToString(
+                    WishlistItemRecyclePayload(
+                        title = item.title,
+                        category = item.category,
+                        notes = item.notes,
+                        createdAtEpochMs = item.createdAtEpochMs,
+                    ),
+                ),
+                deletedAtEpochMs = nowMs,
+                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
+            ),
+        )
         dao.deleteWishlistItemById(id)
     }
 
@@ -786,5 +1117,161 @@ class NextStepRepository(
         )
         dao.deleteWishlistItemById(itemId)
         return item.title
+    }
+
+    // Recycle Bin: Auto-Purge, Restore & Permanent Delete
+    suspend fun purgeExpiredRecycleItems(nowMs: Long = System.currentTimeMillis()): Int {
+        return dao.purgeExpiredRecycleBinItems(nowMs)
+    }
+
+    suspend fun restoreRecycleItem(binId: Int): RestoredItemOutcome? {
+        val item = dao.getRecycleBinItemById(binId) ?: return null
+        val type = RecycleItemType.fromStorage(item.itemType)
+        when (type) {
+            RecycleItemType.HABIT -> {
+                val payload = json.decodeFromString<HabitRecyclePayload>(item.payloadJson)
+                dao.insertHabit(
+                    HabitEntity(
+                        title = payload.title,
+                        isCompleted = payload.isCompleted,
+                        sortOrder = payload.sortOrder,
+                        createdAtEpochMs = payload.createdAtEpochMs,
+                    ),
+                )
+            }
+
+            RecycleItemType.DEADLINE -> {
+                val payload = json.decodeFromString<DeadlineRecyclePayload>(item.payloadJson)
+                dao.insertDeadline(
+                    DeadlineEntity(
+                        title = payload.title,
+                        category = payload.category,
+                        courseCode = payload.courseCode,
+                        dueAtEpochMs = payload.dueAtEpochMs,
+                        alertLeadTimeDays = payload.alertLeadTimeDays,
+                        isCompleted = payload.isCompleted,
+                        completedAtEpochMs = payload.completedAtEpochMs,
+                    ),
+                )
+            }
+
+            RecycleItemType.COURSE -> {
+                val payload = json.decodeFromString<CourseRecyclePayload>(item.payloadJson)
+                dao.insertSelfPacedCourse(
+                    SelfPacedCourseEntity(
+                        title = payload.title,
+                        source = payload.source,
+                        totalModules = payload.totalModules,
+                        completedModules = payload.completedModules,
+                        totalLoggedSeconds = payload.totalLoggedSeconds,
+                        isGraduated = payload.isGraduated,
+                        graduatedAtEpochMs = payload.graduatedAtEpochMs,
+                    ),
+                )
+            }
+
+            RecycleItemType.WORKOUT_SPLIT -> {
+                val payload = json.decodeFromString<WorkoutSplitRecyclePayload>(item.payloadJson)
+                val existingSplits = dao.getAllWorkoutSplitsOnce()
+                val claimedDays = existingSplits.fold(0) { acc, split -> acc or split.assignedDaysMask }
+                val safeDaysMask = payload.assignedDaysMask and claimedDays.inv()
+                val restoredSplitId = dao.insertWorkoutSplit(
+                    WorkoutSplitEntity(
+                        name = payload.name,
+                        sortOrder = payload.sortOrder,
+                        assignedDaysMask = safeDaysMask,
+                    ),
+                ).toInt()
+                if (payload.exercises.isNotEmpty()) {
+                    dao.insertWorkoutExercises(
+                        payload.exercises.map { ex ->
+                            WorkoutExerciseEntity(
+                                splitId = restoredSplitId,
+                                name = ex.name,
+                                sets = ex.sets,
+                                reps = ex.reps,
+                                targetWeight = ex.targetWeight,
+                                completedSetsMask = ex.completedSetsMask,
+                                sortOrder = ex.sortOrder,
+                            )
+                        },
+                    )
+                }
+                preferencesStore.setActiveSplitId(restoredSplitId)
+            }
+
+            RecycleItemType.WORKOUT_EXERCISE -> {
+                val payload = json.decodeFromString<WorkoutExerciseRecyclePayload>(item.payloadJson)
+                val existingSplits = dao.getAllWorkoutSplitsOnce()
+                val targetSplitId = if (existingSplits.any { it.id == payload.splitId }) {
+                    payload.splitId
+                } else {
+                    val activeId = preferencesStore.snapshot.first().activeSplitId
+                    existingSplits.firstOrNull { it.id == activeId }?.id
+                        ?: existingSplits.firstOrNull()?.id
+                        ?: -1
+                }
+                if (targetSplitId > 0) {
+                    dao.insertWorkoutExercise(
+                        WorkoutExerciseEntity(
+                            splitId = targetSplitId,
+                            name = payload.name,
+                            sets = payload.sets,
+                            reps = payload.reps,
+                            targetWeight = payload.targetWeight,
+                            completedSetsMask = payload.completedSetsMask,
+                            sortOrder = payload.sortOrder,
+                        ),
+                    )
+                }
+            }
+
+            RecycleItemType.PHYSIQUE_ENTRY -> {
+                val payload = json.decodeFromString<PhysiqueEntryRecyclePayload>(item.payloadJson)
+                dao.insertPhysiqueEntry(
+                    PhysiqueEntryEntity(
+                        dateEpochMs = payload.dateEpochMs,
+                        weightKg = payload.weightKg,
+                        notes = payload.notes,
+                        photoDataUrl = payload.photoDataUrl,
+                    ),
+                )
+            }
+
+            RecycleItemType.TROPHY -> {
+                val payload = json.decodeFromString<TrophyRecyclePayload>(item.payloadJson)
+                dao.insertTrophy(
+                    TrophyEntity(
+                        title = payload.title,
+                        category = payload.category,
+                        completedAtEpochMs = payload.completedAtEpochMs,
+                        takeawayNotes = payload.takeawayNotes,
+                        sourceRef = payload.sourceRef,
+                    ),
+                )
+            }
+
+            RecycleItemType.WISHLIST_ITEM -> {
+                val payload = json.decodeFromString<WishlistItemRecyclePayload>(item.payloadJson)
+                dao.insertWishlistItem(
+                    WishlistItemEntity(
+                        title = payload.title,
+                        category = payload.category,
+                        notes = payload.notes,
+                        createdAtEpochMs = payload.createdAtEpochMs,
+                    ),
+                )
+            }
+        }
+        dao.deleteRecycleBinItemById(binId)
+        return RestoredItemOutcome(title = item.title, itemType = type)
+    }
+
+    suspend fun permanentlyDeleteRecycleItem(binId: Int) {
+        dao.deleteRecycleBinItemById(binId)
+    }
+
+    suspend fun emptyRecycleBin() {
+        dao.emptyRecycleBin()
     }
 }

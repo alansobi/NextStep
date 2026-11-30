@@ -22,6 +22,7 @@ data class AppPreferencesSnapshot(
     val hasCleanedDuplicateSeeds: Boolean = false,
     val activeSplitId: Int = -1,
     val vaultPin: String = "1234",
+    val lastAutoScheduledDateKey: String = "",
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -35,6 +36,7 @@ class AppPreferencesStore(private val context: Context) {
         val HAS_CLEANED_DUPLICATE_SEEDS = booleanPreferencesKey("has_cleaned_duplicate_seeds")
         val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
         val VAULT_PIN = stringPreferencesKey("vault_pin")
+        val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
@@ -47,6 +49,7 @@ class AppPreferencesStore(private val context: Context) {
             hasCleanedDuplicateSeeds = prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] ?: false,
             activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
+            lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
         )
     }
 
@@ -86,6 +89,19 @@ class AppPreferencesStore(private val context: Context) {
     suspend fun setActiveSplitId(splitId: Int) {
         context.nextStepDataStore.edit { prefs ->
             prefs[Keys.ACTIVE_SPLIT_ID] = splitId
+        }
+    }
+
+    suspend fun setActiveSplitForDate(splitId: Int, dateKey: String) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_SPLIT_ID] = splitId
+            prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = dateKey
+        }
+    }
+
+    suspend fun setLastAutoScheduledDateKey(dateKey: String) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = dateKey
         }
     }
 

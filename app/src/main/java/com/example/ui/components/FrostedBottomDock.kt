@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.navigation.NextStepTab
+import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
@@ -54,12 +56,14 @@ import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SubtleSurface
+import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
 fun FrostedBottomDock(
     selectedTab: NextStepTab,
+    recycleCount: Int,
     onTabSelected: (NextStepTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,13 +86,14 @@ fun FrostedBottomDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NextStepTab.entries.forEach { tab ->
                 val isSelected = tab == selectedTab
                 val label = stringResource(id = tab.labelRes)
+                val showBinBadge = tab == NextStepTab.RECYCLE_BIN && recycleCount > 0
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) TextPrimary else TextSecondary,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -137,7 +142,7 @@ fun FrostedBottomDock(
                             indication = ripple(bounded = true, color = AccentIndigo),
                             onClick = { onTabSelected(tab) },
                         )
-                        .padding(top = 5.dp, bottom = 8.dp, start = 4.dp, end = 4.dp)
+                        .padding(top = 5.dp, bottom = 7.dp, start = 2.dp, end = 2.dp)
                         .testTag(tab.testTag),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -148,7 +153,7 @@ fun FrostedBottomDock(
                         if (isSelected) {
                             Box(
                                 modifier = Modifier
-                                    .width(20.dp)
+                                    .width(18.dp)
                                     .height(2.5.dp)
                                     .clip(CircleShape)
                                     .background(AccentIndigoLight),
@@ -157,18 +162,29 @@ fun FrostedBottomDock(
                         } else {
                             Spacer(modifier = Modifier.height(6.5.dp))
                         }
-                        Icon(
-                            imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
-                            contentDescription = label,
-                            tint = iconTint,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(
+                                imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
+                                contentDescription = label,
+                                tint = iconTint,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            if (showBinBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = 5.dp, y = (-2).dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(AccentAmber),
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = contentColor,
@@ -185,6 +201,7 @@ fun FrostedBottomDock(
 @Composable
 fun FrostedNavigationRail(
     selectedTab: NextStepTab,
+    recycleCount: Int,
     onTabSelected: (NextStepTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -236,6 +253,7 @@ fun FrostedNavigationRail(
             NextStepTab.entries.forEach { tab ->
                 val isSelected = tab == selectedTab
                 val label = stringResource(id = tab.labelRes)
+                val showBinBadge = tab == NextStepTab.RECYCLE_BIN && recycleCount > 0
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) TextPrimary else TextSecondary,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -292,12 +310,29 @@ fun FrostedNavigationRail(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
-                            contentDescription = label,
-                            tint = iconTint,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Icon(
+                                imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
+                                contentDescription = label,
+                                tint = iconTint,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            if (showBinBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = 8.dp, y = (-3).dp)
+                                        .clip(CircleShape)
+                                        .background(AccentAmber)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                                ) {
+                                    Text(
+                                        text = if (recycleCount > 9) "9+" else recycleCount.toString(),
+                                        style = TabularMicroTextStyle.copy(fontSize = 8.sp),
+                                        color = ObsidianBackground,
+                                    )
+                                }
+                            }
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = label,

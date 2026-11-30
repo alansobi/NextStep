@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 sealed interface AcademicFeedbackEvent {
     data class TrophyArchived(val title: String) : AcademicFeedbackEvent
+    data class ItemMovedToBin(val title: String) : AcademicFeedbackEvent
 }
 
 class AcademicsViewModel(
@@ -136,8 +137,10 @@ class AcademicsViewModel(
     }
 
     fun deleteDeadline(deadlineId: Int) {
+        val title = uiState.value.deadlines.firstOrNull { it.id == deadlineId }?.title ?: "Deadline"
         viewModelScope.launch {
             repository.deleteDeadline(deadlineId)
+            _feedbackEvents.tryEmit(AcademicFeedbackEvent.ItemMovedToBin(title))
         }
     }
 
@@ -154,8 +157,10 @@ class AcademicsViewModel(
     }
 
     fun deleteCourse(courseId: Int) {
+        val title = uiState.value.courses.firstOrNull { it.id == courseId }?.title ?: "Course"
         viewModelScope.launch {
             repository.deleteSelfPacedCourse(courseId)
+            _feedbackEvents.tryEmit(AcademicFeedbackEvent.ItemMovedToBin(title))
         }
     }
 

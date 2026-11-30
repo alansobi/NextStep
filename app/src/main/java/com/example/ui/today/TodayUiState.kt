@@ -18,9 +18,11 @@ data class ActiveSplitSummaryUi(
     val totalExercises: Int,
     val completedSets: Int,
     val totalSets: Int,
+    val isScheduledToday: Boolean = false,
+    val isRestDay: Boolean = false,
 ) {
     val isSessionComplete: Boolean
-        get() = totalSets > 0 && completedSets >= totalSets
+        get() = !isRestDay && totalSets > 0 && completedSets >= totalSets
 }
 
 data class TodaySleepSummaryUi(

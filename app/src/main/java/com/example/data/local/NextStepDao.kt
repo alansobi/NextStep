@@ -15,6 +15,9 @@ interface NextStepDao {
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC")
     suspend fun getAllHabitsOnce(): List<HabitEntity>
 
+    @Query("SELECT * FROM habits WHERE id = :id LIMIT 1")
+    suspend fun getHabitById(id: Int): HabitEntity?
+
     @Query("SELECT COUNT(*) FROM habits")
     suspend fun getHabitCount(): Int
 
@@ -152,6 +155,12 @@ interface NextStepDao {
     @Query("SELECT * FROM workout_exercises ORDER BY sortOrder ASC, id ASC")
     suspend fun getAllWorkoutExercisesOnce(): List<WorkoutExerciseEntity>
 
+    @Query("SELECT * FROM workout_splits WHERE id = :id LIMIT 1")
+    suspend fun getWorkoutSplitById(id: Int): WorkoutSplitEntity?
+
+    @Query("UPDATE workout_splits SET assignedDaysMask = :assignedDaysMask WHERE id = :id")
+    suspend fun updateSplitAssignedDays(id: Int, assignedDaysMask: Int)
+
     @Query("DELETE FROM workout_splits WHERE id = :id")
     suspend fun deleteWorkoutSplitById(id: Int)
 
@@ -178,6 +187,9 @@ interface NextStepDao {
     @Query("SELECT * FROM physique_entries ORDER BY dateEpochMs DESC, id DESC")
     fun observePhysiqueEntries(): Flow<List<PhysiqueEntryEntity>>
 
+    @Query("SELECT * FROM physique_entries WHERE id = :id LIMIT 1")
+    suspend fun getPhysiqueEntryById(id: Int): PhysiqueEntryEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPhysiqueEntry(entry: PhysiqueEntryEntity)
 
@@ -193,6 +205,9 @@ interface NextStepDao {
 
     @Query("SELECT * FROM trophies WHERE sourceRef = :sourceRef LIMIT 1")
     suspend fun getTrophyBySourceRef(sourceRef: String): TrophyEntity?
+
+    @Query("SELECT * FROM trophies WHERE id = :id LIMIT 1")
+    suspend fun getTrophyById(id: Int): TrophyEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrophy(trophy: TrophyEntity)
@@ -221,4 +236,23 @@ interface NextStepDao {
 
     @Query("DELETE FROM wishlist_items WHERE id = :id")
     suspend fun deleteWishlistItemById(id: Int)
+
+    // Recycle Bin (7-day recoverable archive)
+    @Query("SELECT * FROM recycle_bin_items ORDER BY deletedAtEpochMs DESC, id DESC")
+    fun observeRecycleBinItems(): Flow<List<RecycleBinEntity>>
+
+    @Query("SELECT * FROM recycle_bin_items WHERE id = :id LIMIT 1")
+    suspend fun getRecycleBinItemById(id: Int): RecycleBinEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecycleBinItem(item: RecycleBinEntity)
+
+    @Query("DELETE FROM recycle_bin_items WHERE id = :id")
+    suspend fun deleteRecycleBinItemById(id: Int)
+
+    @Query("DELETE FROM recycle_bin_items WHERE expiresAtEpochMs <= :nowMs")
+    suspend fun purgeExpiredRecycleBinItems(nowMs: Long): Int
+
+    @Query("DELETE FROM recycle_bin_items")
+    suspend fun emptyRecycleBin()
 }

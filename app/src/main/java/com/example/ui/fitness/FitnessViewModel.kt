@@ -9,6 +9,7 @@ import com.example.data.local.SleepLogEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
+import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -30,6 +31,9 @@ sealed interface FitnessFeedbackEvent {
     data class SleepLogged(val hoursLabel: String) : FitnessFeedbackEvent
     data object PinUpdated : FitnessFeedbackEvent
     data class SplitDeleted(val name: String) : FitnessFeedbackEvent
+    data object CannotDeleteLastSplit : FitnessFeedbackEvent
+    data class ExerciseMovedToBin(val name: String) : FitnessFeedbackEvent
+    data object PhysiqueMovedToBin : FitnessFeedbackEvent
 }
 
 class FitnessViewModel(
@@ -40,6 +44,8 @@ class FitnessViewModel(
         val activeSubTab: FitnessSubTab = FitnessSubTab.WORKOUT,
         val isAddSplitDialogOpen: Boolean = false,
         val newSplitNameDraft: String = "",
+        val newSplitDaysMask: Int = 0,
+        val isScheduleSheetOpen: Boolean = false,
         val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
         val sleepDraftHours: Float? = null,
         val isVaultUnlocked: Boolean = false,
@@ -99,7 +105,12 @@ class FitnessViewModel(
     }
 
     private fun buildUiState(db: DbBundle, local: LocalUiState): FitnessUiState {
+        val todayIdx = WeekdaySchedule.todayWeekdayIndex()
+        val scheduledTodaySplit = db.splits.firstOrNull {
+            WeekdaySchedule.isDayAssigned(it.assignedDaysMask, todayIdx)
+        }
         val activeSplit = db.splits.firstOrNull { it.id == db.prefs.activeSplitId }
+            ?: scheduledTodaySplit
             ?: db.splits.firstOrNull()
         val activeSplitId = activeSplit?.id ?: -1
         val activeExercises = db.exercises
@@ -180,9 +191,15 @@ class FitnessViewModel(
             splits = db.splits,
             activeSplitId = activeSplitId,
             activeSplitName = activeSplit?.name.orEmpty(),
+            todayWeekdayIndex = todayIdx,
+            scheduledTodaySplitId = scheduledTodaySplit?.id,
+            scheduledTodaySplitName = scheduledTodaySplit?.name,
+            isViewingTodaysSplit = scheduledTodaySplit != null && scheduledTodaySplit.id == activeSplitId,
             exercises = activeExercises,
             isAddSplitDialogOpen = local.isAddSplitDialogOpen,
             newSplitNameDraft = local.newSplitNameDraft,
+            newSplitDaysMask = local.newSplitDaysMask,
+            isScheduleSheetOpen = local.isScheduleSheetOpen,
             addExerciseModal = local.addExerciseModal,
             sleepDraftHours = sleepDraft,
             sleepTodayLogged = todayLoggedEntry != null,
@@ -214,32 +231,83 @@ class FitnessViewModel(
         }
     }
 
+    fun jumpToTodaysScheduledSplit() {
+        viewModelScope.launch {
+            repository.syncTodayScheduledSplit(forceSelectToday = true)
+        }
+    }
+
     fun openAddSplitDialog() {
-        localState.update { it.copy(isAddSplitDialogOpen = true, newSplitNameDraft = "") }
+        localState.update {
+            it.copy(
+                isAddSplitDialogOpen = true,
+                newSplitNameDraft = "",
+                newSplitDaysMask = 0,
+            )
+        }
     }
 
     fun closeAddSplitDialog() {
-        localState.update { it.copy(isAddSplitDialogOpen = false, newSplitNameDraft = "") }
+        localState.update {
+            it.copy(
+                isAddSplitDialogOpen = false,
+                newSplitNameDraft = "",
+                newSplitDaysMask = 0,
+            )
+        }
     }
 
     fun updateNewSplitName(name: String) {
         localState.update { it.copy(newSplitNameDraft = name) }
     }
 
+    fun toggleNewSplitDay(dayIndex: Int) {
+        localState.update {
+            it.copy(newSplitDaysMask = WeekdaySchedule.toggleDayBit(it.newSplitDaysMask, dayIndex))
+        }
+    }
+
     fun submitNewSplit() {
         val name = localState.value.newSplitNameDraft.trim()
+        val mask = localState.value.newSplitDaysMask
         if (name.isEmpty()) return
-        localState.update { it.copy(isAddSplitDialogOpen = false, newSplitNameDraft = "") }
+        localState.update {
+            it.copy(
+                isAddSplitDialogOpen = false,
+                newSplitNameDraft = "",
+                newSplitDaysMask = 0,
+            )
+        }
         viewModelScope.launch {
-            repository.createSplit(name)
+            repository.createSplit(name = name, assignedDaysMask = mask)
+        }
+    }
+
+    fun openScheduleSheet() {
+        localState.update { it.copy(isScheduleSheetOpen = true) }
+    }
+
+    fun closeScheduleSheet() {
+        localState.update { it.copy(isScheduleSheetOpen = false) }
+    }
+
+    fun assignDayToSplit(dayIndex: Int, targetSplitId: Int?) {
+        viewModelScope.launch {
+            repository.assignDayToSplit(dayIndex = dayIndex, targetSplitId = targetSplitId)
         }
     }
 
     fun deleteSplit(splitId: Int) {
+        if (uiState.value.splits.size <= 1) {
+            _feedbackEvents.tryEmit(FitnessFeedbackEvent.CannotDeleteLastSplit)
+            return
+        }
         viewModelScope.launch {
             val deletedName = repository.deleteWorkoutSplit(splitId)
             if (deletedName != null) {
                 _feedbackEvents.tryEmit(FitnessFeedbackEvent.SplitDeleted(deletedName))
+            } else {
+                _feedbackEvents.tryEmit(FitnessFeedbackEvent.CannotDeleteLastSplit)
             }
         }
     }
@@ -303,8 +371,12 @@ class FitnessViewModel(
     }
 
     fun deleteExercise(exerciseId: Int) {
+        val name = uiState.value.exercises.firstOrNull { it.id == exerciseId }?.name.orEmpty()
         viewModelScope.launch {
             repository.deleteExercise(exerciseId)
+            if (name.isNotEmpty()) {
+                _feedbackEvents.tryEmit(FitnessFeedbackEvent.ExerciseMovedToBin(name))
+            }
         }
     }
 
@@ -496,6 +568,7 @@ class FitnessViewModel(
     fun deletePhysiqueEntry(id: Int) {
         viewModelScope.launch {
             repository.deletePhysiqueEntry(id)
+            _feedbackEvents.tryEmit(FitnessFeedbackEvent.PhysiqueMovedToBin)
         }
     }
 

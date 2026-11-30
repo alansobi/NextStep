@@ -1,5 +1,6 @@
 package com.example.ui.today
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -7,12 +8,31 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.ui.theme.AccentIndigoLight
+import com.example.ui.theme.BorderStrong
+import com.example.ui.theme.ElevatedSurface
+import com.example.ui.theme.TextPrimary
 
 @Composable
 fun TodayScreen(
@@ -21,9 +41,29 @@ fun TodayScreen(
     onOpenFitness: () -> Unit,
     onOpenRecovery: () -> Unit,
     onOpenAcademics: () -> Unit,
+    onOpenRecycleBin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.feedbackEvents.collect { event ->
+            when (event) {
+                is TodayFeedbackEvent.HabitMovedToBin -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_moved_to_bin, event.title),
+                        actionLabel = context.getString(R.string.action_view_bin),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onOpenRecycleBin()
+                    }
+                }
+            }
+        }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTabletWidth = maxWidth >= 600.dp
@@ -140,6 +180,41 @@ fun TodayScreen(
                         onResetCycle = viewModel::resetHabitCycle,
                     )
                 }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    start = horizontalPad,
+                    end = horizontalPad,
+                    bottom = contentPadding.calculateBottomPadding() + 12.dp,
+                ),
+        ) { data ->
+            Snackbar(
+                containerColor = ElevatedSurface,
+                contentColor = TextPrimary,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.border(1.dp, BorderStrong, RoundedCornerShape(10.dp)),
+                action = data.visuals.actionLabel?.let { label ->
+                    {
+                        TextButton(onClick = { data.performAction() }) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentIndigoLight,
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary,
+                )
             }
         }
     }

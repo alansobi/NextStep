@@ -28,7 +28,9 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.theme.AccentEmerald
+import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
@@ -62,6 +66,7 @@ import com.example.ui.theme.TextSecondary
 fun FitnessScreen(
     viewModel: FitnessViewModel,
     contentPadding: PaddingValues,
+    onOpenRecycleBin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -70,18 +75,31 @@ fun FitnessScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
-            val msg = when (event) {
+            val (msg, actionLabel) = when (event) {
                 is FitnessFeedbackEvent.SleepLogged ->
-                    context.getString(R.string.feedback_sleep_logged, event.hoursLabel)
+                    context.getString(R.string.feedback_sleep_logged, event.hoursLabel) to null
                 is FitnessFeedbackEvent.PinUpdated ->
-                    context.getString(R.string.feedback_pin_updated)
+                    context.getString(R.string.feedback_pin_updated) to null
                 is FitnessFeedbackEvent.SplitDeleted ->
-                    context.getString(R.string.feedback_split_deleted, event.name)
+                    context.getString(R.string.feedback_moved_to_bin, event.name) to
+                        context.getString(R.string.action_view_bin)
+                is FitnessFeedbackEvent.CannotDeleteLastSplit ->
+                    context.getString(R.string.fitness_last_split_guard) to null
+                is FitnessFeedbackEvent.ExerciseMovedToBin ->
+                    context.getString(R.string.feedback_moved_to_bin, event.name) to
+                        context.getString(R.string.action_view_bin)
+                is FitnessFeedbackEvent.PhysiqueMovedToBin ->
+                    context.getString(R.string.feedback_moved_to_bin, "Physique photo") to
+                        context.getString(R.string.action_view_bin)
             }
-            snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showSnackbar(
                 message = msg,
+                actionLabel = actionLabel,
                 duration = SnackbarDuration.Short,
             )
+            if (result == SnackbarResult.ActionPerformed) {
+                onOpenRecycleBin()
+            }
         }
     }
 
@@ -112,18 +130,26 @@ fun FitnessScreen(
                     modifier = Modifier.testTag("fitness_header_title"),
                 )
 
-                if (uiState.activeSplitName.isNotEmpty() && uiState.activeSubTab == FitnessSubTab.WORKOUT) {
+                if (uiState.activeSubTab == FitnessSubTab.WORKOUT) {
+                    val todaySplitName = uiState.scheduledTodaySplitName
+                    val badgeText = if (todaySplitName != null) {
+                        stringResource(R.string.fitness_schedule_today_badge, todaySplitName.uppercase())
+                    } else {
+                        stringResource(R.string.fitness_schedule_rest_today)
+                    }
+                    val badgeColor = if (todaySplitName != null) AccentIndigoLight else AccentEmerald
+                    val badgeBg = if (todaySplitName != null) AccentIndigoMuted else AccentEmeraldMuted
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(AccentIndigoMuted)
-                            .border(1.dp, AccentIndigo.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                            .background(badgeBg)
+                            .border(1.dp, badgeColor.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = uiState.activeSplitName.uppercase(),
+                            text = badgeText,
                             style = TabularMicroTextStyle.copy(fontSize = 11.sp),
-                            color = AccentIndigoLight,
+                            color = badgeColor,
                         )
                     }
                 }
@@ -152,12 +178,20 @@ fun FitnessScreen(
                         WorkoutSection(
                             splits = uiState.splits,
                             activeSplitId = uiState.activeSplitId,
+                            todayWeekdayIndex = uiState.todayWeekdayIndex,
+                            scheduledTodaySplitId = uiState.scheduledTodaySplitId,
+                            isViewingTodaysSplit = uiState.isViewingTodaysSplit,
                             exercises = uiState.exercises,
                             isTabletWidth = isTabletWidth,
                             horizontalPad = horizontalPad,
                             onSelectSplit = viewModel::selectSplit,
+                            onJumpToTodaysSplit = viewModel::jumpToTodaysScheduledSplit,
+                            onOpenScheduleSheet = viewModel::openScheduleSheet,
                             onOpenAddSplit = viewModel::openAddSplitDialog,
                             onDeleteSplit = viewModel::deleteSplit,
+                            onCannotDeleteLastSplit = {
+                                viewModel.deleteSplit(uiState.activeSplitId)
+                            },
                             onOpenAddExercise = viewModel::openAddExerciseModal,
                             onResetSets = viewModel::resetActiveSplitSets,
                             onToggleSet = viewModel::toggleExerciseSet,
@@ -222,6 +256,17 @@ fun FitnessScreen(
                 contentColor = TextPrimary,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.border(1.dp, BorderStrong, RoundedCornerShape(10.dp)),
+                action = data.visuals.actionLabel?.let { label ->
+                    {
+                        TextButton(onClick = { data.performAction() }) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AccentIndigoLight,
+                            )
+                        }
+                    }
+                },
             ) {
                 Text(
                     text = data.visuals.message,
@@ -235,9 +280,20 @@ fun FitnessScreen(
     if (uiState.isAddSplitDialogOpen) {
         AddSplitDialog(
             nameDraft = uiState.newSplitNameDraft,
+            selectedDaysMask = uiState.newSplitDaysMask,
             onNameChange = viewModel::updateNewSplitName,
+            onToggleDay = viewModel::toggleNewSplitDay,
             onDismiss = viewModel::closeAddSplitDialog,
             onConfirm = viewModel::submitNewSplit,
+        )
+    }
+
+    if (uiState.isScheduleSheetOpen) {
+        WeeklyScheduleSheet(
+            splits = uiState.splits,
+            todayWeekdayIndex = uiState.todayWeekdayIndex,
+            onAssignDay = viewModel::assignDayToSplit,
+            onDismiss = viewModel::closeScheduleSheet,
         )
     }
 
