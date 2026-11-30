@@ -31,10 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -127,39 +123,12 @@ private fun TrophyMilestoneCard(
         TrophyCategory.SKILL -> stringResource(R.string.trophy_cat_skill)
     }
 
-    val metallicBrush = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF1A1A20),
-            ElevatedSurface,
-            Color(0xFF131318),
-        ),
-    )
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            accentColor.copy(alpha = 0.42f),
-            BorderHairline,
-            Color(0xFF32323A),
-        ),
-    )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.14f),
-                            accentColor.copy(alpha = 0f),
-                        ),
-                        center = Offset(size.width * 0.85f, 18.dp.toPx()),
-                        radius = 120.dp.toPx(),
-                    ),
-                )
-            }
-            .border(1.dp, borderBrush, cardShape)
+            .background(ElevatedSurface)
+            .border(1.dp, accentColor.copy(alpha = 0.35f), cardShape)
             .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)
             .testTag("trophy_card_${trophy.id}"),
     ) {

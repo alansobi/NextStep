@@ -1,5 +1,6 @@
 package com.example.ui.wishlist
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,11 +9,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,11 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -43,10 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -208,48 +203,15 @@ private fun WishlistItemCard(
         WishlistCategory.BUILD_PROJECT -> stringResource(R.string.wishlist_cat_project)
     }
 
-    val metallicBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(categoryColor.copy(alpha = 0.38f), BorderHairline),
-    )
-
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            categoryColor.copy(alpha = 0.13f),
-                            categoryColor.copy(alpha = 0f),
-                        ),
-                        center = Offset(size.width * 0.85f, 22.dp.toPx()),
-                        radius = 130.dp.toPx(),
-                    ),
-                )
-            }
-            .border(1.dp, borderBrush, cardShape)
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, cardShape)
+            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)
             .testTag("wishlist_card_${item.id}"),
     ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(categoryColor),
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 14.dp),
-        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,11 +277,12 @@ private fun WishlistItemCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Button(
+            OutlinedButton(
                 onClick = onPromote,
                 shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, AccentIndigo),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = AccentIndigoMuted,
                     contentColor = TextPrimary,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -340,7 +303,6 @@ private fun WishlistItemCard(
                     modifier = Modifier.size(16.dp),
                 )
             }
-        }
     }
 }
 

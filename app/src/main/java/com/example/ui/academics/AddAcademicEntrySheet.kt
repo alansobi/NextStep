@@ -332,14 +332,18 @@ private fun DeadlineModalForm(
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    Button(
+    OutlinedButton(
         onClick = onSubmit,
         enabled = modalState.deadlineTitle.trim().isNotEmpty(),
         shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AccentIndigo,
+        border = BorderStroke(
+            1.dp,
+            if (modalState.deadlineTitle.trim().isNotEmpty()) AccentIndigo else BorderHairline,
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (modalState.deadlineTitle.trim().isNotEmpty()) AccentIndigoMuted else ObsidianBackground,
             contentColor = TextPrimary,
-            disabledContainerColor = BorderHairline,
+            disabledContainerColor = ObsidianBackground,
             disabledContentColor = TextTertiary,
         ),
         modifier = Modifier
@@ -528,14 +532,18 @@ private fun SelfPacedCourseModalForm(
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    Button(
+    OutlinedButton(
         onClick = onSubmit,
         enabled = isValid,
         shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AccentIndigo,
+        border = BorderStroke(
+            1.dp,
+            if (isValid) AccentIndigo else BorderHairline,
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (isValid) AccentIndigoMuted else ObsidianBackground,
             contentColor = TextPrimary,
-            disabledContainerColor = BorderHairline,
+            disabledContainerColor = ObsidianBackground,
             disabledContentColor = TextTertiary,
         ),
         modifier = Modifier

@@ -27,13 +27,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoDelete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -238,32 +234,6 @@ fun RecycleBinScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPad)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(ElevatedSurface)
-                    .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoDelete,
-                    contentDescription = null,
-                    tint = AccentAmber,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(R.string.recycle_retention_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
-                )
-            }
-
             Spacer(modifier = Modifier.height(12.dp))
 
             LazyVerticalGrid(
@@ -350,11 +320,13 @@ fun RecycleBinScreen(
                 )
             },
             confirmButton = {
-                Button(
+                OutlinedButton(
                     onClick = viewModel::confirmEmptyBin,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentRose,
-                        contentColor = TextPrimary,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = AccentRose,
                     ),
                 ) {
                     Text(stringResource(R.string.recycle_empty_bin))
@@ -387,14 +359,16 @@ fun RecycleBinScreen(
                 )
             },
             confirmButton = {
-                Button(
+                OutlinedButton(
                     onClick = {
                         viewModel.deleteItemForever(pending.id)
                         itemToDeleteForever = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentRose,
-                        contentColor = TextPrimary,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = AccentRose,
                     ),
                 ) {
                     Text(stringResource(R.string.action_delete))
@@ -493,26 +467,11 @@ private fun RecycleBinItemCard(
         RecycleSourceSection.FITNESS -> stringResource(R.string.recycle_filter_fitness)
         RecycleSourceSection.VAULT -> stringResource(R.string.recycle_filter_vault)
     }
-    val cardBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(cardBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(sectionBg, sectionBg.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.88f, 22.dp.toPx()),
-                        radius = 120.dp.toPx(),
-                    ),
-                )
-            }
+            .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
             .padding(14.dp)
             .testTag("recycle_card_${item.id}"),
@@ -610,11 +569,12 @@ private fun RecycleBinItemCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
+            OutlinedButton(
                 onClick = onRestore,
                 shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, AccentIndigo),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = AccentIndigoMuted,
                     contentColor = TextPrimary,
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),

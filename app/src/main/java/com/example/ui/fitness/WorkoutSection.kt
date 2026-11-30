@@ -40,13 +40,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,8 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -97,7 +97,6 @@ import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
-import com.example.ui.theme.SubtleSurface
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
@@ -111,15 +110,12 @@ import kotlin.math.roundToInt
 fun WorkoutSection(
     splits: List<WorkoutSplitEntity>,
     activeSplitId: Int,
-    todayWeekdayIndex: Int,
     scheduledTodaySplitId: Int?,
-    isViewingTodaysSplit: Boolean,
     exercises: List<WorkoutExerciseUi>,
     isTabletWidth: Boolean,
     horizontalPad: Dp,
     onSelectSplit: (Int) -> Unit,
-    onJumpToTodaysSplit: () -> Unit,
-    onOpenScheduleSheet: () -> Unit,
+    onOpenPlanDialog: () -> Unit,
     onOpenAddSplit: () -> Unit,
     onDeleteSplit: (Int) -> Unit,
     onCannotDeleteLastSplit: () -> Unit,
@@ -134,55 +130,57 @@ fun WorkoutSection(
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
+        // Row 1: Minimal split selector chips + outlined '+' split icon + dedicated outlined 'Plan' button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = horizontalPad),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            splits.forEach { split ->
-                val selected = split.id == activeSplitId
-                val isTodayScheduled = split.id == scheduledTodaySplitId
-                val daySummary = WeekdaySchedule.formatAssignedDays(split.assignedDaysMask)
-                val interaction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                splits.forEach { split ->
+                    val selected = split.id == activeSplitId
+                    val isTodayScheduled = split.id == scheduledTodaySplitId
+                    val interaction = remember { MutableInteractionSource() }
 
-                Column(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) AccentIndigoMuted else ElevatedSurface)
-                        .border(
-                            1.dp,
-                            when {
-                                selected -> AccentIndigo.copy(alpha = 0.75f)
-                                isTodayScheduled -> AccentEmerald.copy(alpha = 0.45f)
-                                else -> BorderHairline
-                            },
-                            RoundedCornerShape(10.dp),
-                        )
-                        .combinedClickable(
-                            interactionSource = interaction,
-                            indication = ripple(bounded = true, color = AccentIndigo),
-                            onClick = { onSelectSplit(split.id) },
-                            onLongClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (splits.size <= 1) {
-                                    onCannotDeleteLastSplit()
-                                } else {
-                                    splitToDelete = split
-                                }
-                            },
-                        )
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                        .testTag("split_chip_${split.id}"),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.Center,
-                ) {
                     Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) AccentIndigoMuted else ElevatedSurface)
+                            .border(
+                                1.dp,
+                                when {
+                                    selected -> AccentIndigo.copy(alpha = 0.75f)
+                                    isTodayScheduled -> AccentEmerald.copy(alpha = 0.45f)
+                                    else -> BorderHairline
+                                },
+                                RoundedCornerShape(10.dp),
+                            )
+                            .combinedClickable(
+                                interactionSource = interaction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = { onSelectSplit(split.id) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (splits.size <= 1) {
+                                        onCannotDeleteLastSplit()
+                                    } else {
+                                        splitToDelete = split
+                                    }
+                                },
+                            )
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("split_chip_${split.id}"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (isTodayScheduled) {
                             Box(
@@ -196,132 +194,64 @@ fun WorkoutSection(
                             text = split.name,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (selected) TextPrimary else TextSecondary,
+                            maxLines = 1,
                         )
                     }
-                    if (split.assignedDaysMask != 0) {
-                        Text(
-                            text = daySummary,
-                            style = TabularMicroTextStyle.copy(fontSize = 9.sp),
-                            color = if (selected) AccentIndigoLight else TextTertiary,
+                }
+
+                val addSplitInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = addSplitInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = onOpenAddSplit,
                         )
-                    }
+                        .testTag("add_split_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_add_split),
+                        tint = AccentIndigoLight,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
             OutlinedButton(
-                onClick = onOpenAddSplit,
+                onClick = onOpenPlanDialog,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, BorderStrong),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = ObsidianBackground,
-                    contentColor = AccentIndigoLight,
+                    contentColor = TextPrimary,
                 ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .testTag("add_split_button"),
+                    .testTag("open_plan_dialog_button"),
             ) {
+                Icon(
+                    imageVector = Icons.Outlined.DateRange,
+                    contentDescription = null,
+                    tint = AccentIndigoLight,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.fitness_new_split),
+                    text = stringResource(R.string.fitness_plan_button),
                     style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPad),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.fitness_long_press_hint),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                color = TextTertiary,
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (scheduledTodaySplitId != null && !isViewingTodaysSplit) {
-                    val interaction = remember { MutableInteractionSource() }
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AccentEmeraldMuted)
-                            .border(1.dp, AccentEmerald.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = ripple(bounded = true, color = AccentEmerald),
-                                onClick = onJumpToTodaysSplit,
-                            )
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                            .testTag("jump_today_split_button"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Today,
-                            contentDescription = null,
-                            tint = AccentEmerald,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.fitness_jump_to_today),
-                            style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                            color = AccentEmerald,
-                        )
-                    }
-                }
-
-                val schedInteraction = remember { MutableInteractionSource() }
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ElevatedSurface)
-                        .border(1.dp, BorderStrong, RoundedCornerShape(8.dp))
-                        .clickable(
-                            interactionSource = schedInteraction,
-                            indication = ripple(bounded = true, color = AccentIndigo),
-                            onClick = onOpenScheduleSheet,
-                        )
-                        .padding(horizontal = 9.dp, vertical = 5.dp)
-                        .testTag("open_schedule_button"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CalendarMonth,
-                        contentDescription = null,
-                        tint = AccentIndigoLight,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.fitness_schedule_button),
-                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = TextPrimary,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        WeeklyScheduleStrip(
-            splits = splits,
-            activeSplitId = activeSplitId,
-            todayWeekdayIndex = todayWeekdayIndex,
-            onOpenSchedule = onOpenScheduleSheet,
-            modifier = Modifier.padding(horizontal = horizontalPad),
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         WorkoutSummaryStrip(
             exercises = exercises,
@@ -330,6 +260,7 @@ fun WorkoutSection(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Row 2: Clean Exercises header with outlined Reset and Add icon buttons
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -337,51 +268,65 @@ fun WorkoutSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(
-                onClick = onResetSets,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, BorderHairline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ElevatedSurface,
-                    contentColor = TextSecondary,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("reset_sets_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.fitness_reset_sets),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            Text(
+                text = stringResource(R.string.workout_section_exercises),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary,
+            )
 
-            Button(
-                onClick = onOpenAddExercise,
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
-                    contentColor = TextPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("add_exercise_button"),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.fitness_add_exercise),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                val resetInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = resetInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = onResetSets,
+                        )
+                        .testTag("reset_sets_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(R.string.cd_reset_sets),
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                val addExInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = addExInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = onOpenAddExercise,
+                        )
+                        .testTag("add_exercise_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_add_exercise),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -450,14 +395,16 @@ fun WorkoutSection(
                 )
             },
             confirmButton = {
-                Button(
+                OutlinedButton(
                     onClick = {
                         onDeleteSplit(pendingSplit.id)
                         splitToDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentRose,
-                        contentColor = TextPrimary,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = AccentRose,
                     ),
                 ) {
                     Text(stringResource(R.string.action_delete))
@@ -473,249 +420,181 @@ fun WorkoutSection(
 }
 
 @Composable
-private fun WeeklyScheduleStrip(
-    splits: List<WorkoutSplitEntity>,
-    activeSplitId: Int,
-    todayWeekdayIndex: Int,
-    onOpenSchedule: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val stripBrush = remember {
-        Brush.linearGradient(colors = listOf(Color(0xFF17171D), ElevatedSurface))
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(stripBrush)
-            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(bounded = true, color = AccentIndigo),
-                onClick = onOpenSchedule,
-            )
-            .padding(horizontal = 6.dp, vertical = 6.dp)
-            .testTag("weekly_schedule_strip"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
-            val isToday = dayIdx == todayWeekdayIndex
-            val assignedSplit = splits.firstOrNull {
-                WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
-            }
-            val isSelectedSplitDay = assignedSplit != null && assignedSplit.id == activeSplitId
-            val cellBg = when {
-                isToday && assignedSplit != null -> AccentEmeraldMuted
-                isSelectedSplitDay -> AccentIndigoMuted
-                else -> ObsidianBackground
-            }
-            val cellBorder = when {
-                isToday -> AccentEmerald.copy(alpha = 0.7f)
-                isSelectedSplitDay -> AccentIndigo.copy(alpha = 0.6f)
-                else -> BorderHairline
-            }
-            val splitCode = assignedSplit?.name?.trim()?.take(4)?.uppercase()
-                ?: stringResource(R.string.fitness_schedule_rest)
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(cellBg)
-                    .border(1.dp, cellBorder, RoundedCornerShape(7.dp))
-                    .padding(vertical = 5.dp, horizontal = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = WeekdaySchedule.shortName(dayIdx).uppercase(),
-                    style = TabularMicroTextStyle.copy(fontSize = 9.sp),
-                    color = if (isToday) AccentEmerald else TextTertiary,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = splitCode,
-                    style = TabularMicroTextStyle.copy(fontSize = 9.sp),
-                    color = when {
-                        assignedSplit == null -> TextTertiary
-                        isToday -> AccentEmerald
-                        isSelectedSplitDay -> AccentIndigoLight
-                        else -> TextSecondary
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
-fun WeeklyScheduleSheet(
+fun PlanSplitsDialog(
     splits: List<WorkoutSplitEntity>,
     todayWeekdayIndex: Int,
     onAssignDay: (Int, Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
+    AlertDialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        sheetMaxWidth = 560.dp,
         containerColor = ElevatedSurface,
-        contentColor = TextPrimary,
-        scrimColor = Color.Black.copy(alpha = 0.72f),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.fitness_dialog_schedule_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-            )
-            Text(
-                text = stringResource(R.string.fitness_dialog_schedule_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
-            )
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.fitness_dialog_schedule_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.fitness_dialog_schedule_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
+                    val isToday = dayIdx == todayWeekdayIndex
+                    val assignedSplit = splits.firstOrNull {
+                        WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
+                    }
+                    var menuExpanded by remember(dayIdx) { mutableStateOf(false) }
 
-            Spacer(modifier = Modifier.height(2.dp))
-
-            for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
-                val isToday = dayIdx == todayWeekdayIndex
-                val assignedSplit = splits.firstOrNull {
-                    WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ObsidianBackground)
-                        .border(
-                            1.dp,
-                            if (isToday) AccentEmerald.copy(alpha = 0.5f) else BorderHairline,
-                            RoundedCornerShape(12.dp),
-                        )
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianBackground)
+                            .border(
+                                1.dp,
+                                if (isToday) AccentEmerald.copy(alpha = 0.45f) else BorderHairline,
+                                RoundedCornerShape(10.dp),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
                         ) {
                             Text(
                                 text = WeekdaySchedule.fullName(dayIdx),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = TextPrimary,
+                                maxLines = 1,
                             )
                             if (isToday) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .background(AccentEmeraldMuted)
-                                        .border(1.dp, AccentEmerald.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        .border(
+                                            1.dp,
+                                            AccentEmerald.copy(alpha = 0.4f),
+                                            RoundedCornerShape(4.dp),
+                                        )
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
                                 ) {
                                     Text(
                                         text = stringResource(R.string.today_scheduled_badge),
-                                        style = TabularMicroTextStyle.copy(fontSize = 9.sp),
+                                        style = TabularMicroTextStyle.copy(fontSize = 8.sp),
                                         color = AccentEmerald,
                                     )
                                 }
                             }
                         }
 
-                        Text(
-                            text = assignedSplit?.name ?: stringResource(R.string.fitness_schedule_rest),
-                            style = TabularMicroTextStyle.copy(fontSize = 11.sp),
-                            color = if (assignedSplit != null) AccentIndigoLight else TextTertiary,
-                        )
-                    }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        splits.forEach { split ->
-                            val isSelected = assignedSplit?.id == split.id
-                            val interaction = remember { MutableInteractionSource() }
-                            Box(
+                        Box {
+                            val pickerInteraction = remember { MutableInteractionSource() }
+                            Row(
                                 modifier = Modifier
-                                    .heightIn(min = 38.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) AccentIndigoMuted else ElevatedSurface)
+                                    .background(if (assignedSplit != null) AccentIndigoMuted else ElevatedSurface)
                                     .border(
                                         1.dp,
-                                        if (isSelected) AccentIndigo else BorderHairline,
+                                        if (assignedSplit != null) AccentIndigo.copy(alpha = 0.6f) else BorderStrong,
                                         RoundedCornerShape(8.dp),
                                     )
                                     .clickable(
-                                        interactionSource = interaction,
+                                        interactionSource = pickerInteraction,
                                         indication = ripple(bounded = true, color = AccentIndigo),
-                                        onClick = { onAssignDay(dayIdx, split.id) },
+                                        onClick = { menuExpanded = true },
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag("schedule_day_${dayIdx}_split_${split.id}"),
-                                contentAlignment = Alignment.Center,
+                                    .padding(start = 10.dp, top = 6.dp, end = 6.dp, bottom = 6.dp)
+                                    .testTag("plan_day_${dayIdx}_picker"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
-                                    text = split.name,
+                                    text = assignedSplit?.name ?: stringResource(R.string.fitness_schedule_rest),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) TextPrimary else TextSecondary,
+                                    color = if (assignedSplit != null) TextPrimary else TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-                        }
 
-                        val isRest = assignedSplit == null
-                        val restInteraction = remember { MutableInteractionSource() }
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isRest) AccentEmeraldMuted else ElevatedSurface)
-                                .border(
-                                    1.dp,
-                                    if (isRest) AccentEmerald else BorderHairline,
-                                    RoundedCornerShape(8.dp),
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier.background(ElevatedSurface),
+                            ) {
+                                splits.forEach { split ->
+                                    val isSelected = assignedSplit?.id == split.id
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = split.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (isSelected) AccentIndigoLight else TextPrimary,
+                                            )
+                                        },
+                                        onClick = {
+                                            onAssignDay(dayIdx, split.id)
+                                            menuExpanded = false
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.fitness_schedule_rest),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (assignedSplit == null) AccentEmerald else TextSecondary,
+                                        )
+                                    },
+                                    onClick = {
+                                        onAssignDay(dayIdx, null)
+                                        menuExpanded = false
+                                    },
                                 )
-                                .clickable(
-                                    interactionSource = restInteraction,
-                                    indication = ripple(bounded = true, color = AccentEmerald),
-                                    onClick = { onAssignDay(dayIdx, null) },
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("schedule_day_${dayIdx}_rest"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.fitness_schedule_rest),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isRest) AccentEmerald else TextSecondary,
-                            )
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, AccentIndigo),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = AccentIndigoMuted,
+                    contentColor = TextPrimary,
+                ),
+                modifier = Modifier.testTag("plan_dialog_done_button"),
+            ) {
+                Text(stringResource(R.string.action_done))
+            }
+        },
+    )
 }
 
 @Composable
@@ -735,9 +614,6 @@ private fun WorkoutSummaryStrip(
         label = "workout_strip_progress",
     )
     val allDone = totalSets > 0 && completedSets >= totalSets
-    val stripBrush = remember {
-        Brush.linearGradient(colors = listOf(Color(0xFF17171D), ElevatedSurface))
-    }
     val barBrush = if (allDone) {
         Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
     } else {
@@ -748,7 +624,7 @@ private fun WorkoutSummaryStrip(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(stripBrush)
+            .background(ElevatedSurface)
             .border(
                 1.dp,
                 if (allDone) AccentEmerald.copy(alpha = 0.45f) else BorderHairline,
@@ -825,31 +701,16 @@ private fun ExerciseCard(
 ) {
     val cardShape = RoundedCornerShape(14.dp)
     val borderColor by animateColorAsState(
-        targetValue = if (exercise.isAllSetsDone) AccentEmerald.copy(alpha = 0.6f) else BorderHairline,
+        targetValue = if (exercise.isAllSetsDone) AccentEmerald.copy(alpha = 0.55f) else BorderHairline,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "exercise_border",
     )
-    val auraColor = if (exercise.isAllSetsDone) AccentEmeraldMuted else AccentSkyMuted.copy(alpha = 0.08f)
-    val metallicBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(auraColor, auraColor.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
-                        radius = 120.dp.toPx(),
-                    ),
-                )
-            }
+            .background(ElevatedSurface)
             .border(1.dp, borderColor, cardShape)
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp)
             .testTag("exercise_card_${exercise.id}"),
@@ -885,18 +746,20 @@ private fun ExerciseCard(
                             color = AccentSky,
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(AccentAmberMuted)
-                            .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = exercise.targetWeight,
-                            style = TabularMicroTextStyle,
-                            color = AccentAmber,
-                        )
+                    if (exercise.targetWeight.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(AccentAmberMuted)
+                                .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = exercise.targetWeight,
+                                style = TabularMicroTextStyle,
+                                color = AccentAmber,
+                            )
+                        }
                     }
                 }
             }
@@ -1054,12 +917,17 @@ fun AddSplitDialog(
             }
         },
         confirmButton = {
-            Button(
+            val enabled = nameDraft.trim().isNotEmpty()
+            OutlinedButton(
                 onClick = onConfirm,
-                enabled = nameDraft.trim().isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                enabled = enabled,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, if (enabled) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (enabled) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
+                    disabledContainerColor = ObsidianBackground,
+                    disabledContentColor = TextTertiary,
                 ),
             ) {
                 Text(stringResource(R.string.action_save))
@@ -1158,13 +1026,16 @@ fun AddExerciseSheet(
             )
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
+            OutlinedButton(
                 onClick = onSubmit,
                 enabled = isValid,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, if (isValid) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (isValid) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
+                    disabledContainerColor = ObsidianBackground,
+                    disabledContentColor = TextTertiary,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

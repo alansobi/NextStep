@@ -147,27 +147,26 @@ fun AcademicsScreen(
                     modifier = Modifier.testTag("academics_header_title"),
                 )
 
-                Button(
-                    onClick = viewModel::openAddModal,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentIndigo,
-                        contentColor = TextPrimary,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                val addInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = addInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = viewModel::openAddModal,
+                        )
                         .testTag("academics_add_button"),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = stringResource(R.string.cd_add_academic_entry),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.academics_add_entry),
-                        style = MaterialTheme.typography.labelMedium,
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

@@ -32,9 +32,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -52,8 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -111,16 +108,6 @@ fun DailyProtocolCard(
         targetValue = if (allDone) AccentEmerald.copy(alpha = 0.5f) else BorderHairline,
         label = "protocol_border",
     )
-    val auraColor = if (allDone) AccentEmeraldMuted else AccentIndigoMuted.copy(alpha = 0.10f)
-    val metallicBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xFF17171D),
-                ElevatedSurface,
-                Color(0xFF101014),
-            ),
-        )
-    }
     val barBrush = if (allDone) {
         Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
     } else {
@@ -131,16 +118,7 @@ fun DailyProtocolCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(auraColor, auraColor.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
-                        radius = 140.dp.toPx(),
-                    ),
-                )
-            }
+            .background(ElevatedSurface)
             .border(1.dp, borderColor, cardShape)
             .testTag("daily_protocol_card"),
     ) {
@@ -273,24 +251,32 @@ fun DailyProtocolCard(
                             .testTag("new_habit_input"),
                     )
 
-                    Button(
-                        onClick = onSubmitNewHabit,
-                        enabled = newHabitDraft.trim().isNotEmpty(),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AccentIndigo,
-                            contentColor = TextPrimary,
-                            disabledContainerColor = BorderHairline,
-                            disabledContentColor = TextTertiary,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    val canSaveHabit = newHabitDraft.trim().isNotEmpty()
+                    val saveInteraction = remember { MutableInteractionSource() }
+                    Box(
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (canSaveHabit) AccentIndigoMuted else ObsidianBackground)
+                            .border(
+                                1.dp,
+                                if (canSaveHabit) AccentIndigo else BorderHairline,
+                                RoundedCornerShape(10.dp),
+                            )
+                            .clickable(
+                                interactionSource = saveInteraction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                enabled = canSaveHabit,
+                                onClick = onSubmitNewHabit,
+                            )
                             .testTag("submit_new_habit_button"),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_save),
-                            style = MaterialTheme.typography.labelMedium,
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = stringResource(R.string.cd_save_protocol),
+                            tint = if (canSaveHabit) TextPrimary else TextTertiary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }

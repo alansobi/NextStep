@@ -43,13 +43,13 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -79,8 +79,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -211,32 +209,13 @@ private fun VaultPinGateOverlay(
             .padding(horizontal = horizontalPad, vertical = 12.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val gateBrush = remember {
-            Brush.linearGradient(
-                colors = listOf(Color(0xFF191920), ElevatedSurface, Color(0xFF101014)),
-            )
-        }
-        val gateBorder = remember {
-            Brush.linearGradient(
-                colors = listOf(AccentIndigo.copy(alpha = 0.45f), BorderHairline, Color(0xFF32323A)),
-            )
-        }
         Column(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(gateBrush)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(AccentIndigoMuted, Color.Transparent),
-                            center = Offset(size.width / 2f, 44.dp.toPx()),
-                            radius = 150.dp.toPx(),
-                        ),
-                    )
-                }
-                .border(1.dp, gateBorder, RoundedCornerShape(16.dp))
+                .background(ElevatedSurface)
+                .border(1.dp, BorderHairline, RoundedCornerShape(16.dp))
                 .padding(horizontal = 20.dp, vertical = 22.dp)
                 .testTag("vault_pin_gate"),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -445,110 +424,54 @@ private fun UnlockedPhysiqueVault(
     val columns = if (isTabletWidth) 2 else 1
 
     Column(modifier = modifier.fillMaxSize()) {
-        FlowRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPad),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(
-                onClick = onLockVault,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, BorderStrong),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ElevatedSurface,
-                    contentColor = TextPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("vault_lock_button"),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
+                VaultOutlinedIconButton(
+                    icon = Icons.Rounded.Lock,
+                    contentDescription = stringResource(R.string.vault_lock_button),
+                    onClick = onLockVault,
+                    borderColor = BorderStrong,
+                    tint = TextPrimary,
+                    modifier = Modifier.testTag("vault_lock_button"),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.vault_lock_button),
-                    style = MaterialTheme.typography.labelMedium,
+                VaultOutlinedIconButton(
+                    icon = Icons.Rounded.Key,
+                    contentDescription = stringResource(R.string.vault_update_pin),
+                    onClick = onOpenUpdatePin,
+                    borderColor = BorderHairline,
+                    tint = TextSecondary,
+                    modifier = Modifier.testTag("vault_update_pin_button"),
                 )
-            }
-
-            OutlinedButton(
-                onClick = onOpenUpdatePin,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, BorderHairline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ElevatedSurface,
-                    contentColor = TextSecondary,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("vault_update_pin_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Key,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.vault_update_pin),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-
-            OutlinedButton(
-                onClick = onToggleCompareMode,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (uiState.isCompareMode) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (uiState.isCompareMode) AccentIndigoMuted else ElevatedSurface,
-                    contentColor = if (uiState.isCompareMode) AccentIndigoLight else TextSecondary,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("vault_compare_toggle_button"),
-            ) {
-                Icon(
-                    imageVector = if (uiState.isCompareMode) Icons.Rounded.GridView else Icons.Rounded.Compare,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(
+                VaultOutlinedIconButton(
+                    icon = if (uiState.isCompareMode) Icons.Rounded.GridView else Icons.Rounded.Compare,
+                    contentDescription = stringResource(
                         if (uiState.isCompareMode) R.string.vault_gallery_mode else R.string.vault_compare_mode,
                     ),
-                    style = MaterialTheme.typography.labelMedium,
+                    onClick = onToggleCompareMode,
+                    containerColor = if (uiState.isCompareMode) AccentIndigoMuted else ObsidianBackground,
+                    borderColor = if (uiState.isCompareMode) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
+                    tint = if (uiState.isCompareMode) AccentIndigoLight else TextSecondary,
+                    modifier = Modifier.testTag("vault_compare_toggle_button"),
                 )
             }
 
-            Button(
+            VaultOutlinedIconButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.cd_add_physique_photo),
                 onClick = onOpenAddPhoto,
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
-                    contentColor = TextPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("vault_add_photo_button"),
-            ) {
-                Text(
-                    text = stringResource(R.string.vault_add_photo),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+                borderColor = BorderStrong,
+                tint = TextPrimary,
+                modifier = Modifier.testTag("vault_add_photo_button"),
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -624,17 +547,11 @@ private fun PhysiqueEntryCard(
     val imageBitmap = remember(entry.photoDataUrl) {
         PhotoCodec.dataUrlToImageBitmap(entry.photoDataUrl)
     }
-    val cardBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(cardBrush)
+            .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
             .testTag("physique_card_${entry.id}"),
     ) {
@@ -987,12 +904,17 @@ private fun UpdatePinDialog(
             )
         },
         confirmButton = {
-            Button(
+            val enabled = pinDraft.length == 4
+            OutlinedButton(
                 onClick = onConfirm,
-                enabled = pinDraft.length == 4,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                enabled = enabled,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, if (enabled) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (enabled) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
+                    disabledContainerColor = ObsidianBackground,
+                    disabledContentColor = TextTertiary,
                 ),
             ) {
                 Text(stringResource(R.string.action_confirm))
@@ -1229,14 +1151,15 @@ private fun AddVaultPhotoSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
+            OutlinedButton(
                 onClick = onSubmit,
                 enabled = canSubmit,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, if (canSubmit) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (canSubmit) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
-                    disabledContainerColor = BorderHairline,
+                    disabledContainerColor = ObsidianBackground,
                     disabledContentColor = TextTertiary,
                 ),
                 modifier = Modifier
@@ -1287,6 +1210,39 @@ private fun AddVaultPhotoSheet(
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun VaultOutlinedIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    borderColor: Color,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    containerColor: Color = ObsidianBackground,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(19.dp),
+        )
     }
 }
 

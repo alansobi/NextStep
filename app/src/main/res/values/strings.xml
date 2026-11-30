@@ -42,8 +42,8 @@
     <string name="cd_add_academic_entry">Add academic entry</string>
     <string name="cd_complete_deadline">Mark deadline complete</string>
     <string name="deadline_done_badge">DONE</string>
-    <string name="empty_deadlines_message">No active deadlines. Tap + Add to schedule an exam, assignment, or course.</string>
-    <string name="empty_courses_message">No active self-paced courses. Tap + Add to track a playlist or skill track.</string>
+    <string name="empty_deadlines_message">No active deadlines. Tap + to schedule an exam, assignment, or course.</string>
+    <string name="empty_courses_message">No active self-paced courses. Tap + to track a playlist or skill track.</string>
     <string name="category_exam">Exam</string>
     <string name="category_assignment">Assignment</string>
     <string name="category_certified_course">Certified Course</string>
@@ -96,7 +96,7 @@
     <string name="fitness_new_split">+ Split</string>
     <string name="fitness_add_exercise">+ Exercise</string>
     <string name="fitness_reset_sets">Reset Sets</string>
-    <string name="fitness_empty_exercises">No exercises in this split yet. Tap + Exercise to add one.</string>
+    <string name="fitness_empty_exercises">No exercises in this split yet. Tap + to add one.</string>
     <string name="fitness_dialog_new_split">Create Training Split</string>
     <string name="fitness_placeholder_split">e.g. Upper Body, Cardio</string>
     <string name="fitness_dialog_new_exercise">Add Exercise</string>
@@ -107,6 +107,10 @@
     <string name="fitness_field_target_weight">Target Weight</string>
     <string name="fitness_placeholder_weight">e.g. 60 kg or BW</string>
     <string name="cd_delete_exercise">Delete exercise</string>
+    <string name="cd_add_split">Create training split</string>
+    <string name="cd_add_exercise">Add exercise</string>
+    <string name="cd_reset_sets">Reset completed sets</string>
+    <string name="cd_save_protocol">Save protocol</string>
 
     <!-- Sleep -->
     <string name="sleep_today_title">TONIGHT / TODAY SLEEP</string>
@@ -126,7 +130,8 @@
     <string name="vault_compare_mode">Compare</string>
     <string name="vault_gallery_mode">Gallery</string>
     <string name="vault_add_photo">+ Photo</string>
-    <string name="vault_empty_message">No progress photos archived yet. Capture or pick a photo to begin tracking.</string>
+    <string name="cd_add_physique_photo">Archive physique photo</string>
+    <string name="vault_empty_message">No progress photos archived yet. Tap + to capture or pick a photo.</string>
     <string name="vault_compare_need_two">Log at least 2 physique entries to use Side-by-Side Comparison.</string>
     <string name="vault_compare_before">Before</string>
     <string name="vault_compare_after">After</string>
@@ -148,8 +153,10 @@
     <string name="vault_segment_wishlist">Backlog Wishlist</string>
     <string name="vault_log_milestone">+ Log Milestone</string>
     <string name="vault_add_wishlist">+ Add Item</string>
-    <string name="vault_empty_trophies">No milestones archived yet. Graduate a course in Academics or tap + Log Milestone.</string>
-    <string name="vault_empty_wishlist">Your backlog queue is empty. Tap + Add Item to queue a book, course, or build project.</string>
+    <string name="cd_log_milestone">Log milestone</string>
+    <string name="cd_add_wishlist">Add wishlist item</string>
+    <string name="vault_empty_trophies">No milestones archived yet. Graduate a course in Academics or tap + above.</string>
+    <string name="vault_empty_wishlist">Your backlog queue is empty. Tap + above to queue a book, course, or build project.</string>
     <string name="trophy_cat_course">Course</string>
     <string name="trophy_cat_project">Academic Project</string>
     <string name="trophy_cat_physique">Physique</string>
@@ -206,9 +213,11 @@
     <string name="workout_stat_exercises">EXERCISES</string>
     <string name="workout_stat_sets">SETS DONE</string>
     <string name="workout_stat_completion">PROGRESS</string>
+    <string name="workout_section_exercises">EXERCISES</string>
     <string name="fitness_delete_split_title">Delete \"%1$s\" Split?</string>
     <string name="fitness_delete_split_message">This will remove the split and its exercises.</string>
     <string name="action_delete">Delete</string>
+    <string name="action_done">Done</string>
     <string name="cd_delete_split">Delete training split</string>
     <string name="sleep_status_optimal">Optimal</string>
     <string name="sleep_status_moderate">Moderate</string>
@@ -223,7 +232,8 @@
 
     <!-- Fitness Split Weekday Allocation & Long-Press Delete -->
     <string name="fitness_schedule_title">WEEKLY SPLIT ALLOCATION</string>
-    <string name="fitness_schedule_button">Schedule</string>
+    <string name="fitness_schedule_button">Plan</string>
+    <string name="fitness_plan_button">Plan</string>
     <string name="fitness_schedule_rest">Rest</string>
     <string name="fitness_schedule_today_badge">TODAY · %1$s</string>
     <string name="fitness_schedule_rest_today">TODAY · REST DAY</string>
@@ -231,8 +241,8 @@
     <string name="fitness_long_press_hint">Long-press a split to delete</string>
     <string name="fitness_last_split_guard">Keep at least one training split active.</string>
     <string name="fitness_delete_split_recycle_note">This moves the split and its exercises to the Recycle Bin for 7 days.</string>
-    <string name="fitness_dialog_schedule_title">Weekly Split Allocation</string>
-    <string name="fitness_dialog_schedule_subtitle">Tap any day to assign a split or mark it as a Rest Day. Today\u0027s split auto-activates daily.</string>
+    <string name="fitness_dialog_schedule_title">Plan Split Days</string>
+    <string name="fitness_dialog_schedule_subtitle">Pick a training split or Rest Day for each day of the week.</string>
     <string name="fitness_assign_days_label">Assign Weekdays (Optional)</string>
 
     <!-- Recycle Bin Tab -->

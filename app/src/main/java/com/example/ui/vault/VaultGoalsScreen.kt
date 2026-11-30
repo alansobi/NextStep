@@ -2,7 +2,10 @@ package com.example.ui.vault
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -24,6 +29,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +54,7 @@ import com.example.ui.theme.AccentSky
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
+import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextTertiary
@@ -107,21 +114,26 @@ fun VaultGoalsScreen(
                     modifier = Modifier.testTag("vault_goals_header_title"),
                 )
 
-                Button(
-                    onClick = viewModel::openAddMilestoneModal,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentIndigo,
-                        contentColor = TextPrimary,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                val addInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = addInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = viewModel::openAddMilestoneModal,
+                        )
                         .testTag("vault_goals_primary_action"),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.vault_log_milestone),
-                        style = MaterialTheme.typography.labelMedium,
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_log_milestone),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

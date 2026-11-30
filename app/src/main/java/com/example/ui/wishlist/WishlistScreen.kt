@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -163,21 +162,26 @@ fun WishlistScreen(
                     )
                 }
 
-                Button(
-                    onClick = viewModel::openAddWishlistModal,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentIndigo,
-                        contentColor = TextPrimary,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                val addInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ObsidianBackground)
+                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = addInteraction,
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = viewModel::openAddWishlistModal,
+                        )
                         .testTag("wishlist_add_button"),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(R.string.vault_add_wishlist),
-                        style = MaterialTheme.typography.labelMedium,
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.cd_add_wishlist),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

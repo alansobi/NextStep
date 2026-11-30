@@ -68,7 +68,7 @@ data class FitnessUiState(
     val isAddSplitDialogOpen: Boolean = false,
     val newSplitNameDraft: String = "",
     val newSplitDaysMask: Int = 0,
-    val isScheduleSheetOpen: Boolean = false,
+    val isPlanDialogOpen: Boolean = false,
     val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
     // Sleep
     val sleepDraftHours: Float = 7.5f,

@@ -161,14 +161,16 @@ fun AddWishlistItemSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
+            val canSave = modalState.title.trim().isNotEmpty()
+            OutlinedButton(
                 onClick = onSubmit,
-                enabled = modalState.title.trim().isNotEmpty(),
+                enabled = canSave,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, if (canSave) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (canSave) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
-                    disabledContainerColor = BorderHairline,
+                    disabledContainerColor = ObsidianBackground,
                     disabledContentColor = TextTertiary,
                 ),
                 modifier = Modifier
@@ -250,14 +252,16 @@ fun PromoteYouTubeSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
+            val canPromote = totalModulesInt > 0
+            OutlinedButton(
                 onClick = onSubmit,
-                enabled = totalModulesInt > 0,
+                enabled = canPromote,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, if (canPromote) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (canPromote) AccentIndigoMuted else ObsidianBackground,
                     contentColor = TextPrimary,
-                    disabledContainerColor = BorderHairline,
+                    disabledContainerColor = ObsidianBackground,
                     disabledContentColor = TextTertiary,
                 ),
                 modifier = Modifier
@@ -414,11 +418,12 @@ fun PromoteProjectSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            Button(
+            OutlinedButton(
                 onClick = onSubmit,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentIndigo,
+                border = BorderStroke(1.dp, AccentIndigo),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = AccentIndigoMuted,
                     contentColor = TextPrimary,
                 ),
                 modifier = Modifier

@@ -45,7 +45,7 @@ class FitnessViewModel(
         val isAddSplitDialogOpen: Boolean = false,
         val newSplitNameDraft: String = "",
         val newSplitDaysMask: Int = 0,
-        val isScheduleSheetOpen: Boolean = false,
+        val isPlanDialogOpen: Boolean = false,
         val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
         val sleepDraftHours: Float? = null,
         val isVaultUnlocked: Boolean = false,
@@ -199,7 +199,7 @@ class FitnessViewModel(
             isAddSplitDialogOpen = local.isAddSplitDialogOpen,
             newSplitNameDraft = local.newSplitNameDraft,
             newSplitDaysMask = local.newSplitDaysMask,
-            isScheduleSheetOpen = local.isScheduleSheetOpen,
+            isPlanDialogOpen = local.isPlanDialogOpen,
             addExerciseModal = local.addExerciseModal,
             sleepDraftHours = sleepDraft,
             sleepTodayLogged = todayLoggedEntry != null,
@@ -283,12 +283,12 @@ class FitnessViewModel(
         }
     }
 
-    fun openScheduleSheet() {
-        localState.update { it.copy(isScheduleSheetOpen = true) }
+    fun openPlanDialog() {
+        localState.update { it.copy(isPlanDialogOpen = true) }
     }
 
-    fun closeScheduleSheet() {
-        localState.update { it.copy(isScheduleSheetOpen = false) }
+    fun closePlanDialog() {
+        localState.update { it.copy(isPlanDialogOpen = false) }
     }
 
     fun assignDayToSplit(dayIndex: Int, targetSplitId: Int?) {

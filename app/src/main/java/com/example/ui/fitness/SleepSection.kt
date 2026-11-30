@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -148,26 +150,11 @@ private fun SleepInputCard(
         draftHours >= 6.5f -> stringResource(R.string.sleep_status_moderate)
         else -> stringResource(R.string.sleep_status_low)
     }
-    val metallicBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(valueAura, valueAura.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.5f, 68.dp.toPx()),
-                        radius = 120.dp.toPx(),
-                    ),
-                )
-            }
+            .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
             .padding(16.dp)
             .testTag("sleep_input_card"),
@@ -304,11 +291,12 @@ private fun SleepInputCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Button(
+        OutlinedButton(
             onClick = onSaveSleep,
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AccentIndigo,
+            border = BorderStroke(1.dp, AccentIndigo),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = AccentIndigoMuted,
                 contentColor = TextPrimary,
             ),
             modifier = Modifier
@@ -316,6 +304,13 @@ private fun SleepInputCard(
                 .heightIn(min = 48.dp)
                 .testTag("save_sleep_button"),
         ) {
+            Icon(
+                imageVector = Icons.Outlined.Bedtime,
+                contentDescription = null,
+                tint = AccentIndigoLight,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.sleep_log_button),
                 style = MaterialTheme.typography.labelMedium,
@@ -331,26 +326,12 @@ private fun SleepConsistencyChartCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
-    val metallicBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF17171D), ElevatedSurface, Color(0xFF101014)),
-        )
-    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(metallicBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(AccentIndigoMuted.copy(alpha = 0.14f), Color.Transparent),
-                        center = Offset(size.width * 0.85f, 24.dp.toPx()),
-                        radius = 150.dp.toPx(),
-                    ),
-                )
-            }
+            .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
             .padding(16.dp)
             .testTag("sleep_chart_card"),

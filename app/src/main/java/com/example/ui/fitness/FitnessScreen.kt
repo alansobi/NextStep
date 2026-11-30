@@ -178,15 +178,12 @@ fun FitnessScreen(
                         WorkoutSection(
                             splits = uiState.splits,
                             activeSplitId = uiState.activeSplitId,
-                            todayWeekdayIndex = uiState.todayWeekdayIndex,
                             scheduledTodaySplitId = uiState.scheduledTodaySplitId,
-                            isViewingTodaysSplit = uiState.isViewingTodaysSplit,
                             exercises = uiState.exercises,
                             isTabletWidth = isTabletWidth,
                             horizontalPad = horizontalPad,
                             onSelectSplit = viewModel::selectSplit,
-                            onJumpToTodaysSplit = viewModel::jumpToTodaysScheduledSplit,
-                            onOpenScheduleSheet = viewModel::openScheduleSheet,
+                            onOpenPlanDialog = viewModel::openPlanDialog,
                             onOpenAddSplit = viewModel::openAddSplitDialog,
                             onDeleteSplit = viewModel::deleteSplit,
                             onCannotDeleteLastSplit = {
@@ -288,12 +285,12 @@ fun FitnessScreen(
         )
     }
 
-    if (uiState.isScheduleSheetOpen) {
-        WeeklyScheduleSheet(
+    if (uiState.isPlanDialogOpen) {
+        PlanSplitsDialog(
             splits = uiState.splits,
             todayWeekdayIndex = uiState.todayWeekdayIndex,
             onAssignDay = viewModel::assignDayToSplit,
-            onDismiss = viewModel::closeScheduleSheet,
+            onDismiss = viewModel::closePlanDialog,
         )
     }
 
