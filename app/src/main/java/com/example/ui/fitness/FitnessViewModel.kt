@@ -388,7 +388,7 @@ class FitnessViewModel(
         }
     }
 
-    // Recovery & Sleep Telemetry
+    // Sleep Telemetry
     fun stepSleepHours(delta: Float) {
         val current = uiState.value.sleepDraftHours
         val stepped = ((current + delta) * 2f).roundToInt() / 2f

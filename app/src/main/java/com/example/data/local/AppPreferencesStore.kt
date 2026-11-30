@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 private val Context.nextStepDataStore: DataStore<Preferences> by preferencesDataStore(name = "nextstep_prefs")
 
 data class AppPreferencesSnapshot(
-    val isDeadlineBannerCollapsed: Boolean = false,
+    val isDeadlineBannerCollapsed: Boolean = true,
     val hasSeededDefaults: Boolean = false,
     val hasSeededAcademics: Boolean = false,
     val hasSeededFitness: Boolean = false,
@@ -28,7 +28,7 @@ data class AppPreferencesSnapshot(
 class AppPreferencesStore(private val context: Context) {
 
     private object Keys {
-        val IS_DEADLINE_COLLAPSED = booleanPreferencesKey("is_deadline_collapsed")
+        val IS_CRITICAL_BANNER_EXPANDED = booleanPreferencesKey("is_critical_banner_expanded")
         val HAS_SEEDED_DEFAULTS = booleanPreferencesKey("has_seeded_defaults")
         val HAS_SEEDED_ACADEMICS = booleanPreferencesKey("has_seeded_academics")
         val HAS_SEEDED_FITNESS = booleanPreferencesKey("has_seeded_fitness")
@@ -40,8 +40,9 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
+        val isExpanded = prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] ?: false
         AppPreferencesSnapshot(
-            isDeadlineBannerCollapsed = prefs[Keys.IS_DEADLINE_COLLAPSED] ?: false,
+            isDeadlineBannerCollapsed = !isExpanded,
             hasSeededDefaults = prefs[Keys.HAS_SEEDED_DEFAULTS] ?: false,
             hasSeededAcademics = prefs[Keys.HAS_SEEDED_ACADEMICS] ?: false,
             hasSeededFitness = prefs[Keys.HAS_SEEDED_FITNESS] ?: false,
@@ -115,8 +116,8 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun toggleDeadlineBannerCollapsed() {
         context.nextStepDataStore.edit { prefs ->
-            val current = prefs[Keys.IS_DEADLINE_COLLAPSED] ?: false
-            prefs[Keys.IS_DEADLINE_COLLAPSED] = !current
+            val currentExpanded = prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] ?: false
+            prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !currentExpanded
         }
     }
 }

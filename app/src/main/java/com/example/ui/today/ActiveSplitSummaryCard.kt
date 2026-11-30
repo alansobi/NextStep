@@ -195,7 +195,7 @@ fun ActiveSplitSummaryCard(
 }
 
 @Composable
-fun TodayRecoverySummaryCard(
+fun TodaySleepSummaryCard(
     sleepSummary: TodaySleepSummaryUi,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -247,7 +247,7 @@ fun TodayRecoverySummaryCard(
                 onClick = onClick,
             )
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .testTag("today_recovery_summary_card"),
+            .testTag("today_sleep_summary_card"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -274,7 +274,7 @@ fun TodayRecoverySummaryCard(
             Spacer(modifier = Modifier.width(10.dp))
 
             Text(
-                text = stringResource(R.string.section_today_recovery),
+                text = stringResource(R.string.section_today_sleep),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = TextSecondary,
                 maxLines = 1,

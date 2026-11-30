@@ -1047,7 +1047,7 @@ class NextStepRepository(
                 itemType = RecycleItemType.WISHLIST_ITEM.storageValue,
                 sourceSection = RecycleItemType.WISHLIST_ITEM.section.storageValue,
                 title = item.title,
-                subtitle = "Backlog Wishlist · $catLabel",
+                subtitle = "Wishlist · $catLabel",
                 payloadJson = json.encodeToString(
                     WishlistItemRecyclePayload(
                         title = item.title,

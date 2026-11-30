@@ -133,47 +133,16 @@ fun CriticalDeadlineBanner(
                     style = MaterialTheme.typography.labelSmall,
                     color = AccentRose,
                 )
-                if (isCollapsed) {
-                    Text(
-                        text = "· ${primaryAlert.title}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (primaryAlert.isOverdue) AccentRoseMuted else AccentAmberMuted)
-                        .border(
-                            1.dp,
-                            (if (primaryAlert.isOverdue) AccentRose else AccentAmber).copy(alpha = 0.4f),
-                            RoundedCornerShape(6.dp),
-                        )
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = primaryAlert.countdownLabel,
-                        style = TabularMicroTextStyle,
-                        color = if (primaryAlert.isOverdue) AccentRose else AccentAmber,
-                    )
-                }
-                Icon(
-                    imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                    contentDescription = stringResource(
-                        if (isCollapsed) R.string.cd_expand_deadline else R.string.cd_collapse_deadline,
-                    ),
-                    tint = TextSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            Icon(
+                imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                contentDescription = stringResource(
+                    if (isCollapsed) R.string.cd_expand_deadline else R.string.cd_collapse_deadline,
+                ),
+                tint = TextSecondary,
+                modifier = Modifier.size(20.dp),
+            )
         }
 
         AnimatedVisibility(

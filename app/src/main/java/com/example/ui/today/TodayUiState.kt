@@ -32,13 +32,13 @@ data class TodaySleepSummaryUi(
 )
 
 data class TodayUiState(
-    val dateReadout: String = "",
     val completedCount: Int = 0,
     val totalCount: Int = 0,
     val completionPercent: Int = 0,
     val completionFraction: Float = 0f,
+    val wishlistCount: Int = 0,
     val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
-    val isDeadlineCollapsed: Boolean = false,
+    val isDeadlineCollapsed: Boolean = true,
     val activeSplitSummary: ActiveSplitSummaryUi? = null,
     val sleepSummary: TodaySleepSummaryUi = TodaySleepSummaryUi(
         hoursLabel = null,

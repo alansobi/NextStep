@@ -6,22 +6,30 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,71 +52,128 @@ import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
 import com.example.ui.theme.BorderHairline
-import com.example.ui.theme.TabularMetricTextStyle
+import com.example.ui.theme.BorderStrong
+import com.example.ui.theme.ElevatedSurface
+import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun TodayHeader(
-    dateReadout: String,
     completionPercent: Int,
     completionFraction: Float,
+    wishlistCount: Int,
+    onAiClick: () -> Unit,
+    onWishlistClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .heightIn(min = 52.dp)
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                    modifier = Modifier.testTag("header_brand_title"),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(AccentIndigo),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(AccentIndigoMuted)
-                        .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.badge_semester_focus),
-                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = AccentIndigoLight,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = dateReadout,
-                style = TabularMetricTextStyle,
-                color = TextSecondary,
-                modifier = Modifier.testTag("header_date_readout"),
-            )
-        }
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineMedium,
+            color = TextPrimary,
+            modifier = Modifier.testTag("header_brand_title"),
+        )
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        DailyCompletionRing(
-            completionPercent = completionPercent,
-            completionFraction = completionFraction,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DailyCompletionRing(
+                completionPercent = completionPercent,
+                completionFraction = completionFraction,
+            )
+
+            HeaderAiPlaceholderButton(onClick = onAiClick)
+
+            HeaderWishlistButton(
+                wishlistCount = wishlistCount,
+                onClick = onWishlistClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeaderAiPlaceholderButton(
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val desc = stringResource(R.string.cd_ai_assistant)
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(shape)
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .testTag("header_ai_button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = desc,
+            tint = AccentIndigoLight,
+            modifier = Modifier.size(20.dp),
         )
+    }
+}
+
+@Composable
+private fun HeaderWishlistButton(
+    wishlistCount: Int,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val desc = stringResource(R.string.cd_open_wishlist)
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(shape)
+            .background(ObsidianBackground)
+            .border(1.dp, BorderStrong, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .testTag("header_wishlist_button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(
+                imageVector = Icons.Outlined.BookmarkBorder,
+                contentDescription = desc,
+                tint = TextPrimary,
+                modifier = Modifier.size(20.dp),
+            )
+            if (wishlistCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = 3.dp, y = (-2).dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(AccentIndigoLight),
+                )
+            }
+        }
     }
 }
 
@@ -132,7 +197,7 @@ private fun DailyCompletionRing(
 
     Box(
         modifier = modifier
-            .size(58.dp)
+            .size(48.dp)
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -145,8 +210,8 @@ private fun DailyCompletionRing(
             .testTag("header_completion_ring"),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(56.dp)) {
-            val strokeWidth = 4.dp.toPx()
+        Canvas(modifier = Modifier.size(44.dp)) {
+            val strokeWidth = 3.5.dp.toPx()
             val inset = strokeWidth / 2f
             val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
             val topLeft = Offset(inset, inset)
@@ -175,7 +240,7 @@ private fun DailyCompletionRing(
         }
         Text(
             text = "$completionPercent%",
-            style = TabularMicroTextStyle.copy(fontSize = 12.sp),
+            style = TabularMicroTextStyle.copy(fontSize = 11.sp),
             color = TextPrimary,
         )
     }

@@ -4,13 +4,14 @@
     <string name="tab_today">Today</string>
     <string name="tab_academics">Academics</string>
     <string name="tab_fitness">Fitness</string>
-    <string name="tab_vault_goals">Vault &amp; Goals</string>
+    <string name="tab_vault_goals">Vault</string>
     <string name="tab_vault_short">Vault</string>
     <string name="tab_recycle_bin">Bin</string>
+    <string name="tab_wishlist">Wishlist</string>
 
     <!-- Today Command Center -->
-    <string name="section_critical_deadline">CRITICAL DEADLINE</string>
-    <string name="section_critical_deadlines_count">CRITICAL DEADLINES · %1$d</string>
+    <string name="section_critical_deadline">CRITICAL · 1</string>
+    <string name="section_critical_deadlines_count">CRITICAL · %1$d</string>
     <string name="section_active_split">ACTIVE TRAINING SPLIT</string>
     <string name="today_split_status">%1$d/%2$d exercises · %3$d/%4$d sets</string>
     <string name="today_split_complete">Session Complete</string>
@@ -29,6 +30,10 @@
     <string name="cd_cancel_add_protocol">Cancel adding protocol</string>
     <string name="cd_toggle_protocol">Toggle protocol completion</string>
     <string name="cd_completion_ring">Daily completion progress</string>
+    <string name="cd_open_wishlist">Open wishlist</string>
+    <string name="cd_ai_assistant">AI assistant</string>
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="feedback_ai_coming_soon">AI assistant coming soon</string>
 
     <!-- Academics Tab -->
     <string name="academics_segment_deadlines">Strict Deadlines</string>
@@ -86,7 +91,7 @@
 
     <!-- Fitness Tab -->
     <string name="fitness_tab_workout">Workout</string>
-    <string name="fitness_tab_recovery">Recovery</string>
+    <string name="fitness_tab_sleep">Sleep</string>
     <string name="fitness_tab_vault">Physique Vault</string>
     <string name="fitness_new_split">+ Split</string>
     <string name="fitness_add_exercise">+ Exercise</string>
@@ -103,13 +108,13 @@
     <string name="fitness_placeholder_weight">e.g. 60 kg or BW</string>
     <string name="cd_delete_exercise">Delete exercise</string>
 
-    <!-- Recovery & Sleep -->
-    <string name="recovery_today_title">TONIGHT / TODAY SLEEP</string>
-    <string name="recovery_log_button">Log Sleep</string>
-    <string name="recovery_logged_badge">Logged</string>
-    <string name="recovery_chart_title">7-DAY SLEEP CONSISTENCY</string>
-    <string name="recovery_target_label">8h Target</string>
-    <string name="recovery_avg_label">7d Avg: %1$s</string>
+    <!-- Sleep -->
+    <string name="sleep_today_title">TONIGHT / TODAY SLEEP</string>
+    <string name="sleep_log_button">Log Sleep</string>
+    <string name="sleep_logged_badge">Logged</string>
+    <string name="sleep_chart_title">7-DAY SLEEP CONSISTENCY</string>
+    <string name="sleep_target_label">8h Target</string>
+    <string name="sleep_avg_label">7d Avg: %1$s</string>
 
     <!-- Private Physique Vault -->
     <string name="vault_pin_title">PRIVATE PHYSIQUE VAULT</string>
@@ -167,7 +172,7 @@
     <string name="placeholder_takeaway_notes">What clicked, metrics achieved, or lessons learned…</string>
     <string name="action_save_milestone">Save Milestone</string>
 
-    <string name="modal_add_wishlist_title">Add to Backlog Wishlist</string>
+    <string name="modal_add_wishlist_title">Add to Wishlist</string>
     <string name="field_wishlist_title">Title</string>
     <string name="placeholder_wishlist_title">e.g. Designing Data-Intensive Apps</string>
     <string name="field_wishlist_notes">Scope / Notes (Optional)</string>
@@ -185,16 +190,16 @@
     <string name="feedback_promoted_youtube">Moved \"%1$s\" to Self-Paced Velocity</string>
     <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
     <string name="feedback_archived_trophy">Archived \"%1$s\" to Trophy Room</string>
-    <string name="feedback_sleep_logged">Logged %1$s sleep telemetry</string>
+    <string name="feedback_sleep_logged">Logged %1$s sleep</string>
     <string name="feedback_pin_updated">Physique Vault PIN updated</string>
     <string name="feedback_split_deleted">Deleted \"%1$s\" split</string>
     <string name="action_open">Open</string>
     <string name="action_view_vault">View</string>
 
     <!-- Cross-app Polish & Telemetry -->
-    <string name="section_today_recovery">RECOVERY TELEMETRY</string>
+    <string name="section_today_sleep">SLEEP</string>
     <string name="today_sleep_logged">%1$s · vs 8.0h target</string>
-    <string name="today_sleep_unlogged">Log tonight\u0027s sleep</string>
+    <string name="today_sleep_unlogged">Log sleep</string>
     <string name="cd_delete_deadline">Delete deadline</string>
     <string name="cd_delete_course">Delete course</string>
     <string name="course_decrement_minus_one">-1</string>
@@ -205,10 +210,10 @@
     <string name="fitness_delete_split_message">This will remove the split and its exercises.</string>
     <string name="action_delete">Delete</string>
     <string name="cd_delete_split">Delete training split</string>
-    <string name="recovery_status_optimal">Optimal</string>
-    <string name="recovery_status_moderate">Moderate</string>
-    <string name="recovery_status_low">Low</string>
-    <string name="recovery_target_short">8h</string>
+    <string name="sleep_status_optimal">Optimal</string>
+    <string name="sleep_status_moderate">Moderate</string>
+    <string name="sleep_status_low">Low</string>
+    <string name="sleep_target_short">8h</string>
     <string name="vault_stat_trophies">TROPHIES</string>
     <string name="vault_stat_automated">AUTO-LOGGED</string>
     <string name="vault_stat_manual">MANUAL</string>

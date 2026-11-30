@@ -5,6 +5,7 @@ import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.HabitEntity
 import com.example.data.local.SleepLogEntity
+import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
@@ -31,6 +32,7 @@ import androidx.lifecycle.viewModelScope
 
 sealed interface TodayFeedbackEvent {
     data class HabitMovedToBin(val title: String) : TodayFeedbackEvent
+    data object AiPlaceholderTapped : TodayFeedbackEvent
 }
 
 class TodayViewModel(
@@ -57,9 +59,22 @@ class TodayViewModel(
         repository.workoutSplits,
         repository.workoutExercises,
         repository.sleepLogs,
-    ) { splits, exercises, sleepLogs ->
-        FitnessSnapshot(splits = splits, exercises = exercises, sleepLogs = sleepLogs)
+        repository.wishlistItems,
+    ) { splits, exercises, sleepLogs, wishlistItems ->
+        FitnessAndWishlistSnapshot(
+            splits = splits,
+            exercises = exercises,
+            sleepLogs = sleepLogs,
+            wishlistCount = wishlistItems.size,
+        )
     }
+
+    private data class FitnessAndWishlistSnapshot(
+        val splits: List<WorkoutSplitEntity>,
+        val exercises: List<WorkoutExerciseEntity>,
+        val sleepLogs: List<SleepLogEntity>,
+        val wishlistCount: Int,
+    )
 
     val uiState: StateFlow<TodayUiState> = combine(
         repository.habits,
@@ -74,7 +89,7 @@ class TodayViewModel(
         @Suppress("UNCHECKED_CAST")
         val deadlines = args[1] as List<DeadlineEntity>
         val prefs = args[2] as AppPreferencesSnapshot
-        val fitness = args[3] as FitnessSnapshot
+        val snapshot = args[3] as FitnessAndWishlistSnapshot
         val draft = args[4] as DraftState
         val nowMs = args[5] as Long
 
@@ -82,14 +97,14 @@ class TodayViewModel(
             habits = habits,
             deadlines = deadlines,
             prefs = prefs,
-            fitness = fitness,
+            snapshot = snapshot,
             draft = draft,
             nowMs = nowMs,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = TodayUiState(dateReadout = formatCurrentDate(System.currentTimeMillis())),
+        initialValue = TodayUiState(),
     )
 
     init {
@@ -109,7 +124,7 @@ class TodayViewModel(
         habits: List<HabitEntity>,
         deadlines: List<DeadlineEntity>,
         prefs: AppPreferencesSnapshot,
-        fitness: FitnessSnapshot,
+        snapshot: FitnessAndWishlistSnapshot,
         draft: DraftState,
         nowMs: Long,
     ): TodayUiState {
@@ -140,16 +155,16 @@ class TodayViewModel(
             }
 
         val todayIdx = WeekdaySchedule.todayWeekdayIndex(nowMs)
-        val scheduledToday = fitness.splits.firstOrNull {
+        val scheduledToday = snapshot.splits.firstOrNull {
             WeekdaySchedule.isDayAssigned(it.assignedDaysMask, todayIdx)
         }
-        val hasAnySchedule = fitness.splits.any { it.assignedDaysMask != 0 }
+        val hasAnySchedule = snapshot.splits.any { it.assignedDaysMask != 0 }
 
         val splitSummary = when {
             scheduledToday != null -> {
                 buildSplitSummary(
                     split = scheduledToday,
-                    allExercises = fitness.exercises,
+                    allExercises = snapshot.exercises,
                     isScheduledToday = true,
                 )
             }
@@ -167,12 +182,12 @@ class TodayViewModel(
             }
 
             else -> {
-                val fallback = fitness.splits.firstOrNull { it.id == prefs.activeSplitId }
-                    ?: fitness.splits.firstOrNull()
+                val fallback = snapshot.splits.firstOrNull { it.id == prefs.activeSplitId }
+                    ?: snapshot.splits.firstOrNull()
                 fallback?.let {
                     buildSplitSummary(
                         split = it,
-                        allExercises = fitness.exercises,
+                        allExercises = snapshot.exercises,
                         isScheduledToday = false,
                     )
                 }
@@ -180,7 +195,7 @@ class TodayViewModel(
         }
 
         val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
-        val todaySleep = fitness.sleepLogs.firstOrNull { it.dateKey == todayKey }
+        val todaySleep = snapshot.sleepLogs.firstOrNull { it.dateKey == todayKey }
         val sleepSummary = TodaySleepSummaryUi(
             hoursLabel = todaySleep?.let { String.format(Locale.US, "%.1fh", it.hours) },
             isOptimal = (todaySleep?.hours ?: 0f) >= 8.0f,
@@ -188,11 +203,11 @@ class TodayViewModel(
         )
 
         return TodayUiState(
-            dateReadout = formatCurrentDate(nowMs),
             completedCount = completed,
             totalCount = total,
             completionPercent = percent,
             completionFraction = fraction,
+            wishlistCount = snapshot.wishlistCount,
             activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
             activeSplitSummary = splitSummary,
@@ -281,9 +296,8 @@ class TodayViewModel(
         }
     }
 
-    private fun formatCurrentDate(epochMs: Long): String {
-        val formatter = SimpleDateFormat("EEE · MMM dd, yyyy", Locale.US)
-        return formatter.format(Date(epochMs)).uppercase(Locale.US)
+    fun onAiPlaceholderClick() {
+        _feedbackEvents.tryEmit(TodayFeedbackEvent.AiPlaceholderTapped)
     }
 
     companion object {

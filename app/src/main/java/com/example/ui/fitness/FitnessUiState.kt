@@ -4,7 +4,7 @@ import com.example.data.local.WorkoutSplitEntity
 
 enum class FitnessSubTab {
     WORKOUT,
-    RECOVERY,
+    SLEEP,
     PHYSIQUE_VAULT,
 }
 
@@ -70,7 +70,7 @@ data class FitnessUiState(
     val newSplitDaysMask: Int = 0,
     val isScheduleSheetOpen: Boolean = false,
     val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
-    // Recovery
+    // Sleep
     val sleepDraftHours: Float = 7.5f,
     val sleepTodayLogged: Boolean = false,
     val sleepLast7Days: List<SleepDayBarUi> = emptyList(),

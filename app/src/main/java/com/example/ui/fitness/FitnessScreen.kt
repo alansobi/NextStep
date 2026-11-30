@@ -200,8 +200,8 @@ fun FitnessScreen(
                         )
                     }
 
-                    FitnessSubTab.RECOVERY -> {
-                        RecoverySection(
+                    FitnessSubTab.SLEEP -> {
+                        SleepSection(
                             draftHours = uiState.sleepDraftHours,
                             todayLogged = uiState.sleepTodayLogged,
                             last7Days = uiState.sleepLast7Days,
@@ -327,7 +327,7 @@ private fun FitnessSubTabSwitcher(
     ) {
         val tabs = listOf(
             Triple(FitnessSubTab.WORKOUT, R.string.fitness_tab_workout, "fitness_tab_workout"),
-            Triple(FitnessSubTab.RECOVERY, R.string.fitness_tab_recovery, "fitness_tab_recovery"),
+            Triple(FitnessSubTab.SLEEP, R.string.fitness_tab_sleep, "fitness_tab_sleep"),
             Triple(FitnessSubTab.PHYSIQUE_VAULT, R.string.fitness_tab_vault, "fitness_tab_vault"),
         )
         tabs.forEach { (tab, labelRes, tag) ->

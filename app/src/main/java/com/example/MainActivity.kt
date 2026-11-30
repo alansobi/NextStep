@@ -53,6 +53,7 @@ import com.example.ui.navigation.NextStepTab
 import com.example.ui.navigation.RecycleBinRoute
 import com.example.ui.navigation.TodayRoute
 import com.example.ui.navigation.VaultGoalsRoute
+import com.example.ui.navigation.WishlistRoute
 import com.example.ui.recycle.RecycleBinScreen
 import com.example.ui.recycle.RecycleBinViewModel
 import com.example.ui.theme.NextStepTheme
@@ -60,8 +61,9 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.today.TodayScreen
 import com.example.ui.today.TodayViewModel
 import com.example.ui.vault.VaultGoalsScreen
-import com.example.ui.vault.VaultGoalsSegment
 import com.example.ui.vault.VaultGoalsViewModel
+import com.example.ui.wishlist.WishlistScreen
+import com.example.ui.wishlist.WishlistViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +117,9 @@ fun NextStepApp(
     )
     val vaultGoalsViewModel: VaultGoalsViewModel = viewModel(
         factory = VaultGoalsViewModel.factory(repository),
+    )
+    val wishlistViewModel: WishlistViewModel = viewModel(
+        factory = WishlistViewModel.factory(repository),
     )
     val recycleBinViewModel: RecycleBinViewModel = viewModel(
         factory = RecycleBinViewModel.factory(repository),
@@ -196,8 +201,8 @@ fun NextStepApp(
                                     fitnessViewModel.selectSubTab(FitnessSubTab.WORKOUT)
                                     navigateToTab(NextStepTab.FITNESS)
                                 },
-                                onOpenRecovery = {
-                                    fitnessViewModel.selectSubTab(FitnessSubTab.RECOVERY)
+                                onOpenSleep = {
+                                    fitnessViewModel.selectSubTab(FitnessSubTab.SLEEP)
                                     navigateToTab(NextStepTab.FITNESS)
                                 },
                                 onOpenAcademics = {
@@ -207,6 +212,11 @@ fun NextStepApp(
                                 onOpenRecycleBin = {
                                     navigateToTab(NextStepTab.RECYCLE_BIN)
                                 },
+                                onOpenWishlist = {
+                                    navController.navigate(WishlistRoute) {
+                                        launchSingleTop = true
+                                    }
+                                },
                             )
                         }
                         composable<AcademicsRoute> {
@@ -214,7 +224,6 @@ fun NextStepApp(
                                 viewModel = academicsViewModel,
                                 contentPadding = innerPadding,
                                 onOpenVault = {
-                                    vaultGoalsViewModel.selectSegment(VaultGoalsSegment.TROPHY_ROOM)
                                     navigateToTab(NextStepTab.VAULT_GOALS)
                                 },
                                 onOpenRecycleBin = {
@@ -235,6 +244,16 @@ fun NextStepApp(
                             VaultGoalsScreen(
                                 viewModel = vaultGoalsViewModel,
                                 contentPadding = innerPadding,
+                                onOpenRecycleBin = {
+                                    navigateToTab(NextStepTab.RECYCLE_BIN)
+                                },
+                            )
+                        }
+                        composable<WishlistRoute> {
+                            WishlistScreen(
+                                viewModel = wishlistViewModel,
+                                contentPadding = innerPadding,
+                                onBack = { navController.popBackStack() },
                                 onOpenToday = { navigateToTab(NextStepTab.TODAY) },
                                 onOpenAcademicsVelocity = {
                                     academicsViewModel.selectSegment(AcademicsSegment.SELF_PACED_VELOCITY)
@@ -274,12 +293,12 @@ fun NextStepApp(
                                             navigateToTab(NextStepTab.FITNESS)
                                         }
                                         RecycleItemType.TROPHY -> {
-                                            vaultGoalsViewModel.selectSegment(VaultGoalsSegment.TROPHY_ROOM)
                                             navigateToTab(NextStepTab.VAULT_GOALS)
                                         }
                                         RecycleItemType.WISHLIST_ITEM -> {
-                                            vaultGoalsViewModel.selectSegment(VaultGoalsSegment.BACKLOG_WISHLIST)
-                                            navigateToTab(NextStepTab.VAULT_GOALS)
+                                            navController.navigate(WishlistRoute) {
+                                                launchSingleTop = true
+                                            }
                                         }
                                     }
                                 },

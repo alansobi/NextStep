@@ -31,6 +31,9 @@ data object VaultGoalsRoute
 @Serializable
 data object RecycleBinRoute
 
+@Serializable
+data object WishlistRoute
+
 enum class NextStepTab(
     val route: Any,
     @StringRes val labelRes: Int,

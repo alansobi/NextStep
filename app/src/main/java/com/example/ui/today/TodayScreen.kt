@@ -1,5 +1,10 @@
 package com.example.ui.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,9 +44,10 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     contentPadding: PaddingValues,
     onOpenFitness: () -> Unit,
-    onOpenRecovery: () -> Unit,
+    onOpenSleep: () -> Unit,
     onOpenAcademics: () -> Unit,
     onOpenRecycleBin: () -> Unit,
+    onOpenWishlist: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +66,13 @@ fun TodayScreen(
                     if (result == SnackbarResult.ActionPerformed) {
                         onOpenRecycleBin()
                     }
+                }
+
+                is TodayFeedbackEvent.AiPlaceholderTapped -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_ai_coming_soon),
+                        duration = SnackbarDuration.Short,
+                    )
                 }
             }
         }
@@ -81,13 +94,15 @@ fun TodayScreen(
         ) {
             item(key = "today_header") {
                 TodayHeader(
-                    dateReadout = uiState.dateReadout,
                     completionPercent = uiState.completionPercent,
                     completionFraction = uiState.completionFraction,
+                    wishlistCount = uiState.wishlistCount,
+                    onAiClick = viewModel::onAiPlaceholderClick,
+                    onWishlistClick = onOpenWishlist,
                 )
             }
 
-            item(key = "fitness_recovery_telemetry_row") {
+            item(key = "fitness_sleep_telemetry_row") {
                 if (isTabletWidth) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -100,11 +115,13 @@ fun TodayScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        TodayRecoverySummaryCard(
-                            sleepSummary = uiState.sleepSummary,
-                            onClick = onOpenRecovery,
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (!uiState.sleepSummary.isLogged) {
+                            TodaySleepSummaryCard(
+                                sleepSummary = uiState.sleepSummary,
+                                onClick = onOpenSleep,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,10 +131,16 @@ fun TodayScreen(
                                 onClick = onOpenFitness,
                             )
                         }
-                        TodayRecoverySummaryCard(
-                            sleepSummary = uiState.sleepSummary,
-                            onClick = onOpenRecovery,
-                        )
+                        AnimatedVisibility(
+                            visible = !uiState.sleepSummary.isLogged,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            TodaySleepSummaryCard(
+                                sleepSummary = uiState.sleepSummary,
+                                onClick = onOpenSleep,
+                            )
+                        }
                     }
                 }
             }

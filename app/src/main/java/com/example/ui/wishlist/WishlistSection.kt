@@ -1,4 +1,4 @@
-package com.example.ui.vault
+package com.example.ui.wishlist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -250,96 +250,96 @@ private fun WishlistItemCard(
                 .weight(1f)
                 .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 14.dp),
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(categoryBg)
-                    .border(1.dp, categoryColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(categoryColor),
-                )
-                Text(
-                    text = categoryLabel,
-                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                    color = categoryColor,
-                )
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(categoryBg)
+                        .border(1.dp, categoryColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(categoryColor),
+                    )
+                    Text(
+                        text = categoryLabel,
+                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                        color = categoryColor,
+                    )
+                }
+
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("delete_wishlist_${item.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_delete_wishlist),
+                        tint = TextTertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
 
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("delete_wishlist_${item.id}"),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.cd_delete_wishlist),
-                    tint = TextTertiary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-
-        if (item.notes.isNotBlank()) {
             Spacer(modifier = Modifier.height(6.dp))
+
             Text(
-                text = item.notes,
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
-                maxLines = 3,
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(end = 8.dp),
             )
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+            if (item.notes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = item.notes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
 
-        Button(
-            onClick = onPromote,
-            shape = RoundedCornerShape(9.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AccentIndigo,
-                contentColor = TextPrimary,
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 8.dp)
-                .heightIn(min = 48.dp)
-                .testTag("promote_wishlist_${item.id}"),
-        ) {
-            Text(
-                text = stringResource(R.string.wishlist_promote_button),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Button(
+                onClick = onPromote,
+                shape = RoundedCornerShape(9.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentIndigo,
+                    contentColor = TextPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag("promote_wishlist_${item.id}"),
+            ) {
+                Text(
+                    text = stringResource(R.string.wishlist_promote_button),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }

@@ -67,7 +67,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 @Composable
-fun RecoverySection(
+fun SleepSection(
     draftHours: Float,
     todayLogged: Boolean,
     last7Days: List<SleepDayBarUi>,
@@ -144,9 +144,9 @@ private fun SleepInputCard(
         else -> AccentRoseMuted
     }
     val statusLabel = when {
-        draftHours >= 8.0f -> stringResource(R.string.recovery_status_optimal)
-        draftHours >= 6.5f -> stringResource(R.string.recovery_status_moderate)
-        else -> stringResource(R.string.recovery_status_low)
+        draftHours >= 8.0f -> stringResource(R.string.sleep_status_optimal)
+        draftHours >= 6.5f -> stringResource(R.string.sleep_status_moderate)
+        else -> stringResource(R.string.sleep_status_low)
     }
     val metallicBrush = remember {
         Brush.linearGradient(
@@ -178,7 +178,7 @@ private fun SleepInputCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.recovery_today_title),
+                text = stringResource(R.string.sleep_today_title),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -208,7 +208,7 @@ private fun SleepInputCard(
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.recovery_logged_badge),
+                            text = stringResource(R.string.sleep_logged_badge),
                             style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                             color = AccentEmerald,
                         )
@@ -317,7 +317,7 @@ private fun SleepInputCard(
                 .testTag("save_sleep_button"),
         ) {
             Text(
-                text = stringResource(R.string.recovery_log_button),
+                text = stringResource(R.string.sleep_log_button),
                 style = MaterialTheme.typography.labelMedium,
             )
         }
@@ -361,7 +361,7 @@ private fun SleepConsistencyChartCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.recovery_chart_title),
+                text = stringResource(R.string.sleep_chart_title),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
@@ -377,13 +377,13 @@ private fun SleepConsistencyChartCard(
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.recovery_target_label),
+                        text = stringResource(R.string.sleep_target_label),
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                         color = AccentIndigoLight,
                     )
                 }
                 Text(
-                    text = stringResource(R.string.recovery_avg_label, averageLabel),
+                    text = stringResource(R.string.sleep_avg_label, averageLabel),
                     style = TabularMicroTextStyle.copy(fontSize = 11.sp),
                     color = TextPrimary,
                 )
@@ -452,7 +452,7 @@ private fun SleepConsistencyChartCard(
             }
 
             Text(
-                text = stringResource(R.string.recovery_target_short),
+                text = stringResource(R.string.sleep_target_short),
                 style = TabularMicroTextStyle.copy(fontSize = 9.sp),
                 color = AccentIndigoLight,
                 modifier = Modifier
