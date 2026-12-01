@@ -26,13 +26,25 @@ import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutExerciseRecyclePayload
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.local.WorkoutSplitRecyclePayload
+import com.example.data.ai.AiContextSnapshot
+import com.example.data.ai.AiCourseContext
+import com.example.data.ai.AiDayScheduleContext
+import com.example.data.ai.AiDeadlineContext
+import com.example.data.ai.AiExerciseContext
+import com.example.data.ai.AiSleepContext
+import com.example.data.ai.AiSplitContext
+import com.example.data.ai.AiTaskContext
+import com.example.data.ai.AiTrophyContext
+import com.example.data.ai.AiWishlistContext
 import com.example.util.AcademicFormatters
 import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1295,5 +1307,217 @@ class NextStepRepository(
 
     suspend fun emptyRecycleBin() {
         dao.emptyRecycleBin()
+    }
+
+    // Unified AI Context Engine & Preferences Note (excludes Physique Vault & Recycle Bin)
+    suspend fun saveAiPreferencesNote(note: String) {
+        preferencesStore.setAiPreferencesNote(note)
+    }
+
+    fun observeAiContextSnapshot(): Flow<AiContextSnapshot> {
+        val todayKey = WeekdaySchedule.todayDateKey()
+        return combine(
+            listOf(
+                preferences,
+                dailyTasks,
+                observeWaterLog(todayKey),
+                activeDeadlines,
+                activeSelfPacedCourses,
+                workoutSplits,
+                workoutExercises,
+                sleepLogs,
+                trophies,
+                wishlistItems,
+            ),
+        ) { values ->
+            val prefs = values[0] as AppPreferencesSnapshot
+            @Suppress("UNCHECKED_CAST")
+            val tasks = values[1] as List<DailyTaskEntity>
+            val waterLog = values[2] as WaterLogEntity?
+            @Suppress("UNCHECKED_CAST")
+            val deadlines = values[3] as List<DeadlineEntity>
+            @Suppress("UNCHECKED_CAST")
+            val courses = values[4] as List<SelfPacedCourseEntity>
+            @Suppress("UNCHECKED_CAST")
+            val splits = values[5] as List<WorkoutSplitEntity>
+            @Suppress("UNCHECKED_CAST")
+            val exercises = values[6] as List<WorkoutExerciseEntity>
+            @Suppress("UNCHECKED_CAST")
+            val sleeps = values[7] as List<SleepLogEntity>
+            @Suppress("UNCHECKED_CAST")
+            val trophyList = values[8] as List<TrophyEntity>
+            @Suppress("UNCHECKED_CAST")
+            val wishlistList = values[9] as List<WishlistItemEntity>
+
+            val nowMs = System.currentTimeMillis()
+            val currentDateKey = WeekdaySchedule.todayDateKey(nowMs)
+            val todayWeekdayIdx = WeekdaySchedule.todayWeekdayIndex(nowMs)
+            val weekdayName = WeekdaySchedule.fullName(todayWeekdayIdx)
+
+            val pendingTasks = tasks
+                .filter { !it.isCompleted && it.dueDateKey < currentDateKey }
+                .map { task ->
+                    AiTaskContext(
+                        id = task.id,
+                        title = task.title,
+                        dueDateKey = task.dueDateKey,
+                        isCompleted = task.isCompleted,
+                        isPendingCarryover = true,
+                    )
+                }
+            val todayTasks = tasks
+                .filter { it.dueDateKey == currentDateKey }
+                .map { task ->
+                    AiTaskContext(
+                        id = task.id,
+                        title = task.title,
+                        dueDateKey = task.dueDateKey,
+                        isCompleted = task.isCompleted,
+                        isPendingCarryover = false,
+                    )
+                }
+
+            val waterMask = waterLog?.checkedMask ?: 0
+            val waterCheckedSlots = (0 until 6).count { idx -> (waterMask and (1 shl idx)) != 0 }
+            val waterLiters = waterCheckedSlots * 0.5f
+
+            val deadlineContexts = deadlines.map { d ->
+                AiDeadlineContext(
+                    id = d.id,
+                    title = d.title,
+                    category = DeadlineCategory.fromStorage(d.category),
+                    courseCode = d.courseCode,
+                    dueAtLabel = AcademicFormatters.formatDueDateTime(d.dueAtEpochMs),
+                    countdownLabel = AcademicFormatters.formatCountdown(d.dueAtEpochMs, nowMs),
+                    isAlertActive = AcademicFormatters.isWithinAlertWindow(
+                        dueAtEpochMs = d.dueAtEpochMs,
+                        alertLeadTimeDays = d.alertLeadTimeDays,
+                        nowMs = nowMs,
+                    ),
+                )
+            }
+
+            val courseContexts = courses.map { c ->
+                val pct = if (c.totalModules > 0) {
+                    ((c.completedModules.toFloat() / c.totalModules.toFloat()) * 100f)
+                        .roundToInt()
+                        .coerceIn(0, 100)
+                } else {
+                    0
+                }
+                val liveExtraSeconds = c.activeStudyStartedEpochMs?.let { started ->
+                    ((nowMs - started) / 1000L).coerceAtLeast(0L)
+                } ?: 0L
+                AiCourseContext(
+                    id = c.id,
+                    title = c.title,
+                    source = c.source,
+                    completedModules = c.completedModules,
+                    totalModules = c.totalModules,
+                    progressPercent = pct,
+                    hoursLoggedLabel = AcademicFormatters.formatHoursLogged(
+                        c.totalLoggedSeconds + liveExtraSeconds,
+                    ),
+                )
+            }
+
+            val weeklySchedule = (0 until WeekdaySchedule.ALL_DAYS_COUNT).map { dayIdx ->
+                val assigned = splits.firstOrNull {
+                    WeekdaySchedule.isDayAssigned(it.assignedDaysMask, dayIdx)
+                }
+                AiDayScheduleContext(
+                    weekdayName = WeekdaySchedule.fullName(dayIdx),
+                    splitName = assigned?.name,
+                    isToday = dayIdx == todayWeekdayIdx,
+                )
+            }
+            val todayScheduledSplit = splits.firstOrNull {
+                WeekdaySchedule.isDayAssigned(it.assignedDaysMask, todayWeekdayIdx)
+            }
+
+            val exercisesBySplit = exercises.groupBy { it.splitId }
+            val splitContexts = splits.map { split ->
+                val splitExercises = exercisesBySplit[split.id].orEmpty().map { ex ->
+                    val doneSets = (0 until ex.sets).count { idx -> (ex.completedSetsMask and (1 shl idx)) != 0 }
+                    AiExerciseContext(
+                        name = ex.name,
+                        sets = ex.sets,
+                        reps = ex.reps,
+                        targetWeight = ex.targetWeight,
+                        completedSets = doneSets,
+                    )
+                }
+                AiSplitContext(
+                    id = split.id,
+                    name = split.name,
+                    assignedDaysLabel = WeekdaySchedule.formatAssignedDays(split.assignedDaysMask),
+                    isTodayScheduled = split.id == todayScheduledSplit?.id,
+                    isCurrentlyActive = split.id == prefs.activeSplitId,
+                    exercises = splitExercises,
+                )
+            }
+
+            val recentSleeps = sleeps
+                .sortedByDescending { it.dateKey }
+                .take(7)
+                .sortedBy { it.dateKey }
+                .map { log ->
+                    AiSleepContext(
+                        dateKey = log.dateKey,
+                        hours = log.hours,
+                        isToday = log.dateKey == currentDateKey,
+                    )
+                }
+            val todaySleepHours = sleeps.firstOrNull { it.dateKey == currentDateKey }?.hours
+            val avgSleep = if (recentSleeps.isNotEmpty()) {
+                recentSleeps.map { it.hours }.average().toFloat()
+            } else {
+                null
+            }
+
+            val trophyContexts = trophyList.map { t ->
+                AiTrophyContext(
+                    title = t.title,
+                    category = TrophyCategory.fromStorage(t.category),
+                    completedDateLabel = AcademicFormatters.formatDueDateShort(t.completedAtEpochMs),
+                    takeawayNotes = t.takeawayNotes,
+                )
+            }
+
+            val wishlistContexts = wishlistList.map { w ->
+                AiWishlistContext(
+                    title = w.title,
+                    category = WishlistCategory.fromStorage(w.category),
+                    notes = w.notes,
+                    linkUrl = w.linkUrl,
+                )
+            }
+
+            AiContextSnapshot(
+                generatedAtEpochMs = nowMs,
+                todayDateKey = currentDateKey,
+                todayWeekdayName = weekdayName,
+                userPreferencesNote = prefs.aiPreferencesNote,
+                pendingTasks = pendingTasks,
+                todayTasks = todayTasks,
+                waterCheckedSlots = waterCheckedSlots,
+                waterLitersConsumed = waterLiters,
+                waterTargetLiters = 3.0f,
+                strictDeadlines = deadlineContexts,
+                selfPacedCourses = courseContexts,
+                todayScheduledSplitName = todayScheduledSplit?.name,
+                weeklySchedule = weeklySchedule,
+                workoutSplits = splitContexts,
+                todaySleepHours = todaySleepHours,
+                recentSleepLogs = recentSleeps,
+                sleepSevenDayAverage = avgSleep,
+                trophies = trophyContexts,
+                wishlistItems = wishlistContexts,
+            )
+        }
+    }
+
+    suspend fun getCurrentAiContextSnapshot(): AiContextSnapshot {
+        return observeAiContextSnapshot().first()
     }
 }

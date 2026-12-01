@@ -62,6 +62,7 @@ import com.example.ui.academics.AcademicsScreen
 import com.example.ui.academics.AcademicsSegment
 import com.example.ui.academics.AcademicsViewModel
 import com.example.ui.ai.AiScreen
+import com.example.ui.ai.AiViewModel
 import com.example.ui.components.FrostedBottomDock
 import com.example.ui.components.FrostedNavigationRail
 import com.example.ui.fitness.FitnessScreen
@@ -144,6 +145,9 @@ fun NextStepApp(
     )
     val recycleBinViewModel: RecycleBinViewModel = viewModel(
         factory = RecycleBinViewModel.factory(repository),
+    )
+    val aiViewModel: AiViewModel = viewModel(
+        factory = AiViewModel.factory(repository),
     )
 
     val closeTransientHomeOverlays: () -> Unit = {
@@ -304,7 +308,10 @@ fun NextStepApp(
                             )
                         }
                         composable<AiRoute> {
-                            AiScreen(contentPadding = innerPadding)
+                            AiScreen(
+                                viewModel = aiViewModel,
+                                contentPadding = innerPadding,
+                            )
                         }
                         composable<WishlistRoute> {
                             WishlistScreen(

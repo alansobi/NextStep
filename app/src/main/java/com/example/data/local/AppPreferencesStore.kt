@@ -23,6 +23,7 @@ data class AppPreferencesSnapshot(
     val activeSplitId: Int = -1,
     val vaultPin: String = "1234",
     val lastAutoScheduledDateKey: String = "",
+    val aiPreferencesNote: String = "",
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -37,6 +38,7 @@ class AppPreferencesStore(private val context: Context) {
         val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
         val VAULT_PIN = stringPreferencesKey("vault_pin")
         val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
+        val AI_PREFERENCES_NOTE = stringPreferencesKey("ai_preferences_note")
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
@@ -51,6 +53,7 @@ class AppPreferencesStore(private val context: Context) {
             activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
             lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
+            aiPreferencesNote = prefs[Keys.AI_PREFERENCES_NOTE] ?: "",
         )
     }
 
@@ -118,6 +121,12 @@ class AppPreferencesStore(private val context: Context) {
         context.nextStepDataStore.edit { prefs ->
             val currentExpanded = prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] ?: false
             prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !currentExpanded
+        }
+    }
+
+    suspend fun setAiPreferencesNote(note: String) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.AI_PREFERENCES_NOTE] = note.trim()
         }
     }
 }
