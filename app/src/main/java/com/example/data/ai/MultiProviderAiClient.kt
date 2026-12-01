@@ -60,7 +60,9 @@ class MultiProviderAiClient(
                 modelId = modelId,
                 systemInstruction = systemInstruction,
                 turns = turns,
-                includeTemperature = tier != AiModelTier.REASONING,
+                // GPT-6 reasoning models reject custom temperature unless reasoning_effort == "none"
+                includeTemperature = false,
+                reasoningEffort = if (tier == AiModelTier.FAST) "none" else "medium",
             )
             AiProvider.OPENROUTER -> buildOpenAiCompatibleRequest(
                 url = "https://openrouter.ai/api/v1/chat/completions",
@@ -68,7 +70,8 @@ class MultiProviderAiClient(
                 modelId = modelId,
                 systemInstruction = systemInstruction,
                 turns = turns,
-                includeTemperature = true,
+                // Anthropic 5.5 models routed via OpenRouter reject non-default temperature
+                includeTemperature = tier != AiModelTier.REASONING,
                 extraHeaders = mapOf("X-Title" to "NextStep"),
             )
             AiProvider.GROQ -> buildOpenAiCompatibleRequest(
@@ -78,6 +81,8 @@ class MultiProviderAiClient(
                 systemInstruction = systemInstruction,
                 turns = turns,
                 includeTemperature = true,
+                reasoningEffort = if (tier == AiModelTier.FAST) "low" else "medium",
+                reasoningFormat = "hidden",
             )
             AiProvider.ANTHROPIC -> buildAnthropicRequest(
                 apiKey = cleanKey,
@@ -198,6 +203,8 @@ class MultiProviderAiClient(
         systemInstruction: String,
         turns: List<AiChatTurn>,
         includeTemperature: Boolean,
+        reasoningEffort: String? = null,
+        reasoningFormat: String? = null,
         extraHeaders: Map<String, String> = emptyMap(),
     ): Request {
         val payload = buildJsonObject {
@@ -205,6 +212,12 @@ class MultiProviderAiClient(
             put("stream", true)
             if (includeTemperature) {
                 put("temperature", 0.35)
+            }
+            if (reasoningEffort != null) {
+                put("reasoning_effort", reasoningEffort)
+            }
+            if (reasoningFormat != null) {
+                put("reasoning_format", reasoningFormat)
             }
             put(
                 "messages",
@@ -244,11 +257,11 @@ class MultiProviderAiClient(
         systemInstruction: String,
         turns: List<AiChatTurn>,
     ): Request {
+        // Claude 5.5 models use adaptive thinking and reject custom sampling parameters like temperature
         val payload = buildJsonObject {
             put("model", modelId)
-            put("max_tokens", 1024)
+            put("max_tokens", 2048)
             put("stream", true)
-            put("temperature", 0.35)
             put("system", systemInstruction)
             put(
                 "messages",

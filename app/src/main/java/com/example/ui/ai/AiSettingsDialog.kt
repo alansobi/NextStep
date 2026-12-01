@@ -585,7 +585,7 @@ private fun ModelTierOptionCard(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
             color = TextSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
