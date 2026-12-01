@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.theme.AccentIndigoLight
@@ -79,6 +83,9 @@ fun TodayScreen(
         val visibleSplitSummary = uiState.activeSplitSummary?.takeUnless { it.isSessionComplete }
         val showSleepCard = !uiState.sleepSummary.isLogged
         val hasAnyTelemetryCard = visibleSplitSummary != null || showSleepCard
+        val density = LocalDensity.current
+        val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+        val bottomClearance = max(contentPadding.calculateBottomPadding() + 20.dp, imeBottom + 16.dp)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -86,7 +93,7 @@ fun TodayScreen(
                 start = horizontalPad,
                 end = horizontalPad,
                 top = contentPadding.calculateTopPadding() + 12.dp,
-                bottom = contentPadding.calculateBottomPadding() + 20.dp,
+                bottom = bottomClearance,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

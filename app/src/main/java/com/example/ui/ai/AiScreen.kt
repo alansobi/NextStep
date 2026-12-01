@@ -1,11 +1,14 @@
 package com.example.ui.ai
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -67,8 +71,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -127,9 +136,11 @@ fun AiScreen(
     }
 
     val lastMessageLength = uiState.messages.lastOrNull()?.text?.length ?: 0
+    val scrollBucket = lastMessageLength / 32
     LaunchedEffect(
         uiState.messages.size,
-        lastMessageLength,
+        scrollBucket,
+        uiState.isGenerating,
         uiState.errorMessage,
         uiState.isMissingApiKeyError,
     ) {
@@ -141,6 +152,7 @@ fun AiScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .padding(
                 top = contentPadding.calculateTopPadding() + 12.dp,
                 bottom = bottomClearance,
@@ -234,7 +246,8 @@ fun AiScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .widthIn(max = 840.dp),
+                    .widthIn(max = 840.dp)
+                    .clipToBounds(),
             ) {
                 LazyColumn(
                     state = listState,
@@ -414,6 +427,12 @@ private fun AiChatBubble(
                             bottomEnd = 16.dp,
                         ),
                     )
+                    .animateContentSize(
+                        animationSpec = spring(
+                            stiffness = Spring.StiffnessMediumLow,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                        ),
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -436,8 +455,11 @@ private fun AiChatBubble(
                         color = TextSecondary,
                     )
                 } else {
+                    val formattedText = remember(message.text) {
+                        formatChatInlineText(message.text)
+                    }
                     Text(
-                        text = message.text,
+                        text = formattedText,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
@@ -447,6 +469,29 @@ private fun AiChatBubble(
                 }
             }
         }
+    }
+}
+
+private fun formatChatInlineText(raw: String): AnnotatedString = buildAnnotatedString {
+    var index = 0
+    while (index < raw.length) {
+        val openBold = raw.indexOf("**", index)
+        if (openBold == -1) {
+            append(raw.substring(index))
+            break
+        }
+        val closeBold = raw.indexOf("**", openBold + 2)
+        if (closeBold == -1) {
+            append(raw.substring(index))
+            break
+        }
+        if (openBold > index) {
+            append(raw.substring(index, openBold))
+        }
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = TextPrimary)) {
+            append(raw.substring(openBold + 2, closeBold))
+        }
+        index = closeBold + 2
     }
 }
 

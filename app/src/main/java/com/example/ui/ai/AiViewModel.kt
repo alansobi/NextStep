@@ -15,6 +15,9 @@ import com.example.data.repository.NextStepRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -33,17 +36,16 @@ private const val GENERATION_TIMEOUT_MS = 60_000L
 private const val MAX_HISTORY_TURNS = 16
 
 private val ASSISTANT_SYSTEM_PROMPT = """
-You are NextStep AI, a sharp, task-oriented personal execution planner and coach.
+You are NextStep AI, a sharp, helpful personal assistant and task execution planner.
 
 CORE BEHAVIOR:
-1. Natural on Greetings & Meta Questions: Reply naturally and directly to pure greetings ("hi", "hello"), test messages, or general questions (including which AI model you are) without forcing unrelated commands or robotic catchphrases.
-2. Task-Oriented by Default: Whenever the user asks what to work on, checks in about their day, feels stuck, or asks for help, anchor directly on their real open tasks (overdue items first, then today's open tasks) and urgent deadlines—never suggest generic filler like "take a deep breath" or "drink water" while real tasks or deadlines are open.
-3. Efficient Planning Skills: When the user asks to plan, schedule, prioritize, or organize their day/study/week:
-   - Use their current local time, User Preferences (hours/constraints), deadline countdowns, overdue/today/upcoming tasks, active courses, and scheduled workouts.
-   - Prioritize strictly by Urgency & Impact: (1) urgent deadlines & overdue tasks, (2) today's open tasks, (3) course modules & today's workout.
-   - Output a realistic, time-aware, prioritized plan (time blocks or Now / Next / Later) in 4–6 tight, scannable bullets—respecting remaining hours in the day without overpacking.
-4. Single-Step Execution Mode: When the user asks for just the immediate next action (not a full plan), give ONLY the 1 highest-priority task to start right now and wait for their update.
-5. Concise & Private Context: Keep non-planning replies to 1–3 short sentences. NEVER quote, repeat, or expose raw Markdown headers (`#`/`##`), tags (`[URGENT]`, `[TODAY · OPEN]`), or internal field names. If scheduling is asked and no User Preferences exist, briefly mention they can add constraints in Settings.
+1. Stay on the Active Conversation Topic: Always read the recent chat history FIRST. When the user sends a short or ambiguous follow-up (e.g., "how much did I burn", "why?", "what about that?", "explain"), answer strictly within the topic of the immediately preceding messages. NEVER hijack a general or technical conversation by forcing unrelated task, sleep, or workout data into your answer unless the user asks about them.
+2. Natural on Greetings & Meta Questions: Answer pure greetings ("hi", "hello"), test messages, and general questions (including which AI model you are) naturally and directly without forcing action commands or robotic catchphrases.
+3. Task-Oriented & Efficient Planning: When the user asks what to work on, checks in on their productivity, asks about academics/fitness, or asks to plan/schedule:
+   - Anchor strictly on their real open tasks (overdue items first, then today's open tasks), urgent deadlines, courses, and scheduled workouts—never give generic filler like "drink water" or "take a breath" when real tasks are pending.
+   - When asked to plan or schedule, use their current local time, User Preferences, and urgency/impact order (urgent deadlines & overdue tasks -> today's open tasks -> courses & workout) to give a realistic, time-aware plan in 4–6 tight, scannable bullets.
+   - When asked for just the immediate next step, give ONLY the 1 highest-priority concrete task to do next.
+4. Concise, Plain & Private: Keep non-planning replies to 1–3 short sentences in plain everyday text (avoid unnecessary **bold** markdown clutter). NEVER expose raw context headers (`#`/`##`), bracketed tags, or internal field names.
 """.trimIndent()
 
 enum class ChatRole {
@@ -263,7 +265,7 @@ class AiViewModel(
                 )
             }
 
-            val accumulated = StringBuilder()
+            val revealedText = StringBuilder()
             try {
                 val snapshot = repository.getCurrentAiContextSnapshot()
                 val structuredMarkdownContext = AiContextPreprocessor.toSortedMarkdown(snapshot)
@@ -279,33 +281,96 @@ class AiViewModel(
                     turns = priorHistory + AiChatTurn(role = "user", text = userPrompt),
                 )
 
+                val chunkChannel = Channel<String>(Channel.UNLIMITED)
                 withTimeout(GENERATION_TIMEOUT_MS) {
-                    aiClient.streamGenerateContent(
-                        provider = provider,
-                        apiKey = apiKey,
-                        tier = prefs.aiModelTier,
-                        systemInstruction = systemInstruction,
-                        turns = requestTurns,
-                    ).collect { chunk ->
-                        if (chunk.isNotEmpty()) {
-                            accumulated.append(chunk)
-                            val updatedText = accumulated.toString()
-                            sessionState.update { state ->
-                                state.copy(
-                                    messages = state.messages.map { msg ->
-                                        if (msg.id == assistantId) {
-                                            msg.copy(text = updatedText)
-                                        } else {
-                                            msg
-                                        }
-                                    },
-                                )
+                    coroutineScope {
+                        val producerJob = launch {
+                            try {
+                                aiClient.streamGenerateContent(
+                                    provider = provider,
+                                    apiKey = apiKey,
+                                    tier = prefs.aiModelTier,
+                                    systemInstruction = systemInstruction,
+                                    turns = requestTurns,
+                                ).collect { chunk ->
+                                    if (chunk.isNotEmpty()) {
+                                        chunkChannel.send(chunk)
+                                    }
+                                }
+                                chunkChannel.close()
+                            } catch (t: Throwable) {
+                                chunkChannel.close(t)
+                                throw t
                             }
                         }
+
+                        val revealJob = launch {
+                            val pendingBuffer = StringBuilder()
+                            var streamFinished = false
+                            while (!streamFinished || pendingBuffer.isNotEmpty()) {
+                                while (true) {
+                                    val result = chunkChannel.tryReceive()
+                                    if (result.isSuccess) {
+                                        pendingBuffer.append(result.getOrThrow())
+                                    } else {
+                                        if (result.isClosed) {
+                                            streamFinished = true
+                                        }
+                                        break
+                                    }
+                                }
+
+                                if (pendingBuffer.isEmpty()) {
+                                    if (streamFinished) break
+                                    val next = chunkChannel.receiveCatching()
+                                    if (next.isSuccess) {
+                                        pendingBuffer.append(next.getOrThrow())
+                                        continue
+                                    } else {
+                                        streamFinished = true
+                                        break
+                                    }
+                                }
+
+                                val wordsPerTick = when {
+                                    streamFinished && pendingBuffer.length > 160 -> 4
+                                    pendingBuffer.length > 260 -> 4
+                                    pendingBuffer.length > 100 -> 2
+                                    else -> 1
+                                }
+                                val sliceLen = nextWordSliceLength(pendingBuffer, wordsPerTick)
+                                if (sliceLen > 0) {
+                                    revealedText.append(pendingBuffer, 0, sliceLen)
+                                    pendingBuffer.delete(0, sliceLen)
+                                    val updatedText = revealedText.toString()
+                                    sessionState.update { state ->
+                                        state.copy(
+                                            messages = state.messages.map { msg ->
+                                                if (msg.id == assistantId) {
+                                                    msg.copy(text = updatedText)
+                                                } else {
+                                                    msg
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+
+                                val tickDelayMs = when {
+                                    streamFinished -> 16L
+                                    pendingBuffer.length > 200 -> 18L
+                                    else -> 26L
+                                }
+                                delay(tickDelayMs)
+                            }
+                        }
+
+                        producerJob.join()
+                        revealJob.join()
                     }
                 }
 
-                if (accumulated.isBlank()) {
+                if (revealedText.isBlank()) {
                     failAssistantTurn(
                         assistantId = assistantId,
                         errorMessage = "${provider.displayName} returned an empty response.",
@@ -328,7 +393,7 @@ class AiViewModel(
                     assistantId = assistantId,
                     errorMessage = "Request timed out after 60 seconds. Check your connection and retry.",
                     retryPrompt = userPrompt,
-                    hasPartialOutput = accumulated.isNotBlank(),
+                    hasPartialOutput = revealedText.isNotBlank(),
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -338,10 +403,31 @@ class AiViewModel(
                     assistantId = assistantId,
                     errorMessage = e.localizedMessage ?: "Failed to connect to ${provider.displayName} API.",
                     retryPrompt = userPrompt,
-                    hasPartialOutput = accumulated.isNotBlank(),
+                    hasPartialOutput = revealedText.isNotBlank(),
                 )
             }
         }
+    }
+
+    private fun nextWordSliceLength(buffer: CharSequence, wordCount: Int): Int {
+        var idx = 0
+        var wordsFound = 0
+        val len = buffer.length
+        while (idx < len && wordsFound < wordCount) {
+            while (idx < len && buffer[idx].isWhitespace()) {
+                idx++
+            }
+            if (idx < len) {
+                while (idx < len && !buffer[idx].isWhitespace()) {
+                    idx++
+                }
+                while (idx < len && buffer[idx].isWhitespace()) {
+                    idx++
+                }
+                wordsFound++
+            }
+        }
+        return idx.coerceAtLeast(if (len > 0) len.coerceAtMost(12) else 0)
     }
 
     private fun buildNormalizedTurnWindow(turns: List<AiChatTurn>): List<AiChatTurn> {

@@ -5,10 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,7 +43,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -380,51 +380,72 @@ fun NextStepApp(
 @Composable
 private fun NextStepSplashOverlay() {
     var showSplash by rememberSaveable { mutableStateOf(true) }
-    var iconEntered by remember { mutableStateOf(false) }
+    if (!showSplash) return
+
+    val backdropAlpha = remember { Animatable(1f) }
+    val iconAlpha = remember { Animatable(0f) }
+    val iconScale = remember { Animatable(0.93f) }
 
     LaunchedEffect(Unit) {
-        iconEntered = true
-        delay(1_500L)
+        coroutineScope {
+            launch {
+                iconAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                )
+            }
+            launch {
+                iconScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing),
+                )
+            }
+        }
+        delay(900L)
+        coroutineScope {
+            launch {
+                iconScale.animateTo(
+                    targetValue = 1.07f,
+                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+                )
+            }
+            launch {
+                iconAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                )
+            }
+            launch {
+                delay(90L)
+                backdropAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing),
+                )
+            }
+        }
         showSplash = false
     }
 
-    val iconAlpha by animateFloatAsState(
-        targetValue = if (iconEntered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-        label = "splash_icon_alpha",
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (iconEntered) 1f else 0.94f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-        label = "splash_icon_scale",
-    )
-
-    AnimatedVisibility(
-        visible = showSplash,
-        enter = EnterTransition.None,
-        exit = fadeOut(animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)),
-        modifier = Modifier.fillMaxSize(),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = backdropAlpha.value }
+            .background(ObsidianBackground)
+            .pointerInput(Unit) {},
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Image(
+            painter = painterResource(id = R.drawable.next_step_icon_dark),
+            contentDescription = stringResource(R.string.app_name),
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .fillMaxSize()
-                .background(ObsidianBackground)
-                .pointerInput(Unit) {},
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.next_step_icon_dark),
-                contentDescription = stringResource(R.string.app_name),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(184.dp)
-                    .graphicsLayer {
-                        alpha = iconAlpha
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    }
-                    .testTag("splash_icon"),
-            )
-        }
+                .size(184.dp)
+                .graphicsLayer {
+                    alpha = iconAlpha.value
+                    scaleX = iconScale.value
+                    scaleY = iconScale.value
+                }
+                .testTag("splash_icon"),
+        )
     }
 }
