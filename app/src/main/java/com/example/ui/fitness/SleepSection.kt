@@ -1,5 +1,9 @@
 package com.example.ui.fitness
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,10 +44,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,8 +91,8 @@ fun SleepSection(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = horizontalPad)
-            .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (isTabletWidth) {
             Row(
@@ -150,13 +155,24 @@ private fun SleepInputCard(
         draftHours >= 6.5f -> stringResource(R.string.sleep_status_moderate)
         else -> stringResource(R.string.sleep_status_low)
     }
+    val animatedValueColor by animateColorAsState(
+        targetValue = valueColor,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "sleep_value_color",
+    )
+    val animatedAuraColor by animateColorAsState(
+        targetValue = valueAura,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "sleep_aura_color",
+    )
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
-            .padding(16.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("sleep_input_card"),
     ) {
         Row(
@@ -168,7 +184,11 @@ private fun SleepInputCard(
                 text = stringResource(R.string.sleep_today_title),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -176,14 +196,16 @@ private fun SleepInputCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(valueAura)
-                        .border(1.dp, valueColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                        .background(animatedAuraColor)
+                        .border(1.dp, animatedValueColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 ) {
                     Text(
                         text = statusLabel,
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = valueColor,
+                        color = animatedValueColor,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 if (todayLogged) {
@@ -198,13 +220,15 @@ private fun SleepInputCard(
                             text = stringResource(R.string.sleep_logged_badge),
                             style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                             color = AccentEmerald,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -219,7 +243,7 @@ private fun SleepInputCard(
                     containerColor = ObsidianBackground,
                     contentColor = TextPrimary,
                 ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("sleep_minus_button"),
@@ -229,8 +253,8 @@ private fun SleepInputCard(
 
             Text(
                 text = String.format(Locale.US, "%.1fh", draftHours),
-                style = TabularMetricTextStyle.copy(fontSize = 32.sp, lineHeight = 38.sp),
-                color = valueColor,
+                style = TabularMetricTextStyle.copy(fontSize = 30.sp, lineHeight = 36.sp),
+                color = animatedValueColor,
                 modifier = Modifier.testTag("sleep_draft_value"),
             )
 
@@ -242,7 +266,7 @@ private fun SleepInputCard(
                     containerColor = ObsidianBackground,
                     contentColor = TextPrimary,
                 ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("sleep_plus_button"),
@@ -251,7 +275,7 @@ private fun SleepInputCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         val presets = listOf(6.5f, 7.5f, 8.0f, 8.5f)
         Row(
@@ -260,24 +284,30 @@ private fun SleepInputCard(
         ) {
             presets.forEach { preset ->
                 val isSelected = abs(draftHours - preset) < 0.05f
+                val chipBg by animateColorAsState(
+                    targetValue = if (isSelected) AccentIndigoMuted else ObsidianBackground,
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    label = "preset_bg",
+                )
+                val chipBorder by animateColorAsState(
+                    targetValue = if (isSelected) AccentIndigo.copy(alpha = 0.6f) else BorderHairline,
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    label = "preset_border",
+                )
                 val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 38.dp)
+                        .heightIn(min = 36.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) AccentIndigoMuted else ObsidianBackground)
-                        .border(
-                            1.dp,
-                            if (isSelected) AccentIndigo.copy(alpha = 0.6f) else BorderHairline,
-                            RoundedCornerShape(8.dp),
-                        )
+                        .background(chipBg)
+                        .border(1.dp, chipBorder, RoundedCornerShape(8.dp))
                         .clickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true, color = AccentIndigo),
                             onClick = { onSelectPresetHours(preset) },
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -289,7 +319,7 @@ private fun SleepInputCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         OutlinedButton(
             onClick = onSaveSleep,
@@ -327,13 +357,21 @@ private fun SleepConsistencyChartCard(
 ) {
     val cardShape = RoundedCornerShape(14.dp)
 
+    val animatedBarHours = last7Days.map { day ->
+        animateFloatAsState(
+            targetValue = day.hours,
+            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+            label = "sleep_bar_${day.dayLabel}",
+        ).value
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
-            .padding(16.dp)
+            .padding(14.dp)
             .testTag("sleep_chart_card"),
     ) {
         Row(
@@ -345,38 +383,44 @@ private fun SleepConsistencyChartCard(
                 text = stringResource(R.string.sleep_chart_title),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(AccentIndigoMuted)
-                        .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.sleep_target_label),
-                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = AccentIndigoLight,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.sleep_avg_label, averageLabel),
-                    style = TabularMicroTextStyle.copy(fontSize = 11.sp),
-                    color = TextPrimary,
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.sleep_avg_label, averageLabel),
+                style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                color = TextPrimary,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(AccentIndigoMuted)
+                .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.sleep_target_label),
+                style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                color = AccentIndigoLight,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(152.dp),
+                .height(132.dp),
         ) {
             val maxScaleHours = 10f
             val targetHours = 8f
@@ -398,7 +442,8 @@ private fun SleepConsistencyChartCard(
                 )
 
                 last7Days.forEachIndexed { index, bar ->
-                    val clampedHours = bar.hours.coerceIn(0f, maxScaleHours)
+                    val hoursValue = animatedBarHours.getOrElse(index) { bar.hours }
+                    val clampedHours = hoursValue.coerceIn(0f, maxScaleHours)
                     val barHeight = (clampedHours / maxScaleHours) * chartHeight
                     val centerX = slotWidth * index + slotWidth / 2f
                     val left = centerX - barWidth / 2f
@@ -411,7 +456,7 @@ private fun SleepConsistencyChartCard(
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                     )
 
-                    if (bar.hours > 0f) {
+                    if (hoursValue > 0.01f) {
                         val barColor = when {
                             bar.hours >= 8.0f -> AccentEmerald
                             bar.hours >= 6.5f -> AccentAmber
@@ -438,7 +483,7 @@ private fun SleepConsistencyChartCard(
                 color = AccentIndigoLight,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 12.dp)
+                    .padding(top = 8.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(ElevatedSurface.copy(alpha = 0.9f))
                     .padding(horizontal = 4.dp, vertical = 1.dp),

@@ -1,6 +1,7 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -90,6 +91,12 @@ fun DailyTasksCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
             .testTag("daily_tasks_card"),
     ) {
         Row(

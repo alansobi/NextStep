@@ -2,9 +2,11 @@ package com.example.ui.academics
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -209,7 +211,9 @@ fun AcademicsScreen(
             AnimatedContent(
                 targetState = uiState.selectedSegment,
                 transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
+                        .togetherWith(fadeOut(tween(180, easing = FastOutSlowInEasing)))
                 },
                 modifier = Modifier.weight(1f),
                 label = "academics_segment_content",
@@ -249,6 +253,7 @@ fun AcademicsScreen(
                                         )
                                     },
                                     onDelete = { viewModel.deleteDeadline(deadline.id) },
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }
@@ -274,6 +279,7 @@ fun AcademicsScreen(
                                     onToggleStudyTimer = { viewModel.toggleCourseStudyTimer(course.id) },
                                     onGraduate = { viewModel.graduateCourse(course.id) },
                                     onDelete = { viewModel.deleteCourse(course.id) },
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }

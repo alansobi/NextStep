@@ -1,8 +1,12 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -141,22 +145,29 @@ fun FrostedBottomDock(
                         .testTag(tab.testTag),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val indicatorWidth by animateDpAsState(
+                        targetValue = if (isSelected) 18.dp else 0.dp,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        label = "dock_indicator_width",
+                    )
+                    val indicatorAlpha by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        label = "dock_indicator_alpha",
+                    )
+
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .width(18.dp)
-                                    .height(2.5.dp)
-                                    .clip(CircleShape)
-                                    .background(AccentIndigoLight),
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                        } else {
-                            Spacer(modifier = Modifier.height(6.5.dp))
-                        }
+                        Box(
+                            modifier = Modifier
+                                .width(indicatorWidth)
+                                .height(2.5.dp)
+                                .clip(CircleShape)
+                                .background(AccentIndigoLight.copy(alpha = indicatorAlpha)),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
                         Icon(
                             imageVector = if (isSelected) tab.activeIcon else tab.inactiveIcon,
                             contentDescription = label,

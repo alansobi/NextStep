@@ -1,10 +1,13 @@
 package com.example.ui.fitness
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -138,7 +141,11 @@ fun FitnessScreen(
                     modifier = Modifier.testTag("fitness_header_title"),
                 )
 
-                if (uiState.activeSubTab == FitnessSubTab.WORKOUT) {
+                AnimatedVisibility(
+                    visible = uiState.activeSubTab == FitnessSubTab.WORKOUT,
+                    enter = fadeIn(tween(240, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)),
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -211,7 +218,9 @@ fun FitnessScreen(
             AnimatedContent(
                 targetState = uiState.activeSubTab,
                 transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
+                        .togetherWith(fadeOut(tween(180, easing = FastOutSlowInEasing)))
                 },
                 modifier = Modifier.weight(1f),
                 label = "fitness_subtab_content",
@@ -408,15 +417,16 @@ private fun FitnessSubTabSwitcher(
                         indication = ripple(bounded = true, color = AccentIndigo),
                         onClick = { onSelectTab(tab) },
                     )
-                    .padding(horizontal = 6.dp, vertical = 10.dp)
+                    .padding(horizontal = 4.dp, vertical = 10.dp)
                     .testTag(tag),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
                     color = textColor,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -1,6 +1,8 @@
 package com.example.ui.today
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -123,6 +125,16 @@ fun WaterTrackerCard(
         ) {
             for (index in 0 until 6) {
                 val isChecked = (checkedMask and (1 shl index)) != 0
+                val tileBg by animateColorAsState(
+                    targetValue = if (isChecked) badgeBg else ObsidianBackground,
+                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                    label = "water_tile_bg_$index",
+                )
+                val tileBorder by animateColorAsState(
+                    targetValue = if (isChecked) accentColor.copy(alpha = 0.55f) else BorderHairline,
+                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                    label = "water_tile_border_$index",
+                )
                 val interaction = remember { MutableInteractionSource() }
                 val slotDesc = stringResource(R.string.cd_water_checkbox, index + 1)
 
@@ -131,12 +143,8 @@ fun WaterTrackerCard(
                         .weight(1f)
                         .heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (isChecked) badgeBg else ObsidianBackground)
-                        .border(
-                            1.dp,
-                            if (isChecked) accentColor.copy(alpha = 0.55f) else BorderHairline,
-                            RoundedCornerShape(10.dp),
-                        )
+                        .background(tileBg)
+                        .border(1.dp, tileBorder, RoundedCornerShape(10.dp))
                         .clickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true, color = accentColor),

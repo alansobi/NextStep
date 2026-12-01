@@ -1,5 +1,8 @@
 package com.example.ui.wishlist
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,6 +145,7 @@ fun WishlistSection(
                         onOpenLink = { onOpenLink(item.linkUrl) },
                         onPromote = { onPromoteItem(item) },
                         onDelete = { onDeleteItem(item.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -155,17 +160,23 @@ private fun WishlistFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val chipBg by animateColorAsState(
+        targetValue = if (selected) AccentIndigoMuted else ElevatedSurface,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "wishlist_chip_bg",
+    )
+    val chipBorder by animateColorAsState(
+        targetValue = if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "wishlist_chip_border",
+    )
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) AccentIndigoMuted else ElevatedSurface)
-            .border(
-                1.dp,
-                if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
-                RoundedCornerShape(10.dp),
-            )
+            .background(chipBg)
+            .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(bounded = true, color = AccentIndigo),
@@ -189,6 +200,7 @@ private fun WishlistItemCard(
     onOpenLink: () -> Unit,
     onPromote: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
     val categoryColor = when (item.category) {
@@ -208,7 +220,7 @@ private fun WishlistItemCard(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)

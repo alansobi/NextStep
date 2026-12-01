@@ -5,9 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,17 +23,29 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -205,10 +224,35 @@ fun NextStepApp(
                     NavHost(
                         navController = navController,
                         startDestination = TodayRoute,
-                        enterTransition = { fadeIn(tween(180)) },
-                        exitTransition = { fadeOut(tween(140)) },
-                        popEnterTransition = { fadeIn(tween(180)) },
-                        popExitTransition = { fadeOut(tween(140)) },
+                        enterTransition = {
+                            fadeIn(
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                            ) + scaleIn(
+                                initialScale = 0.985f,
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                            )
+                        },
+                        exitTransition = {
+                            fadeOut(
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            )
+                        },
+                        popEnterTransition = {
+                            fadeIn(
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                            ) + scaleIn(
+                                initialScale = 0.985f,
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                            )
+                        },
+                        popExitTransition = {
+                            fadeOut(
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            ) + scaleOut(
+                                targetScale = 0.985f,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            )
+                        },
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         composable<TodayRoute> {
@@ -320,6 +364,60 @@ fun NextStepApp(
                     }
                 }
             }
+        }
+
+        NextStepSplashOverlay()
+    }
+}
+
+@Composable
+private fun NextStepSplashOverlay() {
+    var showSplash by rememberSaveable { mutableStateOf(true) }
+    var iconEntered by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        iconEntered = true
+        delay(1_500L)
+        showSplash = false
+    }
+
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (iconEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "splash_icon_alpha",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (iconEntered) 1f else 0.94f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "splash_icon_scale",
+    )
+
+    AnimatedVisibility(
+        visible = showSplash,
+        enter = EnterTransition.None,
+        exit = fadeOut(animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ObsidianBackground)
+                .pointerInput(Unit) {},
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.next_step_icon_dark),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(184.dp)
+                    .graphicsLayer {
+                        alpha = iconAlpha
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+                    .testTag("splash_icon"),
+            )
         }
     }
 }

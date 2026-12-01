@@ -4,7 +4,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -146,29 +153,40 @@ fun PhysiqueVaultSection(
     onDeletePhysiqueEntry: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!uiState.isVaultUnlocked) {
-        VaultPinGateOverlay(
-            pinLength = uiState.pinInput.length,
-            pinError = uiState.pinError,
-            horizontalPad = horizontalPad,
-            onAppendDigit = onAppendPinDigit,
-            onBackspace = onBackspacePin,
-            modifier = modifier,
-        )
-    } else {
-        UnlockedPhysiqueVault(
-            uiState = uiState,
-            isTabletWidth = isTabletWidth,
-            horizontalPad = horizontalPad,
-            onLockVault = onLockVault,
-            onOpenUpdatePin = onOpenUpdatePin,
-            onToggleCompareMode = onToggleCompareMode,
-            onSelectLeftCompare = onSelectLeftCompare,
-            onSelectRightCompare = onSelectRightCompare,
-            onOpenAddPhoto = onOpenAddPhoto,
-            onDeletePhysiqueEntry = onDeletePhysiqueEntry,
-            modifier = modifier,
-        )
+    AnimatedContent(
+        targetState = uiState.isVaultUnlocked,
+        transitionSpec = {
+            (fadeIn(tween(300, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 0.98f, animationSpec = tween(300, easing = FastOutSlowInEasing)))
+                .togetherWith(fadeOut(tween(200, easing = FastOutSlowInEasing)))
+        },
+        modifier = modifier,
+        label = "physique_vault_unlock",
+    ) { unlocked ->
+        if (!unlocked) {
+            VaultPinGateOverlay(
+                pinLength = uiState.pinInput.length,
+                pinError = uiState.pinError,
+                horizontalPad = horizontalPad,
+                onAppendDigit = onAppendPinDigit,
+                onBackspace = onBackspacePin,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            UnlockedPhysiqueVault(
+                uiState = uiState,
+                isTabletWidth = isTabletWidth,
+                horizontalPad = horizontalPad,
+                onLockVault = onLockVault,
+                onOpenUpdatePin = onOpenUpdatePin,
+                onToggleCompareMode = onToggleCompareMode,
+                onSelectLeftCompare = onSelectLeftCompare,
+                onSelectRightCompare = onSelectRightCompare,
+                onOpenAddPhoto = onOpenAddPhoto,
+                onDeletePhysiqueEntry = onDeletePhysiqueEntry,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 
     if (uiState.isUpdatePinDialogOpen) {
@@ -476,61 +494,73 @@ private fun UnlockedPhysiqueVault(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (uiState.isCompareMode) {
-            PhysiqueCompareView(
-                entries = uiState.physiqueEntries,
-                leftEntry = uiState.leftCompareEntry,
-                rightEntry = uiState.rightCompareEntry,
-                weightDeltaLabel = uiState.weightDeltaLabel,
-                weightDeltaPositive = uiState.weightDeltaPositive,
-                horizontalPad = horizontalPad,
-                onSelectLeft = onSelectLeftCompare,
-                onSelectRight = onSelectRightCompare,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = horizontalPad,
-                    end = horizontalPad,
-                    bottom = 20.dp,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (uiState.physiqueEntries.isEmpty()) {
-                    item(
-                        key = "empty_vault",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ElevatedSurface)
-                                .border(1.dp, BorderHairline, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 20.dp, vertical = 28.dp),
-                            contentAlignment = Alignment.Center,
+        AnimatedContent(
+            targetState = uiState.isCompareMode,
+            transitionSpec = {
+                (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.985f, animationSpec = tween(240, easing = FastOutSlowInEasing)))
+                    .togetherWith(fadeOut(tween(180, easing = FastOutSlowInEasing)))
+            },
+            modifier = Modifier.weight(1f),
+            label = "physique_compare_mode",
+        ) { isCompare ->
+            if (isCompare) {
+                PhysiqueCompareView(
+                    entries = uiState.physiqueEntries,
+                    leftEntry = uiState.leftCompareEntry,
+                    rightEntry = uiState.rightCompareEntry,
+                    weightDeltaLabel = uiState.weightDeltaLabel,
+                    weightDeltaPositive = uiState.weightDeltaPositive,
+                    horizontalPad = horizontalPad,
+                    onSelectLeft = onSelectLeftCompare,
+                    onSelectRight = onSelectRightCompare,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = horizontalPad,
+                        end = horizontalPad,
+                        bottom = 20.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (uiState.physiqueEntries.isEmpty()) {
+                        item(
+                            key = "empty_vault",
+                            span = { GridItemSpan(maxLineSpan) },
                         ) {
-                            Text(
-                                text = stringResource(R.string.vault_empty_message),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextTertiary,
-                                textAlign = TextAlign.Center,
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(ElevatedSurface)
+                                    .border(1.dp, BorderHairline, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.vault_empty_message),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextTertiary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else {
+                        items(
+                            items = uiState.physiqueEntries,
+                            key = { "physique_${it.id}" },
+                        ) { entry ->
+                            PhysiqueEntryCard(
+                                entry = entry,
+                                onDelete = { onDeletePhysiqueEntry(entry.id) },
+                                modifier = Modifier.animateItem(),
                             )
                         }
-                    }
-                } else {
-                    items(
-                        items = uiState.physiqueEntries,
-                        key = { "physique_${it.id}" },
-                    ) { entry ->
-                        PhysiqueEntryCard(
-                            entry = entry,
-                            onDelete = { onDeletePhysiqueEntry(entry.id) },
-                        )
                     }
                 }
             }
@@ -542,13 +572,14 @@ private fun UnlockedPhysiqueVault(
 private fun PhysiqueEntryCard(
     entry: PhysiqueEntryUi,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
     val imageBitmap = remember(entry.photoDataUrl) {
         PhotoCodec.dataUrlToImageBitmap(entry.photoDataUrl)
     }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)

@@ -1,9 +1,11 @@
 package com.example.ui.fitness
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -146,22 +148,28 @@ fun WorkoutSection(
                 splits.forEach { split ->
                     val selected = split.id == activeSplitId
                     val isTodayScheduled = split.id == scheduledTodaySplitId
+                    val chipBg by animateColorAsState(
+                        targetValue = if (selected) AccentIndigoMuted else ElevatedSurface,
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        label = "split_chip_bg",
+                    )
+                    val chipBorder by animateColorAsState(
+                        targetValue = when {
+                            selected -> AccentIndigo.copy(alpha = 0.75f)
+                            isTodayScheduled -> AccentEmerald.copy(alpha = 0.45f)
+                            else -> BorderHairline
+                        },
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        label = "split_chip_border",
+                    )
                     val interaction = remember { MutableInteractionSource() }
 
                     Row(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) AccentIndigoMuted else ElevatedSurface)
-                            .border(
-                                1.dp,
-                                when {
-                                    selected -> AccentIndigo.copy(alpha = 0.75f)
-                                    isTodayScheduled -> AccentEmerald.copy(alpha = 0.45f)
-                                    else -> BorderHairline
-                                },
-                                RoundedCornerShape(10.dp),
-                            )
+                            .background(chipBg)
+                            .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
                             .combinedClickable(
                                 interactionSource = interaction,
                                 indication = ripple(bounded = true, color = AccentIndigo),
@@ -341,6 +349,7 @@ fun WorkoutSection(
                         exercise = exercise,
                         onToggleSet = { setIdx -> onToggleSet(exercise.id, setIdx) },
                         onDelete = { onDeleteExercise(exercise.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -669,6 +678,7 @@ private fun ExerciseCard(
     exercise: WorkoutExerciseUi,
     onToggleSet: (Int) -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
     val borderColor by animateColorAsState(
@@ -678,7 +688,7 @@ private fun ExerciseCard(
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)

@@ -92,6 +92,7 @@ fun TrophyRoomSection(
                 TrophyMilestoneCard(
                     trophy = trophy,
                     onDelete = { onDeleteTrophy(trophy.id) },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -102,6 +103,7 @@ fun TrophyRoomSection(
 private fun TrophyMilestoneCard(
     trophy: TrophyUi,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
     val accentColor = when (trophy.category) {
@@ -124,7 +126,7 @@ private fun TrophyMilestoneCard(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)

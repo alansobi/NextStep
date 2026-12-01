@@ -1,6 +1,8 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,7 +103,9 @@ fun TodayScreen(
                 item(key = "fitness_sleep_telemetry_row") {
                     if (isTabletWidth) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             visibleSplitSummary?.let { splitSummary ->
@@ -120,11 +124,16 @@ fun TodayScreen(
                             }
                         }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(
+                            modifier = Modifier.animateItem(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             AnimatedVisibility(
                                 visible = visibleSplitSummary != null,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut(),
+                                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) +
+                                    fadeIn(tween(260, easing = FastOutSlowInEasing)),
+                                exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing)) +
+                                    fadeOut(tween(200, easing = FastOutSlowInEasing)),
                             ) {
                                 visibleSplitSummary?.let { splitSummary ->
                                     ActiveSplitSummaryCard(
@@ -135,8 +144,10 @@ fun TodayScreen(
                             }
                             AnimatedVisibility(
                                 visible = showSleepCard,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut(),
+                                enter = expandVertically(tween(280, easing = FastOutSlowInEasing)) +
+                                    fadeIn(tween(260, easing = FastOutSlowInEasing)),
+                                exit = shrinkVertically(tween(260, easing = FastOutSlowInEasing)) +
+                                    fadeOut(tween(200, easing = FastOutSlowInEasing)),
                             ) {
                                 TodaySleepSummaryCard(
                                     sleepSummary = uiState.sleepSummary,
@@ -152,13 +163,16 @@ fun TodayScreen(
                 WaterTrackerCard(
                     checkedMask = uiState.waterCheckedMask,
                     onToggleSlot = viewModel::toggleWaterSlot,
+                    modifier = Modifier.animateItem(),
                 )
             }
 
             if (isTabletWidth && uiState.activeAlerts.isNotEmpty()) {
                 item(key = "tablet_two_column_body") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(modifier = Modifier.weight(0.95f)) {
@@ -192,6 +206,7 @@ fun TodayScreen(
                             isCollapsed = uiState.isDeadlineCollapsed,
                             onToggleCollapse = viewModel::toggleDeadlineBanner,
                             onOpenAcademics = onOpenAcademics,
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -207,6 +222,7 @@ fun TodayScreen(
                         onSetAddingTask = viewModel::setAddingTask,
                         onTaskDraftChanged = viewModel::updateTaskDraft,
                         onSubmitNewTask = viewModel::submitNewTask,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
