@@ -1,11 +1,15 @@
 package com.example.ui.today
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppPreferencesSnapshot
+import com.example.data.local.DailyTaskEntity
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
-import com.example.data.local.HabitEntity
+import com.example.data.local.RecycleBinEntity
 import com.example.data.local.SleepLogEntity
-import com.example.data.local.WishlistItemEntity
+import com.example.data.local.WaterLogEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
@@ -14,7 +18,7 @@ import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,31 +27,34 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
 
 sealed interface TodayFeedbackEvent {
-    data class HabitMovedToBin(val title: String) : TodayFeedbackEvent
-    data object AiPlaceholderTapped : TodayFeedbackEvent
+    data class TaskMovedToBin(val title: String) : TodayFeedbackEvent
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
     private val repository: NextStepRepository,
 ) : ViewModel() {
 
     private data class DraftState(
-        val isAddingHabit: Boolean = false,
-        val newHabitDraft: String = "",
+        val isAddingTask: Boolean = false,
+        val newTaskDraft: String = "",
     )
 
-    private data class FitnessSnapshot(
+    private data class TelemetrySnapshot(
         val splits: List<WorkoutSplitEntity>,
         val exercises: List<WorkoutExerciseEntity>,
         val sleepLogs: List<SleepLogEntity>,
+        val wishlistCount: Int,
+        val recycleBinItems: List<RecycleBinEntity>,
+        val waterLog: WaterLogEntity?,
     )
 
     private val draftState = MutableStateFlow(DraftState())
@@ -55,46 +62,70 @@ class TodayViewModel(
     private val _feedbackEvents = MutableSharedFlow<TodayFeedbackEvent>(extraBufferCapacity = 4)
     val feedbackEvents: SharedFlow<TodayFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
-    private val fitnessSnapshotFlow = combine(
+    private val waterLogFlow = tickerNowMs
+        .map { WeekdaySchedule.todayDateKey(it) }
+        .distinctUntilChanged()
+        .flatMapLatest { todayKey ->
+            repository.observeWaterLog(todayKey)
+        }
+
+    private val fitnessTelemetryFlow = combine(
         repository.workoutSplits,
         repository.workoutExercises,
         repository.sleepLogs,
         repository.wishlistItems,
-    ) { splits, exercises, sleepLogs, wishlistItems ->
-        FitnessAndWishlistSnapshot(
+        repository.recycleBinItems,
+    ) { splits, exercises, sleepLogs, wishlistItems, recycleItems ->
+        TelemetryBase(
             splits = splits,
             exercises = exercises,
             sleepLogs = sleepLogs,
             wishlistCount = wishlistItems.size,
+            recycleBinItems = recycleItems,
         )
     }
 
-    private data class FitnessAndWishlistSnapshot(
+    private data class TelemetryBase(
         val splits: List<WorkoutSplitEntity>,
         val exercises: List<WorkoutExerciseEntity>,
         val sleepLogs: List<SleepLogEntity>,
         val wishlistCount: Int,
+        val recycleBinItems: List<RecycleBinEntity>,
     )
 
+    private val telemetrySnapshotFlow = combine(
+        fitnessTelemetryFlow,
+        waterLogFlow,
+    ) { base, waterLog ->
+        TelemetrySnapshot(
+            splits = base.splits,
+            exercises = base.exercises,
+            sleepLogs = base.sleepLogs,
+            wishlistCount = base.wishlistCount,
+            recycleBinItems = base.recycleBinItems,
+            waterLog = waterLog,
+        )
+    }
+
     val uiState: StateFlow<TodayUiState> = combine(
-        repository.habits,
+        repository.dailyTasks,
         repository.activeDeadlines,
         repository.preferences,
-        fitnessSnapshotFlow,
+        telemetrySnapshotFlow,
         draftState,
         tickerNowMs,
     ) { args ->
         @Suppress("UNCHECKED_CAST")
-        val habits = args[0] as List<HabitEntity>
+        val tasks = args[0] as List<DailyTaskEntity>
         @Suppress("UNCHECKED_CAST")
         val deadlines = args[1] as List<DeadlineEntity>
         val prefs = args[2] as AppPreferencesSnapshot
-        val snapshot = args[3] as FitnessAndWishlistSnapshot
+        val snapshot = args[3] as TelemetrySnapshot
         val draft = args[4] as DraftState
         val nowMs = args[5] as Long
 
         buildUiState(
-            habits = habits,
+            tasks = tasks,
             deadlines = deadlines,
             prefs = prefs,
             snapshot = snapshot,
@@ -121,17 +152,37 @@ class TodayViewModel(
     }
 
     private fun buildUiState(
-        habits: List<HabitEntity>,
+        tasks: List<DailyTaskEntity>,
         deadlines: List<DeadlineEntity>,
         prefs: AppPreferencesSnapshot,
-        snapshot: FitnessAndWishlistSnapshot,
+        snapshot: TelemetrySnapshot,
         draft: DraftState,
         nowMs: Long,
     ): TodayUiState {
-        val total = habits.size
-        val completed = habits.count { it.isCompleted }
-        val fraction = if (total > 0) completed.toFloat() / total.toFloat() else 0f
-        val percent = (fraction * 100f).roundToInt()
+        val todayKey = WeekdaySchedule.todayDateKey(nowMs)
+        val pendingTasks = tasks
+            .filter { !it.isCompleted && it.dueDateKey < todayKey }
+            .sortedWith(compareBy<DailyTaskEntity> { it.dueDateKey }.thenBy { it.id })
+            .map { task ->
+                DailyTaskUi(
+                    entity = task,
+                    dueDateLabel = formatShortDateKey(task.dueDateKey),
+                )
+            }
+
+        val todayTasks = tasks
+            .filter { task ->
+                val completedDateKey = task.completedAtEpochMs?.let { WeekdaySchedule.todayDateKey(it) }
+                task.dueDateKey == todayKey ||
+                    (task.isCompleted && task.dueDateKey < todayKey && completedDateKey == todayKey)
+            }
+            .sortedWith(compareBy<DailyTaskEntity> { it.isCompleted }.thenBy { it.id })
+            .map { task ->
+                DailyTaskUi(
+                    entity = task,
+                    dueDateLabel = "",
+                )
+            }
 
         val activeAlerts = deadlines
             .filter { deadline ->
@@ -194,7 +245,6 @@ class TodayViewModel(
             }
         }
 
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
         val todaySleep = snapshot.sleepLogs.firstOrNull { it.dateKey == todayKey }
         val sleepSummary = TodaySleepSummaryUi(
             hoursLabel = todaySleep?.let { String.format(Locale.US, "%.1fh", it.hours) },
@@ -202,19 +252,20 @@ class TodayViewModel(
             isLogged = todaySleep != null,
         )
 
+        val activeRecycleCount = snapshot.recycleBinItems.count { it.expiresAtEpochMs > nowMs }
+
         return TodayUiState(
-            completedCount = completed,
-            totalCount = total,
-            completionPercent = percent,
-            completionFraction = fraction,
             wishlistCount = snapshot.wishlistCount,
+            recycleBinCount = activeRecycleCount,
             activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
             activeSplitSummary = splitSummary,
             sleepSummary = sleepSummary,
-            habits = habits,
-            isAddingHabit = draft.isAddingHabit,
-            newHabitDraft = draft.newHabitDraft,
+            waterCheckedMask = snapshot.waterLog?.checkedMask ?: 0,
+            pendingTasks = pendingTasks,
+            todayTasks = todayTasks,
+            isAddingTask = draft.isAddingTask,
+            newTaskDraft = draft.newTaskDraft,
         )
     }
 
@@ -248,56 +299,69 @@ class TodayViewModel(
         )
     }
 
+    private fun formatShortDateKey(dateKey: String): String {
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val formatter = SimpleDateFormat("MMM dd", Locale.US)
+            val parsed = parser.parse(dateKey)
+            if (parsed != null) formatter.format(parsed) else dateKey
+        } catch (_: Exception) {
+            dateKey
+        }
+    }
+
     fun toggleDeadlineBanner() {
         viewModelScope.launch {
             repository.toggleDeadlineBannerCollapsed()
         }
     }
 
-    fun toggleHabit(habit: HabitEntity) {
+    fun toggleWaterSlot(index: Int) {
+        val todayKey = WeekdaySchedule.todayDateKey()
         viewModelScope.launch {
-            repository.toggleHabit(habit)
+            repository.toggleWaterCheckbox(todayKey, index)
         }
     }
 
-    fun setAddingHabit(active: Boolean) {
+    fun toggleTask(task: DailyTaskUi) {
+        viewModelScope.launch {
+            repository.toggleDailyTask(task.entity)
+        }
+    }
+
+    fun setAddingTask(active: Boolean) {
         draftState.update {
             it.copy(
-                isAddingHabit = active,
-                newHabitDraft = if (active) it.newHabitDraft else "",
+                isAddingTask = active,
+                newTaskDraft = if (active) it.newTaskDraft else "",
             )
         }
     }
 
-    fun updateHabitDraft(value: String) {
-        draftState.update { it.copy(newHabitDraft = value) }
+    fun updateTaskDraft(value: String) {
+        draftState.update { it.copy(newTaskDraft = value) }
     }
 
-    fun submitNewHabit() {
-        val title = draftState.value.newHabitDraft.trim()
+    fun submitNewTask() {
+        val title = draftState.value.newTaskDraft.trim()
         if (title.isEmpty()) return
-        draftState.update { it.copy(isAddingHabit = false, newHabitDraft = "") }
+        draftState.update { it.copy(isAddingTask = false, newTaskDraft = "") }
         viewModelScope.launch {
-            repository.addHabit(title)
+            repository.addDailyTask(
+                title = title,
+                dueDateKey = WeekdaySchedule.todayDateKey(),
+            )
         }
     }
 
-    fun deleteHabit(habitId: Int) {
-        val title = uiState.value.habits.firstOrNull { it.id == habitId }?.title ?: return
+    fun deleteTask(taskId: Int) {
+        val title = uiState.value.pendingTasks.firstOrNull { it.id == taskId }?.title
+            ?: uiState.value.todayTasks.firstOrNull { it.id == taskId }?.title
+            ?: return
         viewModelScope.launch {
-            repository.deleteHabit(habitId)
-            _feedbackEvents.tryEmit(TodayFeedbackEvent.HabitMovedToBin(title))
+            repository.deleteDailyTask(taskId)
+            _feedbackEvents.tryEmit(TodayFeedbackEvent.TaskMovedToBin(title))
         }
-    }
-
-    fun resetHabitCycle() {
-        viewModelScope.launch {
-            repository.resetHabitCycle()
-        }
-    }
-
-    fun onAiPlaceholderClick() {
-        _feedbackEvents.tryEmit(TodayFeedbackEvent.AiPlaceholderTapped)
     }
 
     companion object {

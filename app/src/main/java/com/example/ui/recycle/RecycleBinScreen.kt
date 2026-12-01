@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -91,6 +92,7 @@ import com.example.ui.theme.TextTertiary
 fun RecycleBinScreen(
     viewModel: RecycleBinViewModel,
     contentPadding: PaddingValues,
+    onBack: () -> Unit,
     onNavigateToRestoredItem: (RecycleItemType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -144,12 +146,40 @@ fun RecycleBinScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.recycle_header_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                    modifier = Modifier.testTag("recycle_header_title"),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val backInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianBackground)
+                            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = onBack,
+                            )
+                            .testTag("recycle_back_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_navigate_back),
+                            tint = TextPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.recycle_header_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = TextPrimary,
+                        modifier = Modifier.testTag("recycle_header_title"),
+                    )
+                }
 
                 if (uiState.totalCount > 0) {
                     OutlinedButton(

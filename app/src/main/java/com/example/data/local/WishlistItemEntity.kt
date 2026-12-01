@@ -21,5 +21,6 @@ data class WishlistItemEntity(
     val title: String,
     val category: String = WishlistCategory.BOOK.storageValue,
     val notes: String = "",
+    val linkUrl: String = "",
     val createdAtEpochMs: Long = System.currentTimeMillis(),
 )

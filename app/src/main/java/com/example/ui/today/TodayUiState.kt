@@ -1,7 +1,7 @@
 package com.example.ui.today
 
+import com.example.data.local.DailyTaskEntity
 import com.example.data.local.DeadlineCategory
-import com.example.data.local.HabitEntity
 
 data class CriticalDeadlineAlertUi(
     val id: Int,
@@ -31,12 +31,18 @@ data class TodaySleepSummaryUi(
     val isLogged: Boolean,
 )
 
+data class DailyTaskUi(
+    val entity: DailyTaskEntity,
+    val dueDateLabel: String,
+) {
+    val id: Int get() = entity.id
+    val title: String get() = entity.title
+    val isCompleted: Boolean get() = entity.isCompleted
+}
+
 data class TodayUiState(
-    val completedCount: Int = 0,
-    val totalCount: Int = 0,
-    val completionPercent: Int = 0,
-    val completionFraction: Float = 0f,
     val wishlistCount: Int = 0,
+    val recycleBinCount: Int = 0,
     val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
     val isDeadlineCollapsed: Boolean = true,
     val activeSplitSummary: ActiveSplitSummaryUi? = null,
@@ -45,7 +51,9 @@ data class TodayUiState(
         isOptimal = false,
         isLogged = false,
     ),
-    val habits: List<HabitEntity> = emptyList(),
-    val isAddingHabit: Boolean = false,
-    val newHabitDraft: String = "",
+    val waterCheckedMask: Int = 0,
+    val pendingTasks: List<DailyTaskUi> = emptyList(),
+    val todayTasks: List<DailyTaskUi> = emptyList(),
+    val isAddingTask: Boolean = false,
+    val newTaskDraft: String = "",
 )

@@ -77,6 +77,7 @@ fun AddWishlistItemSheet(
     modalState: AddWishlistModalState,
     onTitleChange: (String) -> Unit,
     onCategoryChange: (WishlistCategory) -> Unit,
+    onLinkUrlChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onSubmit: () -> Unit,
@@ -146,6 +147,21 @@ fun AddWishlistItemSheet(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = modalState.linkUrl,
+                onValueChange = onLinkUrlChange,
+                label = { Text(stringResource(R.string.field_wishlist_link)) },
+                placeholder = { Text(stringResource(R.string.placeholder_wishlist_link), color = TextTertiary) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = wishlistFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("modal_wishlist_link_input"),
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 

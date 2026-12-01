@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
@@ -115,7 +114,6 @@ fun WorkoutSection(
     isTabletWidth: Boolean,
     horizontalPad: Dp,
     onSelectSplit: (Int) -> Unit,
-    onOpenPlanDialog: () -> Unit,
     onOpenAddSplit: () -> Unit,
     onDeleteSplit: (Int) -> Unit,
     onCannotDeleteLastSplit: () -> Unit,
@@ -221,33 +219,6 @@ fun WorkoutSection(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-
-            OutlinedButton(
-                onClick = onOpenPlanDialog,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, BorderStrong),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ObsidianBackground,
-                    contentColor = TextPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("open_plan_dialog_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DateRange,
-                    contentDescription = null,
-                    tint = AccentIndigoLight,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.fitness_plan_button),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                )
             }
         }
 

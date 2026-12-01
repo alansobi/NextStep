@@ -42,12 +42,14 @@ import com.example.data.repository.NextStepRepository
 import com.example.ui.academics.AcademicsScreen
 import com.example.ui.academics.AcademicsSegment
 import com.example.ui.academics.AcademicsViewModel
+import com.example.ui.ai.AiScreen
 import com.example.ui.components.FrostedBottomDock
 import com.example.ui.components.FrostedNavigationRail
 import com.example.ui.fitness.FitnessScreen
 import com.example.ui.fitness.FitnessSubTab
 import com.example.ui.fitness.FitnessViewModel
 import com.example.ui.navigation.AcademicsRoute
+import com.example.ui.navigation.AiRoute
 import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
 import com.example.ui.navigation.RecycleBinRoute
@@ -101,7 +103,7 @@ fun NextStepApp(
             currentDestination?.hasRoute<AcademicsRoute>() == true -> NextStepTab.ACADEMICS
             currentDestination?.hasRoute<FitnessRoute>() == true -> NextStepTab.FITNESS
             currentDestination?.hasRoute<VaultGoalsRoute>() == true -> NextStepTab.VAULT_GOALS
-            currentDestination?.hasRoute<RecycleBinRoute>() == true -> NextStepTab.RECYCLE_BIN
+            currentDestination?.hasRoute<AiRoute>() == true -> NextStepTab.AI
             else -> NextStepTab.TODAY
         }
     }
@@ -124,15 +126,33 @@ fun NextStepApp(
     val recycleBinViewModel: RecycleBinViewModel = viewModel(
         factory = RecycleBinViewModel.factory(repository),
     )
-    val recycleBinState by recycleBinViewModel.uiState.collectAsStateWithLifecycle()
+
+    val closeTransientHomeOverlays: () -> Unit = {
+        if (navController.currentDestination?.hasRoute<WishlistRoute>() == true) {
+            navController.popBackStack(WishlistRoute, inclusive = true)
+        }
+        if (navController.currentDestination?.hasRoute<RecycleBinRoute>() == true) {
+            navController.popBackStack(RecycleBinRoute, inclusive = true)
+        }
+    }
 
     val navigateToTab: (NextStepTab) -> Unit = { tab ->
+        closeTransientHomeOverlays()
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    val openRecycleBin: () -> Unit = {
+        if (navController.currentDestination?.hasRoute<WishlistRoute>() == true) {
+            navController.popBackStack(WishlistRoute, inclusive = true)
+        }
+        navController.navigate(RecycleBinRoute) {
+            launchSingleTop = true
         }
     }
 
@@ -147,7 +167,6 @@ fun NextStepApp(
             if (useNavigationRail) {
                 FrostedNavigationRail(
                     selectedTab = selectedTab,
-                    recycleCount = recycleBinState.totalCount,
                     onTabSelected = navigateToTab,
                 )
             }
@@ -178,7 +197,6 @@ fun NextStepApp(
                         if (!useNavigationRail) {
                             FrostedBottomDock(
                                 selectedTab = selectedTab,
-                                recycleCount = recycleBinState.totalCount,
                                 onTabSelected = navigateToTab,
                             )
                         }
@@ -209,9 +227,7 @@ fun NextStepApp(
                                     academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
                                     navigateToTab(NextStepTab.ACADEMICS)
                                 },
-                                onOpenRecycleBin = {
-                                    navigateToTab(NextStepTab.RECYCLE_BIN)
-                                },
+                                onOpenRecycleBin = openRecycleBin,
                                 onOpenWishlist = {
                                     navController.navigate(WishlistRoute) {
                                         launchSingleTop = true
@@ -226,28 +242,25 @@ fun NextStepApp(
                                 onOpenVault = {
                                     navigateToTab(NextStepTab.VAULT_GOALS)
                                 },
-                                onOpenRecycleBin = {
-                                    navigateToTab(NextStepTab.RECYCLE_BIN)
-                                },
+                                onOpenRecycleBin = openRecycleBin,
                             )
                         }
                         composable<FitnessRoute> {
                             FitnessScreen(
                                 viewModel = fitnessViewModel,
                                 contentPadding = innerPadding,
-                                onOpenRecycleBin = {
-                                    navigateToTab(NextStepTab.RECYCLE_BIN)
-                                },
+                                onOpenRecycleBin = openRecycleBin,
                             )
                         }
                         composable<VaultGoalsRoute> {
                             VaultGoalsScreen(
                                 viewModel = vaultGoalsViewModel,
                                 contentPadding = innerPadding,
-                                onOpenRecycleBin = {
-                                    navigateToTab(NextStepTab.RECYCLE_BIN)
-                                },
+                                onOpenRecycleBin = openRecycleBin,
                             )
+                        }
+                        composable<AiRoute> {
+                            AiScreen(contentPadding = innerPadding)
                         }
                         composable<WishlistRoute> {
                             WishlistScreen(
@@ -263,18 +276,17 @@ fun NextStepApp(
                                     academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
                                     navigateToTab(NextStepTab.ACADEMICS)
                                 },
-                                onOpenRecycleBin = {
-                                    navigateToTab(NextStepTab.RECYCLE_BIN)
-                                },
+                                onOpenRecycleBin = openRecycleBin,
                             )
                         }
                         composable<RecycleBinRoute> {
                             RecycleBinScreen(
                                 viewModel = recycleBinViewModel,
                                 contentPadding = innerPadding,
+                                onBack = { navController.popBackStack() },
                                 onNavigateToRestoredItem = { itemType ->
                                     when (itemType) {
-                                        RecycleItemType.HABIT -> navigateToTab(NextStepTab.TODAY)
+                                        RecycleItemType.TASK -> navigateToTab(NextStepTab.TODAY)
                                         RecycleItemType.DEADLINE -> {
                                             academicsViewModel.selectSegment(AcademicsSegment.STRICT_DEADLINES)
                                             navigateToTab(NextStepTab.ACADEMICS)
@@ -296,6 +308,7 @@ fun NextStepApp(
                                             navigateToTab(NextStepTab.VAULT_GOALS)
                                         }
                                         RecycleItemType.WISHLIST_ITEM -> {
+                                            navController.popBackStack(RecycleBinRoute, inclusive = true)
                                             navController.navigate(WishlistRoute) {
                                                 launchSingleTop = true
                                             }

@@ -49,6 +49,7 @@ class WishlistViewModel(
                 title = entity.title,
                 category = WishlistCategory.fromStorage(entity.category),
                 notes = entity.notes,
+                linkUrl = entity.linkUrl,
             )
         }
         val filteredWishlist = allWishlistUis.filter { item ->
@@ -112,6 +113,12 @@ class WishlistViewModel(
         }
     }
 
+    fun updateWishlistLinkUrl(value: String) {
+        localState.update {
+            it.copy(addWishlistModal = it.addWishlistModal.copy(linkUrl = value))
+        }
+    }
+
     fun updateWishlistNotes(value: String) {
         localState.update {
             it.copy(addWishlistModal = it.addWishlistModal.copy(notes = value))
@@ -128,6 +135,7 @@ class WishlistViewModel(
                 title = title,
                 category = modal.category,
                 notes = modal.notes,
+                linkUrl = modal.linkUrl,
             )
         }
     }

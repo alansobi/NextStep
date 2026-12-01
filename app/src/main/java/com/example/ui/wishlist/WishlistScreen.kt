@@ -1,5 +1,7 @@
 package com.example.ui.wishlist
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentIndigo
@@ -74,6 +77,7 @@ fun WishlistScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
@@ -201,6 +205,26 @@ fun WishlistScreen(
                 isTabletWidth = isTabletWidth,
                 horizontalPad = horizontalPad,
                 onSelectFilter = viewModel::selectWishlistFilter,
+                onOpenLink = { rawUrl ->
+                    val trimmed = rawUrl.trim()
+                    if (trimmed.isEmpty()) return@WishlistSection
+                    val normalized = if (trimmed.contains("://") || trimmed.startsWith("mailto:")) {
+                        trimmed
+                    } else {
+                        "https://$trimmed"
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized))
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.feedback_invalid_link),
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
+                },
                 onPromoteItem = viewModel::onPromoteWishlistItemClicked,
                 onDeleteItem = viewModel::deleteWishlistItem,
                 modifier = Modifier.weight(1f),
@@ -244,6 +268,7 @@ fun WishlistScreen(
             modalState = uiState.addWishlistModal,
             onTitleChange = viewModel::updateWishlistTitle,
             onCategoryChange = viewModel::updateWishlistCategory,
+            onLinkUrlChange = viewModel::updateWishlistLinkUrl,
             onNotesChange = viewModel::updateWishlistNotes,
             onDismiss = viewModel::closeAddWishlistModal,
             onSubmit = viewModel::submitWishlistItem,

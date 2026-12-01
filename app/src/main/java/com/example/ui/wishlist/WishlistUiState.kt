@@ -7,12 +7,14 @@ data class WishlistItemUi(
     val title: String,
     val category: WishlistCategory,
     val notes: String,
+    val linkUrl: String = "",
 )
 
 data class AddWishlistModalState(
     val isOpen: Boolean = false,
     val title: String = "",
     val category: WishlistCategory = WishlistCategory.BOOK,
+    val linkUrl: String = "",
     val notes: String = "",
 )
 

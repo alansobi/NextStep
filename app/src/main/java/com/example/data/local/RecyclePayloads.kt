@@ -3,11 +3,12 @@ package com.example.data.local
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class HabitRecyclePayload(
+data class DailyTaskRecyclePayload(
     val title: String,
-    val isCompleted: Boolean,
-    val sortOrder: Int,
-    val createdAtEpochMs: Long,
+    val dueDateKey: String = "",
+    val isCompleted: Boolean = false,
+    val completedAtEpochMs: Long? = null,
+    val createdAtEpochMs: Long = System.currentTimeMillis(),
 )
 
 @Serializable
@@ -74,5 +75,6 @@ data class WishlistItemRecyclePayload(
     val title: String,
     val category: String,
     val notes: String,
+    val linkUrl: String = "",
     val createdAtEpochMs: Long,
 )

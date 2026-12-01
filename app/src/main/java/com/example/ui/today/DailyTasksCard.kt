@@ -1,9 +1,7 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -16,12 +14,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,16 +38,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -61,12 +52,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.HabitEntity
+import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
-import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoMuted
-import com.example.ui.theme.AccentSky
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
@@ -78,54 +68,34 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 
 @Composable
-fun DailyProtocolCard(
-    habits: List<HabitEntity>,
-    completedCount: Int,
-    totalCount: Int,
-    isAddingHabit: Boolean,
-    newHabitDraft: String,
-    onToggleHabit: (HabitEntity) -> Unit,
-    onDeleteHabit: (Int) -> Unit,
-    onSetAddingHabit: (Boolean) -> Unit,
-    onHabitDraftChanged: (String) -> Unit,
-    onSubmitNewHabit: () -> Unit,
-    onResetCycle: () -> Unit,
+fun DailyTasksCard(
+    pendingTasks: List<DailyTaskUi>,
+    todayTasks: List<DailyTaskUi>,
+    isAddingTask: Boolean,
+    newTaskDraft: String,
+    onToggleTask: (DailyTaskUi) -> Unit,
+    onDeleteTask: (Int) -> Unit,
+    onSetAddingTask: (Boolean) -> Unit,
+    onTaskDraftChanged: (String) -> Unit,
+    onSubmitNewTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(14.dp)
-    val allDone = totalCount > 0 && completedCount >= totalCount
-    val progressFraction = if (totalCount > 0) {
-        (completedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "protocol_progress",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (allDone) AccentEmerald.copy(alpha = 0.5f) else BorderHairline,
-        label = "protocol_border",
-    )
-    val barBrush = if (allDone) {
-        Brush.horizontalGradient(listOf(AccentEmerald, AccentSky))
-    } else {
-        Brush.horizontalGradient(listOf(AccentIndigo, AccentSky))
-    }
+    val todayDoneCount = todayTasks.count { it.isCompleted }
+    val todayTotalCount = todayTasks.size
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(ElevatedSurface)
-            .border(1.dp, borderColor, cardShape)
-            .testTag("daily_protocol_card"),
+            .border(1.dp, BorderHairline, cardShape)
+            .testTag("daily_tasks_card"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -134,82 +104,72 @@ fun DailyProtocolCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.section_daily_protocol),
+                    text = stringResource(R.string.section_daily_tasks),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(ObsidianBackground)
-                        .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "$completedCount/$totalCount",
-                        style = TabularMicroTextStyle.copy(fontSize = 11.sp),
-                        color = if (totalCount > 0 && completedCount == totalCount) AccentEmerald else TextPrimary,
-                    )
-                }
-            }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val resetInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            interactionSource = resetInteraction,
-                            indication = ripple(bounded = true, color = AccentIndigo),
-                            enabled = completedCount > 0,
-                            onClick = onResetCycle,
+                if (todayTotalCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ObsidianBackground)
+                            .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "$todayDoneCount/$todayTotalCount",
+                            style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                            color = if (todayDoneCount == todayTotalCount) AccentEmerald else TextPrimary,
                         )
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .testTag("reset_cycle_button"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_reset_cycle),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                        color = if (completedCount > 0) TextSecondary else TextTertiary,
-                    )
+                    }
                 }
 
-                IconButton(
-                    onClick = { onSetAddingHabit(!isAddingHabit) },
-                    modifier = Modifier.testTag("add_habit_toggle_button"),
-                ) {
-                    Icon(
-                        imageVector = if (isAddingHabit) Icons.Rounded.Close else Icons.Rounded.Add,
-                        contentDescription = stringResource(
-                            if (isAddingHabit) R.string.cd_cancel_add_protocol else R.string.cd_add_protocol,
-                        ),
-                        tint = TextPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                if (pendingTasks.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AccentAmberMuted)
+                            .border(1.dp, AccentAmber.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.tasks_section_pending, pendingTasks.size),
+                            style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                            color = AccentAmber,
+                        )
+                    }
                 }
             }
-        }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(BorderHairline),
-        ) {
+            val addInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction = animatedProgress)
-                    .fillMaxHeight()
-                    .background(barBrush),
-            )
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ObsidianBackground)
+                    .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                    .clickable(
+                        interactionSource = addInteraction,
+                        indication = ripple(bounded = true, color = AccentIndigo),
+                        onClick = { onSetAddingTask(!isAddingTask) },
+                    )
+                    .testTag("add_task_toggle_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isAddingTask) Icons.Rounded.Close else Icons.Rounded.Add,
+                    contentDescription = stringResource(
+                        if (isAddingTask) R.string.cd_cancel_add_task else R.string.cd_add_task,
+                    ),
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         AnimatedVisibility(
-            visible = isAddingHabit,
+            visible = isAddingTask,
             enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
             exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
         ) {
@@ -224,18 +184,18 @@ fun DailyProtocolCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(
-                        value = newHabitDraft,
-                        onValueChange = onHabitDraftChanged,
+                        value = newTaskDraft,
+                        onValueChange = onTaskDraftChanged,
                         placeholder = {
                             Text(
-                                text = stringResource(R.string.placeholder_new_protocol),
+                                text = stringResource(R.string.placeholder_new_task),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextTertiary,
                             )
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { onSubmitNewHabit() }),
+                        keyboardActions = KeyboardActions(onDone = { onSubmitNewTask() }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AccentIndigo,
                             unfocusedBorderColor = BorderStrong,
@@ -248,34 +208,34 @@ fun DailyProtocolCard(
                         textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("new_habit_input"),
+                            .testTag("new_task_input"),
                     )
 
-                    val canSaveHabit = newHabitDraft.trim().isNotEmpty()
+                    val canSaveTask = newTaskDraft.trim().isNotEmpty()
                     val saveInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (canSaveHabit) AccentIndigoMuted else ObsidianBackground)
+                            .background(if (canSaveTask) AccentIndigoMuted else ObsidianBackground)
                             .border(
                                 1.dp,
-                                if (canSaveHabit) AccentIndigo else BorderHairline,
+                                if (canSaveTask) AccentIndigo else BorderHairline,
                                 RoundedCornerShape(10.dp),
                             )
                             .clickable(
                                 interactionSource = saveInteraction,
                                 indication = ripple(bounded = true, color = AccentIndigo),
-                                enabled = canSaveHabit,
-                                onClick = onSubmitNewHabit,
+                                enabled = canSaveTask,
+                                onClick = onSubmitNewTask,
                             )
-                            .testTag("submit_new_habit_button"),
+                            .testTag("submit_new_task_button"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = stringResource(R.string.cd_save_protocol),
-                            tint = if (canSaveHabit) TextPrimary else TextTertiary,
+                            contentDescription = stringResource(R.string.cd_save_task),
+                            tint = if (canSaveTask) TextPrimary else TextTertiary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -283,7 +243,7 @@ fun DailyProtocolCard(
             }
         }
 
-        if (habits.isEmpty()) {
+        if (pendingTasks.isEmpty() && todayTasks.isEmpty()) {
             HorizontalDivider(thickness = 1.dp, color = BorderHairline)
             Box(
                 modifier = Modifier
@@ -292,27 +252,62 @@ fun DailyProtocolCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.empty_habits_message),
+                    text = stringResource(R.string.empty_tasks_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextTertiary,
                 )
             }
         } else {
-            habits.forEach { habit ->
+            if (pendingTasks.isNotEmpty()) {
                 HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-                HabitProtocolRow(
-                    habit = habit,
-                    onToggle = { onToggleHabit(habit) },
-                    onDelete = { onDeleteHabit(habit.id) },
+                Text(
+                    text = stringResource(R.string.tasks_section_pending, pendingTasks.size),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = AccentAmber,
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
                 )
+                pendingTasks.forEach { task ->
+                    DailyTaskRow(
+                        task = task,
+                        isPending = true,
+                        onToggle = { onToggleTask(task) },
+                        onDelete = { onDeleteTask(task.id) },
+                    )
+                }
+            }
+
+            if (todayTasks.isNotEmpty()) {
+                HorizontalDivider(thickness = 1.dp, color = BorderHairline)
+                if (pendingTasks.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.tasks_section_today),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = TextSecondary,
+                        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+                    )
+                }
+                todayTasks.forEachIndexed { index, task ->
+                    if (index > 0 || pendingTasks.isEmpty()) {
+                        if (index > 0) {
+                            HorizontalDivider(thickness = 1.dp, color = BorderHairline)
+                        }
+                    }
+                    DailyTaskRow(
+                        task = task,
+                        isPending = false,
+                        onToggle = { onToggleTask(task) },
+                        onDelete = { onDeleteTask(task.id) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HabitProtocolRow(
-    habit: HabitEntity,
+private fun DailyTaskRow(
+    task: DailyTaskUi,
+    isPending: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -328,15 +323,15 @@ private fun HabitProtocolRow(
                 onClick = onToggle,
             )
             .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-            .testTag("habit_row_${habit.id}"),
+            .testTag("task_row_${task.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
-            checked = habit.isCompleted,
+            checked = task.isCompleted,
             onCheckedChange = null,
             colors = CheckboxDefaults.colors(
                 checkedColor = AccentEmerald,
-                uncheckedColor = TextSecondary,
+                uncheckedColor = if (isPending) AccentAmber else TextSecondary,
                 checkmarkColor = ObsidianBackground,
             ),
         )
@@ -344,23 +339,41 @@ private fun HabitProtocolRow(
         Spacer(modifier = Modifier.width(4.dp))
 
         Text(
-            text = habit.title,
+            text = task.title,
             style = MaterialTheme.typography.bodyMedium.copy(
-                textDecoration = if (habit.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
             ),
-            color = if (habit.isCompleted) TextTertiary else TextPrimary,
+            color = if (task.isCompleted) TextTertiary else TextPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
 
+        if (isPending && task.dueDateLabel.isNotBlank()) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(AccentAmberMuted)
+                    .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = task.dueDateLabel,
+                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                    color = AccentAmber,
+                    maxLines = 1,
+                )
+            }
+        }
+
         IconButton(
             onClick = onDelete,
-            modifier = Modifier.testTag("delete_habit_${habit.id}"),
+            modifier = Modifier.testTag("delete_task_${task.id}"),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.cd_delete_protocol),
+                contentDescription = stringResource(R.string.cd_delete_task),
                 tint = TextTertiary,
                 modifier = Modifier.size(16.dp),
             )

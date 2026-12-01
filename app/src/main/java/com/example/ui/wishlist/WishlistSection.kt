@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +74,7 @@ fun WishlistSection(
     isTabletWidth: Boolean,
     horizontalPad: Dp,
     onSelectFilter: (WishlistCategory?) -> Unit,
+    onOpenLink: (String) -> Unit,
     onPromoteItem: (WishlistItemUi) -> Unit,
     onDeleteItem: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -136,6 +138,7 @@ fun WishlistSection(
                 ) { item ->
                     WishlistItemCard(
                         item = item,
+                        onOpenLink = { onOpenLink(item.linkUrl) },
                         onPromote = { onPromoteItem(item) },
                         onDelete = { onDeleteItem(item.id) },
                     )
@@ -183,6 +186,7 @@ private fun WishlistFilterChip(
 @Composable
 private fun WishlistItemCard(
     item: WishlistItemUi,
+    onOpenLink: () -> Unit,
     onPromote: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -276,6 +280,36 @@ private fun WishlistItemCard(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            if (item.linkUrl.isNotBlank()) {
+                OutlinedButton(
+                    onClick = onOpenLink,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentSky.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = AccentSkyMuted,
+                        contentColor = AccentSky,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("open_wishlist_link_${item.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.wishlist_open_link),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             OutlinedButton(
                 onClick = onPromote,

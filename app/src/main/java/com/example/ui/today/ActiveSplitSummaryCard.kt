@@ -27,10 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,29 +55,8 @@ fun ActiveSplitSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
-    val isDone = summary.isSessionComplete
-    val accentColor = when {
-        summary.isRestDay -> AccentEmerald
-        isDone -> AccentEmerald
-        else -> AccentIndigoLight
-    }
-    val badgeBg = when {
-        summary.isRestDay -> AccentEmeraldMuted
-        isDone -> AccentEmeraldMuted
-        else -> AccentIndigoMuted
-    }
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            accentColor.copy(alpha = 0.48f),
-            BorderHairline,
-        ),
-    )
-    val cardBrush = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF17171D),
-            ElevatedSurface,
-        ),
-    )
+    val accentColor = if (summary.isRestDay) AccentEmerald else AccentIndigoLight
+    val badgeBg = if (summary.isRestDay) AccentEmeraldMuted else AccentIndigoMuted
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
@@ -89,17 +64,8 @@ fun ActiveSplitSummaryCard(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(cardBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(badgeBg, badgeBg.copy(alpha = 0f)),
-                        center = Offset(28.dp.toPx(), size.height / 2f),
-                        radius = 110.dp.toPx(),
-                    ),
-                )
-            }
-            .border(1.dp, borderBrush, shape)
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = AccentIndigo),
@@ -114,32 +80,14 @@ fun ActiveSplitSummaryCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(badgeBg)
-                    .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FitnessCenter,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Text(
-                text = stringResource(R.string.section_active_split),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = TextSecondary,
-                maxLines = 1,
+            Icon(
+                imageVector = Icons.Rounded.FitnessCenter,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp),
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Text(
                 text = if (summary.isRestDay) {
@@ -164,14 +112,14 @@ fun ActiveSplitSummaryCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(badgeBg)
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = when {
-                        summary.isRestDay -> stringResource(R.string.today_rest_day_badge)
-                        isDone -> stringResource(R.string.today_split_complete)
-                        else -> stringResource(
+                    text = if (summary.isRestDay) {
+                        stringResource(R.string.today_rest_day_badge)
+                    } else {
+                        stringResource(
                             R.string.today_split_status,
                             summary.completedExercises,
                             summary.totalExercises,
@@ -211,18 +159,6 @@ fun TodaySleepSummaryCard(
         sleepSummary.isLogged -> AccentAmberMuted
         else -> AccentSkyMuted
     }
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            accentColor.copy(alpha = 0.42f),
-            BorderHairline,
-        ),
-    )
-    val cardBrush = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF17171D),
-            ElevatedSurface,
-        ),
-    )
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
@@ -230,17 +166,8 @@ fun TodaySleepSummaryCard(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(cardBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(badgeBg, badgeBg.copy(alpha = 0f)),
-                        center = Offset(28.dp.toPx(), size.height / 2f),
-                        radius = 110.dp.toPx(),
-                    ),
-                )
-            }
-            .border(1.dp, borderBrush, shape)
+            .background(ElevatedSurface)
+            .border(1.dp, BorderHairline, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = accentColor),
@@ -255,27 +182,18 @@ fun TodaySleepSummaryCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(badgeBg)
-                    .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Bedtime,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.Bedtime,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp),
+            )
 
             Spacer(modifier = Modifier.width(10.dp))
 
             Text(
                 text = stringResource(R.string.section_today_sleep),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -292,7 +210,7 @@ fun TodaySleepSummaryCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(badgeBg)
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(

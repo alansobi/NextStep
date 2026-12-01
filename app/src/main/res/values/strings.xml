@@ -6,34 +6,43 @@
     <string name="tab_fitness">Fitness</string>
     <string name="tab_vault_goals">Vault</string>
     <string name="tab_vault_short">Vault</string>
-    <string name="tab_recycle_bin">Bin</string>
+    <string name="tab_recycle_bin">Recovery Bin</string>
+    <string name="tab_ai">AI</string>
     <string name="tab_wishlist">Wishlist</string>
 
     <!-- Today Command Center -->
     <string name="section_critical_deadline">CRITICAL · 1</string>
     <string name="section_critical_deadlines_count">CRITICAL · %1$d</string>
-    <string name="section_active_split">ACTIVE TRAINING SPLIT</string>
-    <string name="today_split_status">%1$d/%2$d exercises · %3$d/%4$d sets</string>
+    <string name="section_active_split">WORKOUT</string>
+    <string name="today_split_status">%1$d/%2$d · %3$d/%4$d sets</string>
     <string name="today_split_complete">Session Complete</string>
     <string name="today_rest_day_title">Rest Day</string>
-    <string name="today_rest_day_badge">REST DAY</string>
+    <string name="today_rest_day_badge">REST</string>
     <string name="today_scheduled_badge">TODAY</string>
-    <string name="section_daily_protocol">DAILY EXECUTION PROTOCOL</string>
-    <string name="action_reset_cycle">Reset Cycle</string>
-    <string name="placeholder_new_protocol">New daily protocol item…</string>
+    <string name="section_water_tracker">WATER INTAKE</string>
+    <string name="water_liters_progress">%1$s / 3.0 L</string>
+    <string name="water_half_liter_short">½L</string>
+    <string name="cd_water_checkbox">Toggle 0.5 liter water glass %1$d</string>
+    <string name="section_daily_tasks">DAILY TASKS</string>
+    <string name="tasks_section_pending">PENDING · %1$d</string>
+    <string name="tasks_section_today">TODAY</string>
+    <string name="task_due_today_chip">Today</string>
+    <string name="task_due_tomorrow_chip">Tomorrow</string>
+    <string name="placeholder_new_task">Add a task…</string>
     <string name="action_save">Add</string>
-    <string name="empty_habits_message">No execution protocols queued. Tap + above to add one.</string>
+    <string name="empty_tasks_message">No tasks queued for today. Tap + above to add one.</string>
     <string name="cd_expand_deadline">Expand deadline banner</string>
     <string name="cd_collapse_deadline">Collapse deadline banner</string>
-    <string name="cd_delete_protocol">Delete protocol</string>
-    <string name="cd_add_protocol">Add new protocol</string>
-    <string name="cd_cancel_add_protocol">Cancel adding protocol</string>
-    <string name="cd_toggle_protocol">Toggle protocol completion</string>
-    <string name="cd_completion_ring">Daily completion progress</string>
+    <string name="cd_delete_task">Delete task</string>
+    <string name="cd_add_task">Add new task</string>
+    <string name="cd_cancel_add_task">Cancel adding task</string>
+    <string name="cd_save_task">Save task</string>
+    <string name="cd_open_recycle_bin">Open recovery bin</string>
     <string name="cd_open_wishlist">Open wishlist</string>
-    <string name="cd_ai_assistant">AI assistant</string>
     <string name="cd_navigate_back">Navigate back</string>
-    <string name="feedback_ai_coming_soon">AI assistant coming soon</string>
+    <string name="ai_tab_title">NextStep AI</string>
+    <string name="ai_placeholder_heading">AI Assistant Coming Soon</string>
+    <string name="ai_placeholder_body">Smart task scheduling, workout adjustments, and study breakdowns will live here.</string>
 
     <!-- Academics Tab -->
     <string name="academics_segment_deadlines">Strict Deadlines</string>
@@ -182,6 +191,10 @@
     <string name="modal_add_wishlist_title">Add to Wishlist</string>
     <string name="field_wishlist_title">Title</string>
     <string name="placeholder_wishlist_title">e.g. Designing Data-Intensive Apps</string>
+    <string name="field_wishlist_link">Link / URL (Optional)</string>
+    <string name="placeholder_wishlist_link">https://youtube.com/… or article link</string>
+    <string name="wishlist_open_link">Open Link</string>
+    <string name="feedback_invalid_link">Could not open link on this device</string>
     <string name="field_wishlist_notes">Scope / Notes (Optional)</string>
     <string name="placeholder_wishlist_notes">Why this matters or target modules…</string>
     <string name="action_save_wishlist">Add to Queue</string>
@@ -193,7 +206,7 @@
     <string name="action_promote_course">Move to Velocity</string>
     <string name="action_promote_project">Add to Strict Deadlines</string>
 
-    <string name="feedback_promoted_book">Added \"Read: %1$s\" to Daily Execution Protocol</string>
+    <string name="feedback_promoted_book">Added \"Read: %1$s\" to Today\u0027s Tasks</string>
     <string name="feedback_promoted_youtube">Moved \"%1$s\" to Self-Paced Velocity</string>
     <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
     <string name="feedback_archived_trophy">Archived \"%1$s\" to Trophy Room</string>

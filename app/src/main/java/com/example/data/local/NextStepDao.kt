@@ -8,36 +8,40 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NextStepDao {
-    // Habits
-    @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC")
-    fun observeHabits(): Flow<List<HabitEntity>>
+    // Daily Tasks
+    @Query("SELECT * FROM daily_tasks ORDER BY isCompleted ASC, dueDateKey ASC, id ASC")
+    fun observeDailyTasks(): Flow<List<DailyTaskEntity>>
 
-    @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC")
-    suspend fun getAllHabitsOnce(): List<HabitEntity>
+    @Query("SELECT * FROM daily_tasks ORDER BY id ASC")
+    suspend fun getAllDailyTasksOnce(): List<DailyTaskEntity>
 
-    @Query("SELECT * FROM habits WHERE id = :id LIMIT 1")
-    suspend fun getHabitById(id: Int): HabitEntity?
+    @Query("SELECT * FROM daily_tasks WHERE id = :id LIMIT 1")
+    suspend fun getDailyTaskById(id: Int): DailyTaskEntity?
 
-    @Query("SELECT COUNT(*) FROM habits")
-    suspend fun getHabitCount(): Int
-
-    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM habits")
-    suspend fun getMaxHabitSortOrder(): Int
+    @Query("SELECT COUNT(*) FROM daily_tasks")
+    suspend fun getDailyTaskCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertHabits(habits: List<HabitEntity>)
+    suspend fun insertDailyTasks(tasks: List<DailyTaskEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertHabit(habit: HabitEntity)
+    suspend fun insertDailyTask(task: DailyTaskEntity)
 
-    @Query("UPDATE habits SET isCompleted = :isCompleted WHERE id = :id")
-    suspend fun updateHabitCompletion(id: Int, isCompleted: Boolean)
+    @Query("UPDATE daily_tasks SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
+    suspend fun updateDailyTaskCompletion(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
 
-    @Query("UPDATE habits SET isCompleted = 0")
-    suspend fun resetAllHabits()
+    @Query("DELETE FROM daily_tasks WHERE id = :id")
+    suspend fun deleteDailyTaskById(id: Int)
 
-    @Query("DELETE FROM habits WHERE id = :id")
-    suspend fun deleteHabitById(id: Int)
+    // Water Hydration Logs
+    @Query("SELECT * FROM water_logs WHERE dateKey = :dateKey LIMIT 1")
+    fun observeWaterLog(dateKey: String): Flow<WaterLogEntity?>
+
+    @Query("SELECT * FROM water_logs WHERE dateKey = :dateKey LIMIT 1")
+    suspend fun getWaterLog(dateKey: String): WaterLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWaterLog(log: WaterLogEntity)
 
     // Strict Deadlines
     @Query("SELECT * FROM deadlines WHERE isCompleted = 0 ORDER BY dueAtEpochMs ASC")

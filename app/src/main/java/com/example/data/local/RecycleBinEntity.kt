@@ -21,7 +21,7 @@ enum class RecycleItemType(
     val storageValue: String,
     val section: RecycleSourceSection,
 ) {
-    HABIT("HABIT", RecycleSourceSection.TODAY),
+    TASK("TASK", RecycleSourceSection.TODAY),
     DEADLINE("DEADLINE", RecycleSourceSection.ACADEMICS),
     COURSE("COURSE", RecycleSourceSection.ACADEMICS),
     WORKOUT_SPLIT("WORKOUT_SPLIT", RecycleSourceSection.FITNESS),
@@ -32,7 +32,8 @@ enum class RecycleItemType(
 
     companion object {
         fun fromStorage(value: String): RecycleItemType {
-            return entries.firstOrNull { it.storageValue == value } ?: HABIT
+            if (value == "HABIT") return TASK
+            return entries.firstOrNull { it.storageValue == value } ?: TASK
         }
     }
 }

@@ -57,7 +57,7 @@ fun TodayScreen(
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
             when (event) {
-                is TodayFeedbackEvent.HabitMovedToBin -> {
+                is TodayFeedbackEvent.TaskMovedToBin -> {
                     val result = snackbarHostState.showSnackbar(
                         message = context.getString(R.string.feedback_moved_to_bin, event.title),
                         actionLabel = context.getString(R.string.action_view_bin),
@@ -67,13 +67,6 @@ fun TodayScreen(
                         onOpenRecycleBin()
                     }
                 }
-
-                is TodayFeedbackEvent.AiPlaceholderTapped -> {
-                    snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.feedback_ai_coming_soon),
-                        duration = SnackbarDuration.Short,
-                    )
-                }
             }
         }
     }
@@ -81,6 +74,9 @@ fun TodayScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTabletWidth = maxWidth >= 600.dp
         val horizontalPad = if (isTabletWidth) 24.dp else 16.dp
+        val visibleSplitSummary = uiState.activeSplitSummary?.takeUnless { it.isSessionComplete }
+        val showSleepCard = !uiState.sleepSummary.isLogged
+        val hasAnyTelemetryCard = visibleSplitSummary != null || showSleepCard
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -94,55 +90,69 @@ fun TodayScreen(
         ) {
             item(key = "today_header") {
                 TodayHeader(
-                    completionPercent = uiState.completionPercent,
-                    completionFraction = uiState.completionFraction,
+                    recycleBinCount = uiState.recycleBinCount,
                     wishlistCount = uiState.wishlistCount,
-                    onAiClick = viewModel::onAiPlaceholderClick,
+                    onRecycleBinClick = onOpenRecycleBin,
                     onWishlistClick = onOpenWishlist,
                 )
             }
 
-            item(key = "fitness_sleep_telemetry_row") {
-                if (isTabletWidth) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        uiState.activeSplitSummary?.let { splitSummary ->
-                            ActiveSplitSummaryCard(
-                                summary = splitSummary,
-                                onClick = onOpenFitness,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (!uiState.sleepSummary.isLogged) {
-                            TodaySleepSummaryCard(
-                                sleepSummary = uiState.sleepSummary,
-                                onClick = onOpenSleep,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        uiState.activeSplitSummary?.let { splitSummary ->
-                            ActiveSplitSummaryCard(
-                                summary = splitSummary,
-                                onClick = onOpenFitness,
-                            )
-                        }
-                        AnimatedVisibility(
-                            visible = !uiState.sleepSummary.isLogged,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
+            if (hasAnyTelemetryCard) {
+                item(key = "fitness_sleep_telemetry_row") {
+                    if (isTabletWidth) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            TodaySleepSummaryCard(
-                                sleepSummary = uiState.sleepSummary,
-                                onClick = onOpenSleep,
-                            )
+                            visibleSplitSummary?.let { splitSummary ->
+                                ActiveSplitSummaryCard(
+                                    summary = splitSummary,
+                                    onClick = onOpenFitness,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (showSleepCard) {
+                                TodaySleepSummaryCard(
+                                    sleepSummary = uiState.sleepSummary,
+                                    onClick = onOpenSleep,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AnimatedVisibility(
+                                visible = visibleSplitSummary != null,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                            ) {
+                                visibleSplitSummary?.let { splitSummary ->
+                                    ActiveSplitSummaryCard(
+                                        summary = splitSummary,
+                                        onClick = onOpenFitness,
+                                    )
+                                }
+                            }
+                            AnimatedVisibility(
+                                visible = showSleepCard,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                            ) {
+                                TodaySleepSummaryCard(
+                                    sleepSummary = uiState.sleepSummary,
+                                    onClick = onOpenSleep,
+                                )
+                            }
                         }
                     }
                 }
+            }
+
+            item(key = "water_tracker") {
+                WaterTrackerCard(
+                    checkedMask = uiState.waterCheckedMask,
+                    onToggleSlot = viewModel::toggleWaterSlot,
+                )
             }
 
             if (isTabletWidth && uiState.activeAlerts.isNotEmpty()) {
@@ -160,18 +170,16 @@ fun TodayScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1.25f)) {
-                            DailyProtocolCard(
-                                habits = uiState.habits,
-                                completedCount = uiState.completedCount,
-                                totalCount = uiState.totalCount,
-                                isAddingHabit = uiState.isAddingHabit,
-                                newHabitDraft = uiState.newHabitDraft,
-                                onToggleHabit = viewModel::toggleHabit,
-                                onDeleteHabit = viewModel::deleteHabit,
-                                onSetAddingHabit = viewModel::setAddingHabit,
-                                onHabitDraftChanged = viewModel::updateHabitDraft,
-                                onSubmitNewHabit = viewModel::submitNewHabit,
-                                onResetCycle = viewModel::resetHabitCycle,
+                            DailyTasksCard(
+                                pendingTasks = uiState.pendingTasks,
+                                todayTasks = uiState.todayTasks,
+                                isAddingTask = uiState.isAddingTask,
+                                newTaskDraft = uiState.newTaskDraft,
+                                onToggleTask = viewModel::toggleTask,
+                                onDeleteTask = viewModel::deleteTask,
+                                onSetAddingTask = viewModel::setAddingTask,
+                                onTaskDraftChanged = viewModel::updateTaskDraft,
+                                onSubmitNewTask = viewModel::submitNewTask,
                             )
                         }
                     }
@@ -188,19 +196,17 @@ fun TodayScreen(
                     }
                 }
 
-                item(key = "daily_protocol") {
-                    DailyProtocolCard(
-                        habits = uiState.habits,
-                        completedCount = uiState.completedCount,
-                        totalCount = uiState.totalCount,
-                        isAddingHabit = uiState.isAddingHabit,
-                        newHabitDraft = uiState.newHabitDraft,
-                        onToggleHabit = viewModel::toggleHabit,
-                        onDeleteHabit = viewModel::deleteHabit,
-                        onSetAddingHabit = viewModel::setAddingHabit,
-                        onHabitDraftChanged = viewModel::updateHabitDraft,
-                        onSubmitNewHabit = viewModel::submitNewHabit,
-                        onResetCycle = viewModel::resetHabitCycle,
+                item(key = "daily_tasks") {
+                    DailyTasksCard(
+                        pendingTasks = uiState.pendingTasks,
+                        todayTasks = uiState.todayTasks,
+                        isAddingTask = uiState.isAddingTask,
+                        newTaskDraft = uiState.newTaskDraft,
+                        onToggleTask = viewModel::toggleTask,
+                        onDeleteTask = viewModel::deleteTask,
+                        onSetAddingTask = viewModel::setAddingTask,
+                        onTaskDraftChanged = viewModel::updateTaskDraft,
+                        onSubmitNewTask = viewModel::submitNewTask,
                     )
                 }
             }

@@ -3,11 +3,11 @@ package com.example.data.repository
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.CourseRecyclePayload
+import com.example.data.local.DailyTaskEntity
+import com.example.data.local.DailyTaskRecyclePayload
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.DeadlineRecyclePayload
-import com.example.data.local.HabitEntity
-import com.example.data.local.HabitRecyclePayload
 import com.example.data.local.NextStepDao
 import com.example.data.local.PhysiqueEntryEntity
 import com.example.data.local.PhysiqueEntryRecyclePayload
@@ -18,6 +18,7 @@ import com.example.data.local.SleepLogEntity
 import com.example.data.local.TrophyCategory
 import com.example.data.local.TrophyEntity
 import com.example.data.local.TrophyRecyclePayload
+import com.example.data.local.WaterLogEntity
 import com.example.data.local.WishlistCategory
 import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WishlistItemRecyclePayload
@@ -55,7 +56,8 @@ class NextStepRepository(
         const val RECYCLE_RETENTION_MS = RECYCLE_RETENTION_DAYS * 24L * 60L * 60L * 1000L
     }
 
-    val habits: Flow<List<HabitEntity>> = dao.observeHabits()
+    val dailyTasks: Flow<List<DailyTaskEntity>> = dao.observeDailyTasks()
+    fun observeWaterLog(dateKey: String): Flow<WaterLogEntity?> = dao.observeWaterLog(dateKey)
     val activeDeadlines: Flow<List<DeadlineEntity>> = dao.observeActiveDeadlines()
     val allDeadlines: Flow<List<DeadlineEntity>> = dao.observeAllDeadlines()
     val activeSelfPacedCourses: Flow<List<SelfPacedCourseEntity>> = dao.observeActiveSelfPacedCourses()
@@ -73,23 +75,19 @@ class NextStepRepository(
         dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
 
         if (!snapshot.hasSeededDefaults) {
-            if (dao.getHabitCount() == 0) {
-                dao.insertHabits(
+            if (dao.getDailyTaskCount() == 0) {
+                val todayKey = WeekdaySchedule.todayDateKey()
+                dao.insertDailyTasks(
                     listOf(
-                        HabitEntity(
+                        DailyTaskEntity(
                             title = "Deep Reading — 30 mins",
+                            dueDateKey = todayKey,
                             isCompleted = false,
-                            sortOrder = 0,
                         ),
-                        HabitEntity(
-                            title = "8h Sleep Window",
+                        DailyTaskEntity(
+                            title = "Review Today\u0027s Priority Work",
+                            dueDateKey = todayKey,
                             isCompleted = false,
-                            sortOrder = 1,
-                        ),
-                        HabitEntity(
-                            title = "Hydration — 3L",
-                            isCompleted = false,
-                            sortOrder = 2,
                         ),
                     ),
                 )
@@ -325,17 +323,21 @@ class NextStepRepository(
     }
 
     private suspend fun deduplicateSeededRows(currentActiveSplitId: Int) {
-        // 1. Deduplicate identical habits
-        val habits = dao.getAllHabitsOnce()
-        habits.groupBy { it.title.trim().lowercase(Locale.US) }.values.forEach { group ->
+        // 1. Deduplicate identical daily tasks on the same date
+        val tasks = dao.getAllDailyTasksOnce()
+        tasks.groupBy { it.title.trim().lowercase(Locale.US) to it.dueDateKey }.values.forEach { group ->
             if (group.size > 1) {
                 val keeper = group.minByOrNull { it.id } ?: return@forEach
-                val anyCompleted = group.any { it.isCompleted }
-                if (anyCompleted && !keeper.isCompleted) {
-                    dao.updateHabitCompletion(id = keeper.id, isCompleted = true)
+                val completedTask = group.firstOrNull { it.isCompleted }
+                if (completedTask != null && !keeper.isCompleted) {
+                    dao.updateDailyTaskCompletion(
+                        id = keeper.id,
+                        isCompleted = true,
+                        completedAtEpochMs = completedTask.completedAtEpochMs ?: System.currentTimeMillis(),
+                    )
                 }
                 group.filter { it.id != keeper.id }.forEach { dup ->
-                    dao.deleteHabitById(dup.id)
+                    dao.deleteDailyTaskById(dup.id)
                 }
             }
         }
@@ -438,50 +440,65 @@ class NextStepRepository(
         }
     }
 
-    // Habits
-    suspend fun toggleHabit(habit: HabitEntity) {
-        dao.updateHabitCompletion(id = habit.id, isCompleted = !habit.isCompleted)
+    // Daily Tasks
+    suspend fun toggleDailyTask(task: DailyTaskEntity) {
+        val nextCompleted = !task.isCompleted
+        dao.updateDailyTaskCompletion(
+            id = task.id,
+            isCompleted = nextCompleted,
+            completedAtEpochMs = if (nextCompleted) System.currentTimeMillis() else null,
+        )
     }
 
-    suspend fun addHabit(title: String) {
+    suspend fun addDailyTask(title: String, dueDateKey: String = WeekdaySchedule.todayDateKey()) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
-        val nextSortOrder = dao.getMaxHabitSortOrder() + 1
-        dao.insertHabit(
-            HabitEntity(
+        dao.insertDailyTask(
+            DailyTaskEntity(
                 title = trimmed,
+                dueDateKey = dueDateKey.ifBlank { WeekdaySchedule.todayDateKey() },
                 isCompleted = false,
-                sortOrder = nextSortOrder,
             ),
         )
     }
 
-    suspend fun deleteHabit(id: Int) {
-        val habit = dao.getHabitById(id) ?: return
+    suspend fun deleteDailyTask(id: Int) {
+        val task = dao.getDailyTaskById(id) ?: return
         val nowMs = System.currentTimeMillis()
         dao.insertRecycleBinItem(
             RecycleBinEntity(
-                itemType = RecycleItemType.HABIT.storageValue,
-                sourceSection = RecycleItemType.HABIT.section.storageValue,
-                title = habit.title,
-                subtitle = "Daily Execution Protocol",
+                itemType = RecycleItemType.TASK.storageValue,
+                sourceSection = RecycleItemType.TASK.section.storageValue,
+                title = task.title,
+                subtitle = "Task · ${task.dueDateKey}",
                 payloadJson = json.encodeToString(
-                    HabitRecyclePayload(
-                        title = habit.title,
-                        isCompleted = habit.isCompleted,
-                        sortOrder = habit.sortOrder,
-                        createdAtEpochMs = habit.createdAtEpochMs,
+                    DailyTaskRecyclePayload(
+                        title = task.title,
+                        dueDateKey = task.dueDateKey,
+                        isCompleted = task.isCompleted,
+                        completedAtEpochMs = task.completedAtEpochMs,
+                        createdAtEpochMs = task.createdAtEpochMs,
                     ),
                 ),
                 deletedAtEpochMs = nowMs,
                 expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
             ),
         )
-        dao.deleteHabitById(id)
+        dao.deleteDailyTaskById(id)
     }
 
-    suspend fun resetHabitCycle() {
-        dao.resetAllHabits()
+    // Water Hydration (6 x 0.5L checkboxes per day)
+    suspend fun toggleWaterCheckbox(dateKey: String, index: Int) {
+        if (index !in 0 until 6) return
+        val currentMask = dao.getWaterLog(dateKey)?.checkedMask ?: 0
+        val nextMask = (currentMask xor (1 shl index)) and 0b111111
+        dao.upsertWaterLog(
+            WaterLogEntity(
+                dateKey = dateKey,
+                checkedMask = nextMask,
+                updatedAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
     }
 
     suspend fun toggleDeadlineBannerCollapsed() {
@@ -1016,11 +1033,12 @@ class NextStepRepository(
         dao.deleteTrophyById(id)
     }
 
-    // Vault & Goals: Backlog Wishlist & Promotion Pipelines
+    // Wishlist & Promotion Pipelines
     suspend fun addWishlistItem(
         title: String,
         category: WishlistCategory,
         notes: String,
+        linkUrl: String = "",
     ) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
@@ -1029,6 +1047,7 @@ class NextStepRepository(
                 title = trimmed,
                 category = category.storageValue,
                 notes = notes.trim(),
+                linkUrl = linkUrl.trim(),
                 createdAtEpochMs = System.currentTimeMillis(),
             ),
         )
@@ -1053,6 +1072,7 @@ class NextStepRepository(
                         title = item.title,
                         category = item.category,
                         notes = item.notes,
+                        linkUrl = item.linkUrl,
                         createdAtEpochMs = item.createdAtEpochMs,
                     ),
                 ),
@@ -1065,13 +1085,12 @@ class NextStepRepository(
 
     suspend fun promoteBookWishlistItem(itemId: Int): String? {
         val item = dao.getWishlistItemById(itemId) ?: return null
-        val habitTitle = "Read: ${item.title}"
-        val nextSortOrder = dao.getMaxHabitSortOrder() + 1
-        dao.insertHabit(
-            HabitEntity(
-                title = habitTitle,
+        val taskTitle = "Read: ${item.title}"
+        dao.insertDailyTask(
+            DailyTaskEntity(
+                title = taskTitle,
+                dueDateKey = WeekdaySchedule.todayDateKey(),
                 isCompleted = false,
-                sortOrder = nextSortOrder,
             ),
         )
         dao.deleteWishlistItemById(itemId)
@@ -1128,13 +1147,15 @@ class NextStepRepository(
         val item = dao.getRecycleBinItemById(binId) ?: return null
         val type = RecycleItemType.fromStorage(item.itemType)
         when (type) {
-            RecycleItemType.HABIT -> {
-                val payload = json.decodeFromString<HabitRecyclePayload>(item.payloadJson)
-                dao.insertHabit(
-                    HabitEntity(
+            RecycleItemType.TASK -> {
+                val payload = json.decodeFromString<DailyTaskRecyclePayload>(item.payloadJson)
+                val targetDate = payload.dueDateKey.ifBlank { WeekdaySchedule.todayDateKey() }
+                dao.insertDailyTask(
+                    DailyTaskEntity(
                         title = payload.title,
+                        dueDateKey = targetDate,
                         isCompleted = payload.isCompleted,
-                        sortOrder = payload.sortOrder,
+                        completedAtEpochMs = payload.completedAtEpochMs,
                         createdAtEpochMs = payload.createdAtEpochMs,
                     ),
                 )
@@ -1258,6 +1279,7 @@ class NextStepRepository(
                         title = payload.title,
                         category = payload.category,
                         notes = payload.notes,
+                        linkUrl = payload.linkUrl,
                         createdAtEpochMs = payload.createdAtEpochMs,
                     ),
                 )
