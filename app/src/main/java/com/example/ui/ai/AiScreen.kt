@@ -2,6 +2,7 @@ package com.example.ui.ai
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -45,9 +47,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -95,6 +101,8 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.ai.PendingDeleteAction
+import com.example.data.ai.PendingDeleteStatus
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
@@ -169,10 +177,14 @@ fun AiScreen(
         }
     }
 
-    val lastMessageLength = uiState.messages.lastOrNull()?.text?.length ?: 0
+    val lastMessage = uiState.messages.lastOrNull()
+    val lastMessageLength = lastMessage?.text?.length ?: 0
+    val lastMessageActionSignature = (lastMessage?.appliedActions?.size ?: 0) +
+        (lastMessage?.actionWarnings?.size ?: 0) +
+        (lastMessage?.pendingDeletes?.size ?: 0)
     val scrollBucket = lastMessageLength / 48
-    LaunchedEffect(scrollBucket) {
-        if (scrollBucket > 0 && isNearBottom && listState.canScrollForward) {
+    LaunchedEffect(scrollBucket, lastMessageActionSignature, lastMessage?.isStreaming) {
+        if ((scrollBucket > 0 || lastMessageActionSignature > 0) && isNearBottom && listState.canScrollForward) {
             if (listState.layoutInfo.totalItemsCount > bottomAnchorIndex) {
                 listState.animateScrollToItem(bottomAnchorIndex)
             }
@@ -298,6 +310,8 @@ fun AiScreen(
                     ) { message ->
                         AiChatBubble(
                             message = message,
+                            onConfirmDeletes = { viewModel.confirmPendingDeletes(message.id) },
+                            onCancelDeletes = { viewModel.cancelPendingDeletes(message.id) },
                         )
                     }
 
@@ -386,6 +400,8 @@ fun AiScreen(
 @Composable
 private fun AiChatBubble(
     message: AiChatMessage,
+    onConfirmDeletes: () -> Unit,
+    onCancelDeletes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isUser = message.role == ChatRole.USER
@@ -508,6 +524,230 @@ private fun AiChatBubble(
                             isStreaming = message.isStreaming,
                         )
                     }
+                }
+
+                val hasActionAttachments = message.appliedActions.isNotEmpty() ||
+                    message.actionWarnings.isNotEmpty() ||
+                    message.pendingDeletes.isNotEmpty()
+                AnimatedVisibility(
+                    visible = !message.isStreaming && hasActionAttachments,
+                    enter = fadeIn(
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    ) + expandVertically(
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        message.appliedActions.forEachIndexed { index, summary ->
+                            AiActionStatusRow(
+                                text = summary,
+                                isWarning = false,
+                                modifier = Modifier.testTag("ai_applied_action_${message.id}_$index"),
+                            )
+                        }
+
+                        message.actionWarnings.forEachIndexed { index, warning ->
+                            AiActionStatusRow(
+                                text = warning,
+                                isWarning = true,
+                                modifier = Modifier.testTag("ai_action_warning_${message.id}_$index"),
+                            )
+                        }
+
+                        if (message.pendingDeletes.isNotEmpty()) {
+                            AiDeleteConfirmationCard(
+                                messageId = message.id,
+                                pendingDeletes = message.pendingDeletes,
+                                deleteStatus = message.deleteStatus,
+                                onConfirmDeletes = onConfirmDeletes,
+                                onCancelDeletes = onCancelDeletes,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiActionStatusRow(
+    text: String,
+    isWarning: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = if (isWarning) AccentAmberMuted else AccentEmerald.copy(alpha = 0.12f)
+    val borderColor = if (isWarning) AccentAmber.copy(alpha = 0.4f) else AccentEmerald.copy(alpha = 0.35f)
+    val tintColor = if (isWarning) AccentAmber else AccentEmerald
+    val icon = if (isWarning) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tintColor,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextPrimary,
+        )
+    }
+}
+
+@Composable
+private fun AiDeleteConfirmationCard(
+    messageId: Long,
+    pendingDeletes: List<PendingDeleteAction>,
+    deleteStatus: PendingDeleteStatus,
+    onConfirmDeletes: () -> Unit,
+    onCancelDeletes: () -> Unit,
+) {
+    val borderColor = if (deleteStatus == PendingDeleteStatus.PENDING) {
+        AccentRose.copy(alpha = 0.5f)
+    } else {
+        BorderHairline
+    }
+    val headerTint = if (deleteStatus == PendingDeleteStatus.PENDING) AccentRose else TextSecondary
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(ObsidianBackground)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("ai_delete_card_$messageId"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.DeleteOutline,
+                contentDescription = null,
+                tint = headerTint,
+                modifier = Modifier.size(16.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.ai_delete_confirm_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextPrimary,
+                )
+                if (deleteStatus == PendingDeleteStatus.PENDING) {
+                    Text(
+                        text = stringResource(R.string.ai_delete_confirm_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            pendingDeletes.forEach { item ->
+                Text(
+                    text = "• ${item.sectionLabel}: ${item.displayLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (deleteStatus == PendingDeleteStatus.PENDING) TextPrimary else TextSecondary,
+                )
+            }
+        }
+
+        when (deleteStatus) {
+            PendingDeleteStatus.PENDING -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onCancelDeletes,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ai_cancel_delete_$messageId"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_delete_cancel_button),
+                            color = TextSecondary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    OutlinedButton(
+                        onClick = onConfirmDeletes,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = AccentRoseMuted,
+                            contentColor = AccentRose,
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ai_confirm_delete_$messageId"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_delete_confirm_button),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
+            PendingDeleteStatus.CONFIRMED -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.testTag("ai_delete_confirmed_status_$messageId"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = AccentEmerald,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_delete_status_confirmed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AccentEmerald,
+                    )
+                }
+            }
+
+            PendingDeleteStatus.CANCELLED -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.testTag("ai_delete_cancelled_status_$messageId"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Cancel,
+                        contentDescription = null,
+                        tint = TextTertiary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_delete_status_cancelled),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextTertiary,
+                    )
                 }
             }
         }

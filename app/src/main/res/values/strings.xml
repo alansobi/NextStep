@@ -74,6 +74,12 @@
     <string name="ai_note_clear">Clear</string>
     <string name="ai_settings_save">Save</string>
     <string name="feedback_ai_settings_saved">AI settings saved</string>
+    <string name="ai_delete_confirm_title">Confirm move to Recycle Bin</string>
+    <string name="ai_delete_confirm_subtitle">Deleted items stay recoverable for 7 days.</string>
+    <string name="ai_delete_confirm_button">Confirm Delete</string>
+    <string name="ai_delete_cancel_button">Cancel</string>
+    <string name="ai_delete_status_confirmed">Moved to Recycle Bin</string>
+    <string name="ai_delete_status_cancelled">Delete cancelled</string>
 
     <!-- Academics Tab -->
     <string name="academics_segment_deadlines">Strict Deadlines</string>

@@ -30,6 +30,9 @@ interface NextStepDao {
     @Query("UPDATE daily_tasks SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
     suspend fun updateDailyTaskCompletion(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
 
+    @Query("UPDATE daily_tasks SET title = :title, dueDateKey = :dueDateKey WHERE id = :id")
+    suspend fun updateDailyTask(id: Int, title: String, dueDateKey: String)
+
     @Query("DELETE FROM daily_tasks WHERE id = :id")
     suspend fun deleteDailyTaskById(id: Int)
 
@@ -68,6 +71,19 @@ interface NextStepDao {
     @Query("UPDATE deadlines SET isCompleted = :isCompleted, completedAtEpochMs = :completedAtEpochMs WHERE id = :id")
     suspend fun setDeadlineCompleted(id: Int, isCompleted: Boolean, completedAtEpochMs: Long?)
 
+    @Query(
+        "UPDATE deadlines SET title = :title, category = :category, courseCode = :courseCode, " +
+            "dueAtEpochMs = :dueAtEpochMs, alertLeadTimeDays = :alertLeadTimeDays WHERE id = :id",
+    )
+    suspend fun updateDeadline(
+        id: Int,
+        title: String,
+        category: String,
+        courseCode: String,
+        dueAtEpochMs: Long,
+        alertLeadTimeDays: Int,
+    )
+
     @Query("DELETE FROM deadlines WHERE id = :id")
     suspend fun deleteDeadlineById(id: Int)
 
@@ -95,6 +111,18 @@ interface NextStepDao {
 
     @Query("UPDATE self_paced_courses SET completedModules = :completedModules WHERE id = :id")
     suspend fun updateCourseModules(id: Int, completedModules: Int)
+
+    @Query(
+        "UPDATE self_paced_courses SET title = :title, source = :source, " +
+            "totalModules = :totalModules, completedModules = :completedModules WHERE id = :id",
+    )
+    suspend fun updateSelfPacedCourse(
+        id: Int,
+        title: String,
+        source: String,
+        totalModules: Int,
+        completedModules: Int,
+    )
 
     @Query(
         "UPDATE self_paced_courses " +
@@ -165,11 +193,25 @@ interface NextStepDao {
     @Query("UPDATE workout_splits SET assignedDaysMask = :assignedDaysMask WHERE id = :id")
     suspend fun updateSplitAssignedDays(id: Int, assignedDaysMask: Int)
 
+    @Query("UPDATE workout_splits SET name = :name WHERE id = :id")
+    suspend fun updateWorkoutSplitName(id: Int, name: String)
+
     @Query("DELETE FROM workout_splits WHERE id = :id")
     suspend fun deleteWorkoutSplitById(id: Int)
 
     @Query("UPDATE workout_exercises SET splitId = :newSplitId WHERE id = :exerciseId")
     suspend fun reassignExerciseSplit(exerciseId: Int, newSplitId: Int)
+
+    @Query(
+        "UPDATE workout_exercises SET name = :name, sets = :sets, reps = :reps, targetWeight = :targetWeight WHERE id = :id",
+    )
+    suspend fun updateWorkoutExercise(
+        id: Int,
+        name: String,
+        sets: Int,
+        reps: Int,
+        targetWeight: String,
+    )
 
     @Query("DELETE FROM workout_exercises WHERE id = :id")
     suspend fun deleteExerciseById(id: Int)
@@ -228,6 +270,18 @@ interface NextStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrophies(trophies: List<TrophyEntity>)
 
+    @Query(
+        "UPDATE trophies SET title = :title, category = :category, " +
+            "completedAtEpochMs = :completedAtEpochMs, takeawayNotes = :takeawayNotes WHERE id = :id",
+    )
+    suspend fun updateTrophy(
+        id: Int,
+        title: String,
+        category: String,
+        completedAtEpochMs: Long,
+        takeawayNotes: String,
+    )
+
     @Query("DELETE FROM trophies WHERE id = :id")
     suspend fun deleteTrophyById(id: Int)
 
@@ -249,6 +303,17 @@ interface NextStepDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWishlistItems(items: List<WishlistItemEntity>)
+
+    @Query(
+        "UPDATE wishlist_items SET title = :title, category = :category, notes = :notes, linkUrl = :linkUrl WHERE id = :id",
+    )
+    suspend fun updateWishlistItem(
+        id: Int,
+        title: String,
+        category: String,
+        notes: String,
+        linkUrl: String,
+    )
 
     @Query("DELETE FROM wishlist_items WHERE id = :id")
     suspend fun deleteWishlistItemById(id: Int)

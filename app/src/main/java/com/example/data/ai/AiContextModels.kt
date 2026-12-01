@@ -35,6 +35,7 @@ data class AiCourseContext(
 )
 
 data class AiExerciseContext(
+    val id: Int = 0,
     val name: String,
     val sets: Int,
     val reps: Int,
@@ -64,6 +65,7 @@ data class AiSleepContext(
 )
 
 data class AiTrophyContext(
+    val id: Int = 0,
     val title: String,
     val category: TrophyCategory,
     val completedDateLabel: String,
@@ -71,6 +73,7 @@ data class AiTrophyContext(
 )
 
 data class AiWishlistContext(
+    val id: Int = 0,
     val title: String,
     val category: WishlistCategory,
     val notes: String,

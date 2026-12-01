@@ -228,6 +228,26 @@ class NextStepRepository(
         )
     }
 
+    suspend fun setDailyTaskCompleted(id: Int, isCompleted: Boolean) {
+        dao.updateDailyTaskCompletion(
+            id = id,
+            isCompleted = isCompleted,
+            completedAtEpochMs = if (isCompleted) System.currentTimeMillis() else null,
+        )
+    }
+
+    suspend fun updateDailyTask(id: Int, title: String, dueDateKey: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        dao.updateDailyTask(
+            id = id,
+            title = trimmed,
+            dueDateKey = dueDateKey.ifBlank { WeekdaySchedule.todayDateKey() },
+        )
+    }
+
+    suspend fun getAllDailyTasksOnce(): List<DailyTaskEntity> = dao.getAllDailyTasksOnce()
+
     suspend fun deleteDailyTask(id: Int) {
         val task = dao.getDailyTaskById(id) ?: return
         val nowMs = System.currentTimeMillis()
@@ -267,6 +287,20 @@ class NextStepRepository(
         )
     }
 
+    suspend fun setWaterSlots(dateKey: String, slotCount: Int) {
+        val clamped = slotCount.coerceIn(0, 6)
+        val mask = if (clamped == 0) 0 else (1 shl clamped) - 1
+        dao.upsertWaterLog(
+            WaterLogEntity(
+                dateKey = dateKey,
+                checkedMask = mask,
+                updatedAtEpochMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun getWaterLogOnce(dateKey: String): WaterLogEntity? = dao.getWaterLog(dateKey)
+
     suspend fun toggleDeadlineBannerCollapsed() {
         preferencesStore.toggleDeadlineBannerCollapsed()
     }
@@ -292,6 +326,28 @@ class NextStepRepository(
             ),
         )
     }
+
+    suspend fun updateDeadline(
+        deadlineId: Int,
+        title: String,
+        category: DeadlineCategory,
+        courseCode: String,
+        dueAtEpochMs: Long,
+        alertLeadTimeDays: Int,
+    ) {
+        val trimmedTitle = title.trim()
+        if (trimmedTitle.isEmpty()) return
+        dao.updateDeadline(
+            id = deadlineId,
+            title = trimmedTitle,
+            category = category.storageValue,
+            courseCode = courseCode.trim(),
+            dueAtEpochMs = dueAtEpochMs,
+            alertLeadTimeDays = alertLeadTimeDays.coerceIn(1, 30),
+        )
+    }
+
+    suspend fun getAllDeadlinesOnce(): List<DeadlineEntity> = dao.getAllDeadlinesOnce()
 
     suspend fun toggleDeadlineCompleted(deadlineId: Int, targetCompleted: Boolean): String? {
         val nowMs = System.currentTimeMillis()
@@ -399,6 +455,34 @@ class NextStepRepository(
         val next = (course.completedModules - 1).coerceAtLeast(0)
         dao.updateCourseModules(id = courseId, completedModules = next)
     }
+
+    suspend fun setCourseCompletedModules(courseId: Int, completedModules: Int) {
+        val course = dao.getSelfPacedCourseById(courseId) ?: return
+        val next = completedModules.coerceIn(0, course.totalModules)
+        dao.updateCourseModules(id = courseId, completedModules = next)
+    }
+
+    suspend fun updateSelfPacedCourse(
+        courseId: Int,
+        title: String,
+        source: String,
+        totalModules: Int,
+        completedModules: Int,
+    ) {
+        val trimmedTitle = title.trim()
+        if (trimmedTitle.isEmpty()) return
+        val safeTotal = totalModules.coerceIn(1, 999)
+        val safeCompleted = completedModules.coerceIn(0, safeTotal)
+        dao.updateSelfPacedCourse(
+            id = courseId,
+            title = trimmedTitle,
+            source = source.trim().ifEmpty { "YouTube" },
+            totalModules = safeTotal,
+            completedModules = safeCompleted,
+        )
+    }
+
+    suspend fun getAllSelfPacedCoursesOnce(): List<SelfPacedCourseEntity> = dao.getAllSelfPacedCoursesOnce()
 
     suspend fun deleteSelfPacedCourse(courseId: Int) {
         val course = dao.getSelfPacedCourseById(courseId) ?: return
@@ -581,9 +665,43 @@ class NextStepRepository(
         }
     }
 
-    suspend fun deleteWorkoutSplit(splitId: Int): String? {
+    suspend fun renameWorkoutSplit(splitId: Int, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        dao.updateWorkoutSplitName(splitId, trimmed)
+    }
+
+    suspend fun createSplitReturningId(name: String, assignedDaysMask: Int = 0): Int {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return -1
+        val cleanMask = assignedDaysMask and WeekdaySchedule.ALL_DAYS_MASK
+        val sortOrder = dao.getMaxSplitSortOrder() + 1
+        if (cleanMask != 0) {
+            dao.getAllWorkoutSplitsOnce().forEach { existing ->
+                val remaining = existing.assignedDaysMask and cleanMask.inv()
+                if (remaining != existing.assignedDaysMask) {
+                    dao.updateSplitAssignedDays(existing.id, remaining)
+                }
+            }
+        }
+        val id = dao.insertWorkoutSplit(
+            WorkoutSplitEntity(
+                name = trimmed,
+                sortOrder = sortOrder,
+                assignedDaysMask = cleanMask,
+            ),
+        ).toInt()
+        preferencesStore.setActiveSplitId(id)
+        return id
+    }
+
+    suspend fun getAllWorkoutSplitsOnce(): List<WorkoutSplitEntity> = dao.getAllWorkoutSplitsOnce()
+
+    suspend fun getAllWorkoutExercisesOnce(): List<WorkoutExerciseEntity> = dao.getAllWorkoutExercisesOnce()
+
+    suspend fun deleteWorkoutSplit(splitId: Int, allowLastSplitDelete: Boolean = false): String? {
         val splits = dao.getAllWorkoutSplitsOnce()
-        if (splits.size <= 1) return null
+        if (!allowLastSplitDelete && splits.size <= 1) return null
         val target = splits.firstOrNull { it.id == splitId } ?: return null
         val exercises = dao.getAllWorkoutExercisesOnce().filter { it.splitId == splitId }
         val nowMs = System.currentTimeMillis()
@@ -622,6 +740,8 @@ class NextStepRepository(
         val fallback = splits.firstOrNull { it.id != splitId }
         if (fallback != null) {
             preferencesStore.setActiveSplitId(fallback.id)
+        } else {
+            preferencesStore.clearActiveSplitSelection()
         }
         return target.name
     }
@@ -687,6 +807,40 @@ class NextStepRepository(
 
     suspend fun resetSplitSets(splitId: Int) {
         dao.resetSplitSets(splitId)
+    }
+
+    suspend fun updateWorkoutExercise(
+        exerciseId: Int,
+        name: String,
+        sets: Int,
+        reps: Int,
+        targetWeight: String,
+    ) {
+        val existing = dao.getExerciseById(exerciseId) ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val safeSets = sets.coerceIn(1, 12)
+        val safeReps = reps.coerceIn(1, 100)
+        val safeWeight = targetWeight.trim().ifEmpty { "BW" }
+        dao.updateWorkoutExercise(
+            id = exerciseId,
+            name = trimmed,
+            sets = safeSets,
+            reps = safeReps,
+            targetWeight = safeWeight,
+        )
+        val validMask = if (safeSets >= 31) Int.MAX_VALUE else (1 shl safeSets) - 1
+        val trimmedMask = existing.completedSetsMask and validMask
+        if (trimmedMask != existing.completedSetsMask) {
+            dao.updateExerciseSetsMask(id = exerciseId, mask = trimmedMask)
+        }
+    }
+
+    suspend fun setExerciseCompletedSets(exerciseId: Int, completedSetsCount: Int) {
+        val existing = dao.getExerciseById(exerciseId) ?: return
+        val clamped = completedSetsCount.coerceIn(0, existing.sets)
+        val mask = if (clamped == 0) 0 else (1 shl clamped) - 1
+        dao.updateExerciseSetsMask(id = exerciseId, mask = mask)
     }
 
     // Fitness: Sleep Telemetry
@@ -799,6 +953,26 @@ class NextStepRepository(
         dao.deleteTrophyById(id)
     }
 
+    suspend fun updateTrophy(
+        id: Int,
+        title: String,
+        category: TrophyCategory,
+        completedAtEpochMs: Long,
+        takeawayNotes: String,
+    ) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        dao.updateTrophy(
+            id = id,
+            title = trimmed,
+            category = category.storageValue,
+            completedAtEpochMs = completedAtEpochMs,
+            takeawayNotes = takeawayNotes.trim(),
+        )
+    }
+
+    suspend fun getAllTrophiesOnce(): List<TrophyEntity> = dao.getAllTrophiesOnce()
+
     // Wishlist & Promotion Pipelines
     suspend fun addWishlistItem(
         title: String,
@@ -818,6 +992,26 @@ class NextStepRepository(
             ),
         )
     }
+
+    suspend fun updateWishlistItem(
+        id: Int,
+        title: String,
+        category: WishlistCategory,
+        notes: String,
+        linkUrl: String,
+    ) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        dao.updateWishlistItem(
+            id = id,
+            title = trimmed,
+            category = category.storageValue,
+            notes = notes.trim(),
+            linkUrl = linkUrl.trim(),
+        )
+    }
+
+    suspend fun getAllWishlistItemsOnce(): List<WishlistItemEntity> = dao.getAllWishlistItemsOnce()
 
     suspend fun deleteWishlistItem(id: Int) {
         val item = dao.getWishlistItemById(id) ?: return
@@ -1222,6 +1416,7 @@ class NextStepRepository(
                 val splitExercises = exercisesBySplit[split.id].orEmpty().map { ex ->
                     val doneSets = (0 until ex.sets).count { idx -> (ex.completedSetsMask and (1 shl idx)) != 0 }
                     AiExerciseContext(
+                        id = ex.id,
                         name = ex.name,
                         sets = ex.sets,
                         reps = ex.reps,
@@ -1259,6 +1454,7 @@ class NextStepRepository(
 
             val trophyContexts = trophyList.map { t ->
                 AiTrophyContext(
+                    id = t.id,
                     title = t.title,
                     category = TrophyCategory.fromStorage(t.category),
                     completedDateLabel = AcademicFormatters.formatDueDateShort(t.completedAtEpochMs),
@@ -1268,6 +1464,7 @@ class NextStepRepository(
 
             val wishlistContexts = wishlistList.map { w ->
                 AiWishlistContext(
+                    id = w.id,
                     title = w.title,
                     category = WishlistCategory.fromStorage(w.category),
                     notes = w.notes,

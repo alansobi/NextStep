@@ -77,7 +77,7 @@ object AiContextPreprocessor {
                     d.category.name.lowercase(Locale.US).replace('_', ' '),
                 ).joinToString(", ")
                 val metaBlock = if (meta.isNotEmpty()) " ($meta)" else ""
-                appendLine("- $prefix${d.title}$metaBlock: ${d.dueAtLabel} [${d.countdownLabel}]")
+                appendLine("- [id:${d.id}] $prefix${d.title}$metaBlock: ${d.dueAtLabel} [${d.countdownLabel}]")
             }
         }
 
@@ -87,7 +87,7 @@ object AiContextPreprocessor {
                 val title = task.title.trim()
                 if (title.isEmpty() || task.isCompleted) null else task.copy(title = title)
             }
-            .distinctBy { it.title.lowercase(Locale.US) to it.dueDateKey }
+            .distinctBy { it.id }
             .sortedWith(compareBy<AiTaskContext> { it.dueDateKey }.thenBy { it.title.lowercase(Locale.US) })
 
         val cleanedToday = snapshot.todayTasks
@@ -95,7 +95,7 @@ object AiContextPreprocessor {
                 val title = task.title.trim()
                 if (title.isEmpty()) null else task.copy(title = title)
             }
-            .distinctBy { it.title.lowercase(Locale.US) }
+            .distinctBy { it.id }
             .sortedWith(compareBy<AiTaskContext> { it.isCompleted }.thenBy { it.title.lowercase(Locale.US) })
 
         val cleanedUpcoming = snapshot.upcomingTasks
@@ -103,7 +103,7 @@ object AiContextPreprocessor {
                 val title = task.title.trim()
                 if (title.isEmpty() || task.isCompleted) null else task.copy(title = title)
             }
-            .distinctBy { it.title.lowercase(Locale.US) to it.dueDateKey }
+            .distinctBy { it.id }
             .sortedWith(compareBy<AiTaskContext> { it.dueDateKey }.thenBy { it.title.lowercase(Locale.US) })
             .take(10)
 
@@ -111,18 +111,14 @@ object AiContextPreprocessor {
             appendLine()
             appendLine("## Tasks")
             cleanedPending.forEach { task ->
-                appendLine("- [OVERDUE · ${task.dueDateKey}] ${task.title}")
+                appendLine("- [id:${task.id}] [OVERDUE · ${task.dueDateKey}] ${task.title}")
             }
-            val openToday = cleanedToday.filter { !it.isCompleted }
-            val doneTodayCount = cleanedToday.count { it.isCompleted }
-            openToday.forEach { task ->
-                appendLine("- [TODAY · OPEN] ${task.title}")
-            }
-            if (doneTodayCount > 0) {
-                appendLine("- [TODAY · DONE] $doneTodayCount completed")
+            cleanedToday.forEach { task ->
+                val statusTag = if (task.isCompleted) "TODAY · DONE" else "TODAY · OPEN"
+                appendLine("- [id:${task.id}] [$statusTag] ${task.title}")
             }
             cleanedUpcoming.forEach { task ->
-                appendLine("- [UPCOMING · ${task.dueDateKey}] ${task.title}")
+                appendLine("- [id:${task.id}] [UPCOMING · ${task.dueDateKey}] ${task.title}")
             }
         }
 
@@ -137,7 +133,7 @@ object AiContextPreprocessor {
                     hoursLoggedLabel = course.hoursLoggedLabel.trim(),
                 )
             }
-            .distinctBy { it.title.lowercase(Locale.US) }
+            .distinctBy { it.id }
             .sortedWith(
                 compareByDescending<AiCourseContext> { it.progressPercent }
                     .thenBy { it.title.lowercase(Locale.US) },
@@ -149,12 +145,12 @@ object AiContextPreprocessor {
             cleanedCourses.forEach { c ->
                 val src = if (c.source.isNotEmpty()) " (${c.source})" else ""
                 appendLine(
-                    "- ${c.title}$src: ${c.completedModules}/${c.totalModules} (${c.progressPercent}%), ${c.hoursLoggedLabel}",
+                    "- [id:${c.id}] ${c.title}$src: ${c.completedModules}/${c.totalModules} (${c.progressPercent}%), ${c.hoursLoggedLabel}",
                 )
             }
         }
 
-        // Priority 4: Fitness (today workout + compact weekly schedule for planning)
+        // Priority 4: Fitness (today workout + compact weekly schedule + split/exercise IDs)
         val todaySplitName = snapshot.todayScheduledSplitName?.trim()?.takeIf { it.isNotEmpty() }
         val cleanedSplits = snapshot.workoutSplits
             .mapNotNull { split ->
@@ -169,11 +165,11 @@ object AiContextPreprocessor {
                             if (exName.isEmpty()) null
                             else ex.copy(name = exName, targetWeight = ex.targetWeight.trim())
                         }
-                        .distinctBy { it.name.lowercase(Locale.US) }
+                        .distinctBy { it.id }
                         .sortedBy { it.sets > 0 && it.completedSets >= it.sets },
                 )
             }
-            .distinctBy { it.name.lowercase(Locale.US) }
+            .distinctBy { it.id }
             .sortedWith(
                 compareByDescending<AiSplitContext> { it.isTodayScheduled }
                     .thenByDescending { it.isCurrentlyActive }
@@ -193,25 +189,23 @@ object AiContextPreprocessor {
                 }
                 appendLine("- Week Plan: $weekLine")
             }
-            cleanedSplits
-                .filter { it.isTodayScheduled || it.isCurrentlyActive }
-                .forEach { split ->
-                    val remaining = split.exercises.filter { it.sets == 0 || it.completedSets < it.sets }
-                    val doneCount = split.exercises.size - remaining.size
-                    if (split.exercises.isEmpty()) {
-                        appendLine("- ${split.name}: no exercises logged")
-                    } else {
-                        val summary = if (remaining.isEmpty()) {
-                            "all ${split.exercises.size} exercises complete"
-                        } else {
-                            remaining.joinToString("; ") { ex ->
-                                val weight = if (ex.targetWeight.isNotEmpty()) " @ ${ex.targetWeight}" else ""
-                                "${ex.name} ${ex.sets}x${ex.reps}$weight (${ex.completedSets}/${ex.sets})"
-                            }
-                        }
-                        appendLine("- ${split.name} ($doneCount/${split.exercises.size} done): $summary")
+            cleanedSplits.forEach { split ->
+                val tag = buildString {
+                    if (split.isTodayScheduled) append("Today ")
+                    if (split.isCurrentlyActive) append("Active")
+                }.trim()
+                val tagSuffix = if (tag.isNotEmpty()) " [$tag]" else ""
+                if (split.exercises.isEmpty()) {
+                    appendLine("- Split [id:${split.id}] ${split.name}$tagSuffix (${split.assignedDaysLabel}): no exercises logged")
+                } else {
+                    val doneCount = split.exercises.count { it.sets > 0 && it.completedSets >= it.sets }
+                    val summary = split.exercises.joinToString("; ") { ex ->
+                        val weight = if (ex.targetWeight.isNotEmpty()) " @ ${ex.targetWeight}" else ""
+                        "[id:${ex.id}] ${ex.name} ${ex.sets}x${ex.reps}$weight (${ex.completedSets}/${ex.sets})"
                     }
+                    appendLine("- Split [id:${split.id}] ${split.name}$tagSuffix (${split.assignedDaysLabel}, $doneCount/${split.exercises.size} done): $summary")
                 }
+            }
         }
 
         // Priority 5: Sleep
@@ -225,7 +219,7 @@ object AiContextPreprocessor {
         appendLine("- Today: $todaySleepStr | 7d Avg: $avgSleepStr")
         if (sortedSleep.isNotEmpty()) {
             val logs = sortedSleep.joinToString(", ") { log ->
-                "${log.dateKey.takeLast(5)}: ${String.format(Locale.US, "%.1fh", log.hours)}"
+                "${log.dateKey.takeLast(5)}: ${String.format(Locale.US, "%.1f", log.hours)}"
             }
             appendLine("- Recent: $logs")
         }
@@ -237,7 +231,7 @@ object AiContextPreprocessor {
                 if (title.isEmpty()) null
                 else item.copy(title = title, notes = item.notes.trim())
             }
-            .distinctBy { it.title.lowercase(Locale.US) }
+            .distinctBy { it.id }
             .sortedWith(compareBy<AiWishlistContext> { it.category.name }.thenBy { it.title.lowercase(Locale.US) })
 
         val cleanedTrophies = snapshot.trophies
@@ -246,7 +240,7 @@ object AiContextPreprocessor {
                 if (title.isEmpty()) null
                 else trophy.copy(title = title, takeawayNotes = trophy.takeawayNotes.trim())
             }
-            .distinctBy { it.title.lowercase(Locale.US) }
+            .distinctBy { it.id }
             .sortedWith(compareBy<AiTrophyContext> { it.category.name }.thenBy { it.title.lowercase(Locale.US) })
 
         if (cleanedWishlist.isNotEmpty() || cleanedTrophies.isNotEmpty()) {
@@ -255,11 +249,11 @@ object AiContextPreprocessor {
             cleanedWishlist.forEach { w ->
                 val notePart = if (w.notes.isNotEmpty()) " — ${w.notes}" else ""
                 val cat = w.category.name.lowercase(Locale.US).replace('_', ' ')
-                appendLine("- [Wishlist · $cat] ${w.title}$notePart")
+                appendLine("- [id:${w.id}] [Wishlist · $cat] ${w.title}$notePart")
             }
             cleanedTrophies.forEach { t ->
                 val cat = t.category.name.lowercase(Locale.US).replace('_', ' ')
-                appendLine("- [Trophy · $cat] ${t.title} (${t.completedDateLabel.trim()})")
+                appendLine("- [id:${t.id}] [Trophy · $cat] ${t.title} (${t.completedDateLabel.trim()})")
             }
         }
     }.trim()

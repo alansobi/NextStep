@@ -4,12 +4,17 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.ACTION_BLOCK_START
+import com.example.data.ai.AiActionExecutor
+import com.example.data.ai.AiActionParser
 import com.example.data.ai.AiChatTurn
 import com.example.data.ai.AiContextPreprocessor
 import com.example.data.ai.AiContextSnapshot
 import com.example.data.ai.AiModelTier
 import com.example.data.ai.AiProvider
 import com.example.data.ai.MultiProviderAiClient
+import com.example.data.ai.PendingDeleteAction
+import com.example.data.ai.PendingDeleteStatus
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.repository.NextStepRepository
 import kotlinx.coroutines.CancellationException
@@ -45,7 +50,56 @@ CORE BEHAVIOR:
    - Anchor strictly on their real open tasks (overdue items first, then today's open tasks), urgent deadlines, courses, and scheduled workouts—never give generic filler like "drink water" or "take a breath" when real tasks are pending.
    - When asked to plan or schedule, use their current local time, User Preferences, and urgency/impact order (urgent deadlines & overdue tasks -> today's open tasks -> courses & workout) to give a realistic, time-aware plan in 4–6 tight, scannable bullets.
    - When asked for just the immediate next step, give ONLY the 1 highest-priority concrete task to do next.
-4. Concise, Plain & Private: Keep non-planning replies to 1–3 short sentences in plain everyday text (avoid unnecessary **bold** markdown clutter). NEVER expose raw context headers (`#`/`##`), bracketed tags, or internal field names.
+4. Concise, Plain & Private: Keep non-planning replies to 1–3 short sentences in plain everyday text (avoid unnecessary **bold** markdown clutter). NEVER expose raw context headers (`#`/`##`), `[id:N]` tags, bracketed tags, or internal field names to the user.
+
+5. EXECUTING USER-INTENDED EDITS & ACTIONS:
+- ONLY emit an action block when the user explicitly asks or clearly intends to add, edit, complete, log, reschedule, update progress, graduate, promote, or delete data in NextStep. NEVER emit an action block for pure questions, greetings, or advice-only requests.
+- Put your brief human-readable reply FIRST (1–3 sentences). Then, ONLY at the very end of the reply, append one block wrapped with exact markers containing a single JSON array (combine multiple requested changes into that one array):
+<<<NEXTSTEP_ACTIONS>>>
+[{"action":"..."}]
+<<<END_NEXTSTEP_ACTIONS>>>
+- When modifying/completing/deleting an existing item, pass its exact `id` from `[id:N]` in context (plus `title` or `name`). Never output `[id:N]` in the visible text.
+- Allowed actions and fields:
+  Tasks:
+  - {"action":"add_task","title":"...","due_date":"YYYY-MM-DD | today | tomorrow"}
+  - {"action":"complete_task","id":N,"title":"...","completed":true}
+  - {"action":"edit_task","id":N,"target_title":"...","title":"new title","due_date":"YYYY-MM-DD | today | tomorrow"}
+  - {"action":"delete_task","id":N,"title":"..."}
+  Water (0..6 slots, 0.5 L each, max 3.0 L):
+  - {"action":"set_water","slots":N,"liters":N.N}
+  - {"action":"add_water","slots":N,"liters":N.N}
+  Deadlines:
+  - {"action":"add_deadline","title":"...","category":"EXAM|ASSIGNMENT|CERTIFIED_COURSE","course_code":"...","due_at":"YYYY-MM-DD HH:mm","alert_days":3}
+  - {"action":"edit_deadline","id":N,"target_title":"...","title":"...","category":"...","course_code":"...","due_at":"YYYY-MM-DD HH:mm","alert_days":N}
+  - {"action":"complete_deadline","id":N,"title":"...","completed":true}
+  - {"action":"delete_deadline","id":N,"title":"..."}
+  Self-Paced Courses:
+  - {"action":"add_course","title":"...","source":"YouTube","total_modules":10,"completed_modules":0,"hours":0.0}
+  - {"action":"edit_course","id":N,"target_title":"...","title":"...","source":"...","total_modules":N,"completed_modules":N}
+  - {"action":"update_course_progress","id":N,"title":"...","completed_modules":N,"delta":1}
+  - {"action":"graduate_course","id":N,"title":"..."}
+  - {"action":"delete_course","id":N,"title":"..."}
+  Fitness (Splits, Exercises, Sleep):
+  - {"action":"create_split","name":"...","days":["Mon","Thu"]}
+  - {"action":"edit_split","id":N,"target_name":"...","name":"...","days":["Mon","Wed","Fri"]}
+  - {"action":"delete_split","id":N,"name":"..."}
+  - {"action":"add_exercise","split_id":N,"split_name":"...","name":"...","sets":3,"reps":10,"target_weight":"60 kg"}
+  - {"action":"edit_exercise","id":N,"target_name":"...","split_name":"...","name":"...","sets":N,"reps":N,"target_weight":"..."}
+  - {"action":"log_exercise_sets","id":N,"name":"...","split_name":"...","completed_sets":N,"complete_all":true}
+  - {"action":"reset_split_sets","split_id":N,"split_name":"..."}
+  - {"action":"delete_exercise","id":N,"name":"...","split_name":"..."}
+  - {"action":"log_sleep","hours":7.5,"date":"YYYY-MM-DD | today | yesterday"}
+  Wishlist & Trophies:
+  - {"action":"add_wishlist_item","title":"...","category":"BOOK|YOUTUBE_COURSE|BUILD_PROJECT","notes":"...","link_url":"..."}
+  - {"action":"edit_wishlist_item","id":N,"target_title":"...","title":"...","category":"...","notes":"...","link_url":"..."}
+  - {"action":"promote_wishlist_item","id":N,"title":"...","total_modules":10,"due_at":"YYYY-MM-DD HH:mm","alert_days":3}
+  - {"action":"delete_wishlist_item","id":N,"title":"..."}
+  - {"action":"add_trophy","title":"...","category":"COURSE|ACADEMIC_PROJECT|PHYSIQUE|SKILL","date":"YYYY-MM-DD | today","notes":"..."}
+  - {"action":"edit_trophy","id":N,"target_title":"...","title":"...","category":"...","date":"YYYY-MM-DD","notes":"..."}
+  - {"action":"delete_trophy","id":N,"title":"..."}
+- Confirmation & Privacy Rules:
+  - Adds and edits apply immediately. For any delete_* action, the app asks the user to confirm below before moving items to the 7-day Recycle Bin—mention briefly that they can confirm below.
+  - NEVER attempt to access, modify, or delete Physique Vault photos or empty/purge the Recycle Bin. If asked, politely explain those remain private/manual.
 """.trimIndent()
 
 enum class ChatRole {
@@ -58,6 +112,10 @@ data class AiChatMessage(
     val role: ChatRole,
     val text: String,
     val isStreaming: Boolean = false,
+    val appliedActions: List<String> = emptyList(),
+    val actionWarnings: List<String> = emptyList(),
+    val pendingDeletes: List<PendingDeleteAction> = emptyList(),
+    val deleteStatus: PendingDeleteStatus = PendingDeleteStatus.PENDING,
 )
 
 data class AiUiState(
@@ -104,6 +162,7 @@ private data class AiChatSessionState(
 class AiViewModel(
     private val repository: NextStepRepository,
     private val aiClient: MultiProviderAiClient = MultiProviderAiClient(),
+    private val actionExecutor: AiActionExecutor = AiActionExecutor(repository),
 ) : ViewModel() {
 
     private var activeGenerationJob: Job? = null
@@ -189,6 +248,54 @@ class AiViewModel(
         }
     }
 
+    fun confirmPendingDeletes(messageId: Long) {
+        val targetMsg = sessionState.value.messages.firstOrNull { it.id == messageId } ?: return
+        if (targetMsg.pendingDeletes.isEmpty() || targetMsg.deleteStatus != PendingDeleteStatus.PENDING) return
+
+        sessionState.update { state ->
+            state.copy(
+                messages = state.messages.map { msg ->
+                    if (msg.id == messageId) msg.copy(deleteStatus = PendingDeleteStatus.CONFIRMED) else msg
+                },
+            )
+        }
+
+        viewModelScope.launch {
+            val (deletedSummaries, deleteWarnings) = actionExecutor.executeConfirmedDeletes(
+                targetMsg.pendingDeletes,
+            )
+            sessionState.update { state ->
+                state.copy(
+                    messages = state.messages.map { msg ->
+                        if (msg.id == messageId) {
+                            msg.copy(
+                                appliedActions = msg.appliedActions + deletedSummaries,
+                                actionWarnings = msg.actionWarnings + deleteWarnings,
+                                deleteStatus = PendingDeleteStatus.CONFIRMED,
+                            )
+                        } else {
+                            msg
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun cancelPendingDeletes(messageId: Long) {
+        sessionState.update { state ->
+            state.copy(
+                messages = state.messages.map { msg ->
+                    if (msg.id == messageId && msg.deleteStatus == PendingDeleteStatus.PENDING) {
+                        msg.copy(deleteStatus = PendingDeleteStatus.CANCELLED)
+                    } else {
+                        msg
+                    }
+                },
+            )
+        }
+    }
+
     private fun dispatchPrompt(
         userPrompt: String,
         clearDraft: Boolean,
@@ -265,6 +372,7 @@ class AiViewModel(
                 )
             }
 
+            val rawResponse = StringBuilder()
             val revealedText = StringBuilder()
             try {
                 val snapshot = repository.getCurrentAiContextSnapshot()
@@ -306,12 +414,30 @@ class AiViewModel(
 
                         val revealJob = launch {
                             val pendingBuffer = StringBuilder()
+                            var fedSafeIndex = 0
                             var streamFinished = false
+
+                            fun feedSafeVisibleChars() {
+                                val visibleLimit = if (streamFinished) {
+                                    if (rawResponse.indexOf(ACTION_BLOCK_START) >= 0) {
+                                        AiActionParser.safeVisibleLength(rawResponse)
+                                    } else {
+                                        rawResponse.length
+                                    }
+                                } else {
+                                    AiActionParser.safeVisibleLength(rawResponse)
+                                }
+                                if (visibleLimit > fedSafeIndex) {
+                                    pendingBuffer.append(rawResponse, fedSafeIndex, visibleLimit)
+                                    fedSafeIndex = visibleLimit
+                                }
+                            }
+
                             while (!streamFinished || pendingBuffer.isNotEmpty()) {
                                 while (true) {
                                     val result = chunkChannel.tryReceive()
                                     if (result.isSuccess) {
-                                        pendingBuffer.append(result.getOrThrow())
+                                        rawResponse.append(result.getOrThrow())
                                     } else {
                                         if (result.isClosed) {
                                             streamFinished = true
@@ -319,16 +445,19 @@ class AiViewModel(
                                         break
                                     }
                                 }
+                                feedSafeVisibleChars()
 
                                 if (pendingBuffer.isEmpty()) {
                                     if (streamFinished) break
                                     val next = chunkChannel.receiveCatching()
                                     if (next.isSuccess) {
-                                        pendingBuffer.append(next.getOrThrow())
+                                        rawResponse.append(next.getOrThrow())
+                                        feedSafeVisibleChars()
                                         continue
                                     } else {
                                         streamFinished = true
-                                        break
+                                        feedSafeVisibleChars()
+                                        if (pendingBuffer.isEmpty()) break
                                     }
                                 }
 
@@ -377,7 +506,8 @@ class AiViewModel(
                     }
                 }
 
-                if (revealedText.isBlank()) {
+                val parsedReply = AiActionParser.parseFullResponse(rawResponse.toString())
+                if (parsedReply.visibleText.isBlank() && parsedReply.actions.isEmpty()) {
                     failAssistantTurn(
                         assistantId = assistantId,
                         errorMessage = "${provider.displayName} returned an empty response.",
@@ -385,11 +515,32 @@ class AiViewModel(
                         hasPartialOutput = false,
                     )
                 } else {
+                    val batchResult = actionExecutor.executeNonDestructiveBatch(parsedReply.actions)
+                    val finalText = when {
+                        parsedReply.visibleText.isNotBlank() -> parsedReply.visibleText
+                        batchResult.pendingDeletes.isNotEmpty() ->
+                            "Confirm below to move the selected item(s) to the Recycle Bin."
+                        batchResult.appliedSummaries.isNotEmpty() ->
+                            "Done — applied your updates."
+                        else ->
+                            "I couldn't find matching items to update."
+                    }
                     sessionState.update { state ->
                         state.copy(
                             isGenerating = false,
                             messages = state.messages.map { msg ->
-                                if (msg.id == assistantId) msg.copy(isStreaming = false) else msg
+                                if (msg.id == assistantId) {
+                                    msg.copy(
+                                        text = finalText,
+                                        isStreaming = false,
+                                        appliedActions = batchResult.appliedSummaries,
+                                        actionWarnings = batchResult.warnings,
+                                        pendingDeletes = batchResult.pendingDeletes,
+                                        deleteStatus = PendingDeleteStatus.PENDING,
+                                    )
+                                } else {
+                                    msg
+                                }
                             },
                         )
                     }
