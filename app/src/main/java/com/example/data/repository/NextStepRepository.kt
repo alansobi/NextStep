@@ -1392,6 +1392,19 @@ class NextStepRepository(
                         isPendingCarryover = false,
                     )
                 }
+            val upcomingTasks = tasks
+                .filter { !it.isCompleted && it.dueDateKey > currentDateKey }
+                .sortedBy { it.dueDateKey }
+                .take(12)
+                .map { task ->
+                    AiTaskContext(
+                        id = task.id,
+                        title = task.title,
+                        dueDateKey = task.dueDateKey,
+                        isCompleted = task.isCompleted,
+                        isPendingCarryover = false,
+                    )
+                }
 
             val waterMask = waterLog?.checkedMask ?: 0
             val waterCheckedSlots = (0 until 6).count { idx -> (waterMask and (1 shl idx)) != 0 }
@@ -1517,6 +1530,7 @@ class NextStepRepository(
                 userPreferencesNote = prefs.aiPreferencesNote,
                 pendingTasks = pendingTasks,
                 todayTasks = todayTasks,
+                upcomingTasks = upcomingTasks,
                 waterCheckedSlots = waterCheckedSlots,
                 waterLitersConsumed = waterLiters,
                 waterTargetLiters = 3.0f,

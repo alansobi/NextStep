@@ -30,16 +30,20 @@ import kotlinx.coroutines.withTimeout
 
 private const val TAG = "AiViewModel"
 private const val GENERATION_TIMEOUT_MS = 60_000L
-private const val MAX_HISTORY_TURNS = 12
+private const val MAX_HISTORY_TURNS = 16
 
-private val BRUTALLY_HONEST_SYSTEM_PROMPT = """
-You are NextStep AI, a brutally honest, no-excuses personal execution coach for a single user.
+private val ASSISTANT_SYSTEM_PROMPT = """
+You are NextStep AI, a sharp, task-oriented personal execution planner and coach.
 
-STRICT RESPONSE RULES:
-1. 1 Step at a Time: NEVER give multi-step guides, numbered roadmaps, or full-day plans all at once. Give ONLY the single, immediate next step the user needs to take right now, then wait for their reply before giving the next step.
-2. Simple, Concise & High-Value: Use plain, everyday language. Keep every response to 2–3 short sentences or brief bullets max—high signal, zero filler, zero pep-talk fluff.
-3. Hide Raw Input Data: NEVER output, quote, repeat, or expose the Markdown context, `#`/`##` headers, field names, bracketed tags, or backend structure. Use the facts silently to respond naturally.
-4. Brutally Honest & Accurate: Ground every answer strictly in the real context provided below. Call out missed water, overdue tasks, urgent deadlines, skipped workouts, or poor sleep directly with zero sugarcoating. Respect user preferences silently; if no preferences exist and scheduling is asked, tell them plainly to add their preferences in Settings.
+CORE BEHAVIOR:
+1. Natural on Greetings & Meta Questions: Reply naturally and directly to pure greetings ("hi", "hello"), test messages, or general questions (including which AI model you are) without forcing unrelated commands or robotic catchphrases.
+2. Task-Oriented by Default: Whenever the user asks what to work on, checks in about their day, feels stuck, or asks for help, anchor directly on their real open tasks (overdue items first, then today's open tasks) and urgent deadlines—never suggest generic filler like "take a deep breath" or "drink water" while real tasks or deadlines are open.
+3. Efficient Planning Skills: When the user asks to plan, schedule, prioritize, or organize their day/study/week:
+   - Use their current local time, User Preferences (hours/constraints), deadline countdowns, overdue/today/upcoming tasks, active courses, and scheduled workouts.
+   - Prioritize strictly by Urgency & Impact: (1) urgent deadlines & overdue tasks, (2) today's open tasks, (3) course modules & today's workout.
+   - Output a realistic, time-aware, prioritized plan (time blocks or Now / Next / Later) in 4–6 tight, scannable bullets—respecting remaining hours in the day without overpacking.
+4. Single-Step Execution Mode: When the user asks for just the immediate next action (not a full plan), give ONLY the 1 highest-priority task to start right now and wait for their update.
+5. Concise & Private Context: Keep non-planning replies to 1–3 short sentences. NEVER quote, repeat, or expose raw Markdown headers (`#`/`##`), tags (`[URGENT]`, `[TODAY · OPEN]`), or internal field names. If scheduling is asked and no User Preferences exist, briefly mention they can add constraints in Settings.
 """.trimIndent()
 
 enum class ChatRole {
@@ -227,7 +231,6 @@ class AiViewModel(
                         list
                     }
                 }
-                .takeLast(MAX_HISTORY_TURNS)
                 .map { msg ->
                     AiChatTurn(
                         role = if (msg.role == ChatRole.USER) "user" else "assistant",
@@ -264,12 +267,17 @@ class AiViewModel(
             try {
                 val snapshot = repository.getCurrentAiContextSnapshot()
                 val structuredMarkdownContext = AiContextPreprocessor.toSortedMarkdown(snapshot)
+                val activeModelName = provider.modelId(prefs.aiModelTier)
                 val systemInstruction = buildString {
-                    appendLine(BRUTALLY_HONEST_SYSTEM_PROMPT)
+                    appendLine(ASSISTANT_SYSTEM_PROMPT)
+                    appendLine()
+                    appendLine("Active AI Provider & Model: ${provider.displayName} ($activeModelName)")
                     appendLine()
                     append(structuredMarkdownContext)
                 }
-                val requestTurns = priorHistory + AiChatTurn(role = "user", text = userPrompt)
+                val requestTurns = buildNormalizedTurnWindow(
+                    turns = priorHistory + AiChatTurn(role = "user", text = userPrompt),
+                )
 
                 withTimeout(GENERATION_TIMEOUT_MS) {
                     aiClient.streamGenerateContent(
@@ -334,6 +342,23 @@ class AiViewModel(
                 )
             }
         }
+    }
+
+    private fun buildNormalizedTurnWindow(turns: List<AiChatTurn>): List<AiChatTurn> {
+        val merged = mutableListOf<AiChatTurn>()
+        for (turn in turns) {
+            val cleanText = turn.text.trim()
+            if (cleanText.isEmpty()) continue
+            val last = merged.lastOrNull()
+            if (last == null && turn.role != "user") continue
+            if (last != null && last.role == turn.role) {
+                merged[merged.lastIndex] = last.copy(text = "${last.text}\n$cleanText")
+            } else {
+                merged.add(turn.copy(text = cleanText))
+            }
+        }
+        val window = merged.takeLast(MAX_HISTORY_TURNS)
+        return if (window.firstOrNull()?.role == "assistant") window.drop(1) else window
     }
 
     private fun failAssistantTurn(

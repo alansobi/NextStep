@@ -84,6 +84,7 @@ data class AiContextSnapshot(
     val userPreferencesNote: String = "",
     val pendingTasks: List<AiTaskContext> = emptyList(),
     val todayTasks: List<AiTaskContext> = emptyList(),
+    val upcomingTasks: List<AiTaskContext> = emptyList(),
     val waterCheckedSlots: Int = 0,
     val waterLitersConsumed: Float = 0f,
     val waterTargetLiters: Float = 3.0f,

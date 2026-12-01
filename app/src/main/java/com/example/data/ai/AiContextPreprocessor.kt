@@ -1,17 +1,30 @@
 package com.example.data.ai
 
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
  * Preprocessing pipeline that intercepts raw [AiContextSnapshot] data, cleans and deduplicates
- * entries, strips empty fields/metadata, sorts logically by urgency/category priority, and emits
- * token-efficient Markdown (.md) for the Gemini API.
+ * entries, strips empty fields/metadata, sorts logically by urgency/priority, and emits
+ * token-efficient Markdown (.md) optimized for task orientation and realistic scheduling.
  */
 object AiContextPreprocessor {
 
     fun toSortedMarkdown(snapshot: AiContextSnapshot): String = buildString {
         appendLine("# NextStep")
-        appendLine("- Date: ${snapshot.todayDateKey.trim()} (${snapshot.todayWeekdayName.trim()})")
+        val timeLabel = if (snapshot.generatedAtEpochMs > 0L) {
+            SimpleDateFormat("hh:mm a", Locale.US).format(Date(snapshot.generatedAtEpochMs))
+        } else {
+            ""
+        }
+        val dateLine = if (timeLabel.isNotEmpty()) {
+            "- Now: ${snapshot.todayDateKey.trim()} (${snapshot.todayWeekdayName.trim()}) at $timeLabel"
+        } else {
+            "- Now: ${snapshot.todayDateKey.trim()} (${snapshot.todayWeekdayName.trim()})"
+        }
+        appendLine(dateLine)
+
         val waterText = String.format(
             Locale.US,
             "%.1f/%.1f L (%d/6)",
@@ -35,38 +48,7 @@ object AiContextPreprocessor {
                 }
         }
 
-        val cleanedPending = snapshot.pendingTasks
-            .mapNotNull { task ->
-                val title = task.title.trim()
-                if (title.isEmpty() || task.isCompleted) null else task.copy(title = title)
-            }
-            .distinctBy { it.title.lowercase(Locale.US) to it.dueDateKey }
-            .sortedWith(compareBy<AiTaskContext> { it.dueDateKey }.thenBy { it.title.lowercase(Locale.US) })
-
-        val cleanedToday = snapshot.todayTasks
-            .mapNotNull { task ->
-                val title = task.title.trim()
-                if (title.isEmpty()) null else task.copy(title = title)
-            }
-            .distinctBy { it.title.lowercase(Locale.US) }
-            .sortedWith(compareBy<AiTaskContext> { it.isCompleted }.thenBy { it.title.lowercase(Locale.US) })
-
-        if (cleanedPending.isNotEmpty() || cleanedToday.isNotEmpty()) {
-            appendLine()
-            appendLine("## Tasks")
-            cleanedPending.forEach { task ->
-                appendLine("- [OPEN · Carryover ${task.dueDateKey}] ${task.title}")
-            }
-            val openToday = cleanedToday.filter { !it.isCompleted }
-            val doneTodayCount = cleanedToday.count { it.isCompleted }
-            openToday.forEach { task ->
-                appendLine("- [OPEN · Today] ${task.title}")
-            }
-            if (doneTodayCount > 0) {
-                appendLine("- [DONE · Today] $doneTodayCount completed")
-            }
-        }
-
+        // Priority 1: Deadlines (alert-active and soonest first)
         val cleanedDeadlines = snapshot.strictDeadlines
             .mapNotNull { deadline ->
                 val title = deadline.title.trim()
@@ -99,6 +81,52 @@ object AiContextPreprocessor {
             }
         }
 
+        // Priority 2: Tasks (carryover overdue oldest-first, open today, completed count, upcoming)
+        val cleanedPending = snapshot.pendingTasks
+            .mapNotNull { task ->
+                val title = task.title.trim()
+                if (title.isEmpty() || task.isCompleted) null else task.copy(title = title)
+            }
+            .distinctBy { it.title.lowercase(Locale.US) to it.dueDateKey }
+            .sortedWith(compareBy<AiTaskContext> { it.dueDateKey }.thenBy { it.title.lowercase(Locale.US) })
+
+        val cleanedToday = snapshot.todayTasks
+            .mapNotNull { task ->
+                val title = task.title.trim()
+                if (title.isEmpty()) null else task.copy(title = title)
+            }
+            .distinctBy { it.title.lowercase(Locale.US) }
+            .sortedWith(compareBy<AiTaskContext> { it.isCompleted }.thenBy { it.title.lowercase(Locale.US) })
+
+        val cleanedUpcoming = snapshot.upcomingTasks
+            .mapNotNull { task ->
+                val title = task.title.trim()
+                if (title.isEmpty() || task.isCompleted) null else task.copy(title = title)
+            }
+            .distinctBy { it.title.lowercase(Locale.US) to it.dueDateKey }
+            .sortedWith(compareBy<AiTaskContext> { it.dueDateKey }.thenBy { it.title.lowercase(Locale.US) })
+            .take(10)
+
+        if (cleanedPending.isNotEmpty() || cleanedToday.isNotEmpty() || cleanedUpcoming.isNotEmpty()) {
+            appendLine()
+            appendLine("## Tasks")
+            cleanedPending.forEach { task ->
+                appendLine("- [OVERDUE · ${task.dueDateKey}] ${task.title}")
+            }
+            val openToday = cleanedToday.filter { !it.isCompleted }
+            val doneTodayCount = cleanedToday.count { it.isCompleted }
+            openToday.forEach { task ->
+                appendLine("- [TODAY · OPEN] ${task.title}")
+            }
+            if (doneTodayCount > 0) {
+                appendLine("- [TODAY · DONE] $doneTodayCount completed")
+            }
+            cleanedUpcoming.forEach { task ->
+                appendLine("- [UPCOMING · ${task.dueDateKey}] ${task.title}")
+            }
+        }
+
+        // Priority 3: Self-paced courses
         val cleanedCourses = snapshot.selfPacedCourses
             .mapNotNull { course ->
                 val title = course.title.trim()
@@ -126,6 +154,7 @@ object AiContextPreprocessor {
             }
         }
 
+        // Priority 4: Fitness (today workout + compact weekly schedule for planning)
         val todaySplitName = snapshot.todayScheduledSplitName?.trim()?.takeIf { it.isNotEmpty() }
         val cleanedSplits = snapshot.workoutSplits
             .mapNotNull { split ->
@@ -154,6 +183,13 @@ object AiContextPreprocessor {
         appendLine()
         appendLine("## Fitness")
         appendLine("- Today Workout: ${todaySplitName ?: "Rest Day"}")
+        if (snapshot.weeklySchedule.isNotEmpty()) {
+            val weekLine = snapshot.weeklySchedule.joinToString(" | ") { day ->
+                val dayTag = if (day.isToday) "${day.weekdayName.take(3)}*" else day.weekdayName.take(3)
+                "$dayTag:${day.splitName ?: "Rest"}"
+            }
+            appendLine("- Week Plan: $weekLine")
+        }
         cleanedSplits
             .filter { it.isTodayScheduled || it.isCurrentlyActive }
             .forEach { split ->
@@ -174,6 +210,7 @@ object AiContextPreprocessor {
                 }
             }
 
+        // Priority 5: Sleep
         val sortedSleep = snapshot.recentSleepLogs
             .distinctBy { it.dateKey }
             .sortedByDescending { it.dateKey }
@@ -189,6 +226,7 @@ object AiContextPreprocessor {
             appendLine("- Recent: $logs")
         }
 
+        // Priority 6: Goals & Backlog
         val cleanedWishlist = snapshot.wishlistItems
             .mapNotNull { item ->
                 val title = item.title.trim()
