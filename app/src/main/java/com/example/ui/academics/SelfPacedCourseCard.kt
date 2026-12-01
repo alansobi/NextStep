@@ -25,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,7 +70,6 @@ fun SelfPacedCourseCard(
     course: SelfPacedCourseUi,
     onIncrementModule: () -> Unit,
     onDecrementModule: () -> Unit,
-    onToggleStudyTimer: () -> Unit,
     onGraduate: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -88,11 +85,7 @@ fun SelfPacedCourseCard(
     }
 
     val borderColor by animateColorAsState(
-        targetValue = when {
-            course.isStudyTimerRunning -> AccentIndigo.copy(alpha = 0.65f)
-            course.isReadyToGraduate -> AccentEmerald.copy(alpha = 0.6f)
-            else -> BorderHairline
-        },
+        targetValue = if (course.isReadyToGraduate) AccentEmerald.copy(alpha = 0.6f) else BorderHairline,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "course_card_border",
     )
@@ -261,6 +254,7 @@ fun SelfPacedCourseCard(
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
+                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .testTag("increment_module_${course.id}"),
             ) {
@@ -268,55 +262,6 @@ fun SelfPacedCourseCard(
                     text = stringResource(R.string.course_increment_plus_one),
                     style = TabularMetricTextStyle,
                 )
-            }
-
-            OutlinedButton(
-                onClick = onToggleStudyTimer,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (course.isStudyTimerRunning) AccentIndigo else AccentSky.copy(alpha = 0.4f),
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (course.isStudyTimerRunning) AccentIndigoMuted else ObsidianBackground,
-                    contentColor = if (course.isStudyTimerRunning) TextPrimary else AccentSky,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .testTag("study_timer_${course.id}"),
-            ) {
-                if (course.isStudyTimerRunning) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(AccentEmerald),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.Pause,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = course.activeSessionLabel,
-                        style = TabularMicroTextStyle,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.course_study_start),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
             }
 
             if (!course.isReadyToGraduate) {
@@ -330,6 +275,7 @@ fun SelfPacedCourseCard(
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
+                        .weight(1f)
                         .heightIn(min = 48.dp)
                         .testTag("graduate_course_${course.id}"),
                 ) {

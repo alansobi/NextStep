@@ -41,7 +41,6 @@ import com.example.data.ai.AiWishlistContext
 import com.example.util.AcademicFormatters
 import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -88,369 +87,114 @@ class NextStepRepository(
         val snapshot = preferencesStore.snapshot.first()
         dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
 
-        if (!snapshot.hasSeededDefaults) {
-            if (dao.getDailyTaskCount() == 0) {
-                val todayKey = WeekdaySchedule.todayDateKey()
-                dao.insertDailyTasks(
-                    listOf(
-                        DailyTaskEntity(
-                            title = "Deep Reading — 30 mins",
-                            dueDateKey = todayKey,
-                            isCompleted = false,
-                        ),
-                        DailyTaskEntity(
-                            title = "Review Today\u0027s Priority Work",
-                            dueDateKey = todayKey,
-                            isCompleted = false,
-                        ),
-                    ),
-                )
-            }
-            preferencesStore.markDefaultsSeeded()
-        }
-
-        if (!snapshot.hasSeededAcademics) {
-            val nowMs = System.currentTimeMillis()
-            val existingCount = dao.getDeadlineCount()
-            if (existingCount == 0) {
-                dao.insertDeadlines(
-                    listOf(
-                        DeadlineEntity(
-                            title = "Data Structures Midterm",
-                            category = DeadlineCategory.EXAM.storageValue,
-                            courseCode = "CS 201",
-                            dueAtEpochMs = nowMs + 48L * 60L * 60L * 1000L,
-                            alertLeadTimeDays = 3,
-                        ),
-                        DeadlineEntity(
-                            title = "Operating Systems Lab 4",
-                            category = DeadlineCategory.ASSIGNMENT.storageValue,
-                            courseCode = "CS 301",
-                            dueAtEpochMs = nowMs + 132L * 60L * 60L * 1000L,
-                            alertLeadTimeDays = 2,
-                        ),
-                    ),
-                )
-            } else if (existingCount == 1) {
-                dao.insertDeadline(
-                    DeadlineEntity(
-                        title = "Operating Systems Lab 4",
-                        category = DeadlineCategory.ASSIGNMENT.storageValue,
-                        courseCode = "CS 301",
-                        dueAtEpochMs = nowMs + 132L * 60L * 60L * 1000L,
-                        alertLeadTimeDays = 2,
-                    ),
-                )
-            }
-
-            if (dao.getSelfPacedCourseCount() == 0) {
-                dao.insertSelfPacedCourse(
-                    SelfPacedCourseEntity(
-                        title = "MIT 6.824 Distributed Systems",
-                        source = "YouTube",
-                        totalModules = 32,
-                        completedModules = 14,
-                        totalLoggedSeconds = (18.5 * 3600).toLong(),
-                    ),
-                )
-            }
-
-            preferencesStore.markAcademicsSeeded()
-        }
-
-        if (!snapshot.hasSeededFitness) {
-            var defaultSplitId = -1
-            if (dao.getWorkoutSplitCount() == 0) {
-                val pushId = dao.insertWorkoutSplit(
-                    WorkoutSplitEntity(
-                        name = "Push",
-                        sortOrder = 0,
-                        assignedDaysMask = WeekdaySchedule.defaultPushMask,
-                    ),
-                ).toInt()
-                val pullId = dao.insertWorkoutSplit(
-                    WorkoutSplitEntity(
-                        name = "Pull",
-                        sortOrder = 1,
-                        assignedDaysMask = WeekdaySchedule.defaultPullMask,
-                    ),
-                ).toInt()
-                val legsId = dao.insertWorkoutSplit(
-                    WorkoutSplitEntity(
-                        name = "Legs",
-                        sortOrder = 2,
-                        assignedDaysMask = WeekdaySchedule.defaultLegsMask,
-                    ),
-                ).toInt()
-                defaultSplitId = pushId
-
-                dao.insertWorkoutExercises(
-                    listOf(
-                        WorkoutExerciseEntity(
-                            splitId = pushId,
-                            name = "Bench Press",
-                            sets = 4,
-                            reps = 8,
-                            targetWeight = "80 kg",
-                            sortOrder = 0,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = pushId,
-                            name = "Overhead Press",
-                            sets = 3,
-                            reps = 10,
-                            targetWeight = "45 kg",
-                            sortOrder = 1,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = pushId,
-                            name = "Incline DB Press",
-                            sets = 3,
-                            reps = 12,
-                            targetWeight = "26 kg",
-                            sortOrder = 2,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = pullId,
-                            name = "Weighted Pull-Ups",
-                            sets = 4,
-                            reps = 8,
-                            targetWeight = "BW + 10 kg",
-                            sortOrder = 0,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = pullId,
-                            name = "Barbell Row",
-                            sets = 4,
-                            reps = 10,
-                            targetWeight = "70 kg",
-                            sortOrder = 1,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = pullId,
-                            name = "Face Pulls",
-                            sets = 3,
-                            reps = 15,
-                            targetWeight = "22 kg",
-                            sortOrder = 2,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = legsId,
-                            name = "Barbell Back Squat",
-                            sets = 4,
-                            reps = 6,
-                            targetWeight = "105 kg",
-                            sortOrder = 0,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = legsId,
-                            name = "Romanian Deadlift",
-                            sets = 3,
-                            reps = 10,
-                            targetWeight = "85 kg",
-                            sortOrder = 1,
-                        ),
-                        WorkoutExerciseEntity(
-                            splitId = legsId,
-                            name = "Leg Press",
-                            sets = 3,
-                            reps = 12,
-                            targetWeight = "160 kg",
-                            sortOrder = 2,
-                        ),
-                    ),
-                )
-            }
-
-            if (dao.getSleepLogCount() == 0) {
-                val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                val sampleHours = listOf(7.5f, 8.0f, 6.5f, 8.5f, 7.0f, 8.0f)
-                val seededLogs = sampleHours.mapIndexed { index, hours ->
-                    val cal = Calendar.getInstance().apply {
-                        add(Calendar.DAY_OF_YEAR, -(6 - index))
-                    }
-                    SleepLogEntity(
-                        dateKey = dateFmt.format(cal.time),
-                        hours = hours,
-                        loggedAtEpochMs = cal.timeInMillis,
-                    )
-                }
-                dao.insertSleepLogs(seededLogs)
-            }
-
-            preferencesStore.markFitnessSeeded(defaultSplitId)
-        }
-
-        if (!snapshot.hasSeededVault) {
-            val nowMs = System.currentTimeMillis()
-            if (dao.getTrophyCount() == 0) {
-                dao.insertTrophies(
-                    listOf(
-                        TrophyEntity(
-                            title = "CS50x Introduction to Computer Science",
-                            category = TrophyCategory.COURSE.storageValue,
-                            completedAtEpochMs = nowMs - 24L * 86_400_000L,
-                            takeawayNotes = "Completed C memory management, SQL indexing, and backend architecture.",
-                        ),
-                        TrophyEntity(
-                            title = "Campus Route Optimizer CLI",
-                            category = TrophyCategory.ACADEMIC_PROJECT.storageValue,
-                            completedAtEpochMs = nowMs - 11L * 86_400_000L,
-                            takeawayNotes = "Built Dijkstra pathfinding over campus graph in Kotlin with <4ms lookup.",
-                        ),
-                    ),
-                )
-            }
-            if (dao.getWishlistCount() == 0) {
-                dao.insertWishlistItems(
-                    listOf(
-                        WishlistItemEntity(
-                            title = "Designing Data-Intensive Applications",
-                            category = WishlistCategory.BOOK.storageValue,
-                            notes = "Replication, partitioning, and distributed consensus fundamentals.",
-                            createdAtEpochMs = nowMs - 3L * 3_600_000L,
-                        ),
-                        WishlistItemEntity(
-                            title = "Jetpack Compose Canvas & Shaders",
-                            category = WishlistCategory.YOUTUBE_COURSE.storageValue,
-                            notes = "Custom DrawScope telemetry graphs and spring micro-interactions.",
-                            createdAtEpochMs = nowMs - 2L * 3_600_000L,
-                        ),
-                        WishlistItemEntity(
-                            title = "Offline Markdown Note Engine",
-                            category = WishlistCategory.BUILD_PROJECT.storageValue,
-                            notes = "Local-first AST parser with bidirectional wiki-links.",
-                            createdAtEpochMs = nowMs - 1L * 3_600_000L,
-                        ),
-                    ),
-                )
-            }
-            preferencesStore.markVaultSeeded()
-        }
-
-        if (!snapshot.hasCleanedDuplicateSeeds) {
-            deduplicateSeededRows(snapshot.activeSplitId)
-            preferencesStore.markDuplicateSeedsCleaned()
+        if (!snapshot.hasPurgedTestData) {
+            purgeSeededTestData(snapshot)
+            preferencesStore.markTestDataPurged()
         }
 
         syncTodayScheduledSplitInternal(forceSelectToday = false)
     }
 
-    private suspend fun deduplicateSeededRows(currentActiveSplitId: Int) {
-        // 1. Deduplicate identical daily tasks on the same date
-        val tasks = dao.getAllDailyTasksOnce()
-        tasks.groupBy { it.title.trim().lowercase(Locale.US) to it.dueDateKey }.values.forEach { group ->
-            if (group.size > 1) {
-                val keeper = group.minByOrNull { it.id } ?: return@forEach
-                val completedTask = group.firstOrNull { it.isCompleted }
-                if (completedTask != null && !keeper.isCompleted) {
-                    dao.updateDailyTaskCompletion(
-                        id = keeper.id,
-                        isCompleted = true,
-                        completedAtEpochMs = completedTask.completedAtEpochMs ?: System.currentTimeMillis(),
-                    )
-                }
-                group.filter { it.id != keeper.id }.forEach { dup ->
-                    dao.deleteDailyTaskById(dup.id)
-                }
-            }
+    private suspend fun purgeSeededTestData(snapshot: AppPreferencesSnapshot) {
+        val seededTaskTitles = setOf(
+            "Deep Reading — 30 mins",
+            "Review Today\u0027s Priority Work",
+        )
+        if (snapshot.hasSeededDefaults) {
+            dao.getAllDailyTasksOnce()
+                .filter { it.title in seededTaskTitles }
+                .forEach { dao.deleteDailyTaskById(it.id) }
         }
 
-        // 2. Deduplicate identical deadlines
-        val deadlines = dao.getAllDeadlinesOnce()
-        deadlines.groupBy {
-            Triple(
-                it.title.trim().lowercase(Locale.US),
-                it.category,
-                it.courseCode.trim().lowercase(Locale.US),
-            )
-        }.values.forEach { group ->
-            if (group.size > 1) {
-                val keeper = group.minByOrNull { it.id } ?: return@forEach
-                val anyCompleted = group.any { it.isCompleted }
-                if (anyCompleted && !keeper.isCompleted) {
-                    dao.setDeadlineCompleted(
-                        id = keeper.id,
-                        isCompleted = true,
-                        completedAtEpochMs = group.firstNotNullOfOrNull { it.completedAtEpochMs }
-                            ?: System.currentTimeMillis(),
-                    )
+        val seededCourseTitle = "MIT 6.824 Distributed Systems"
+        if (snapshot.hasSeededAcademics) {
+            dao.getAllDeadlinesOnce()
+                .filter {
+                    (it.title == "Data Structures Midterm" && it.courseCode == "CS 201") ||
+                        (it.title == "Operating Systems Lab 4" && it.courseCode == "CS 301")
                 }
-                group.filter { it.id != keeper.id }.forEach { dup ->
-                    dao.deleteDeadlineById(dup.id)
-                }
-            }
+                .forEach { dao.deleteDeadlineById(it.id) }
+
+            dao.getAllSelfPacedCoursesOnce()
+                .filter { it.title == seededCourseTitle && it.source == "YouTube" }
+                .forEach { dao.deleteSelfPacedCourseById(it.id) }
         }
 
-        // 3. Deduplicate identical ungraduated self-paced courses
-        val courses = dao.getAllSelfPacedCoursesOnce()
-        courses.filter { !it.isGraduated }
-            .groupBy { it.title.trim().lowercase(Locale.US) to it.source.trim().lowercase(Locale.US) }
-            .values
-            .forEach { group ->
-                if (group.size > 1) {
-                    val keeper = group.maxWithOrNull(
-                        compareBy<SelfPacedCourseEntity> { it.completedModules }
-                            .thenBy { it.totalLoggedSeconds }
-                            .thenByDescending { it.id },
-                    ) ?: return@forEach
-                    group.filter { it.id != keeper.id }.forEach { dup ->
-                        dao.deleteSelfPacedCourseById(dup.id)
+        val seededSplitNames = setOf("Push", "Pull", "Legs")
+        val seededExerciseNames = setOf(
+            "Bench Press",
+            "Overhead Press",
+            "Incline DB Press",
+            "Weighted Pull-Ups",
+            "Barbell Row",
+            "Face Pulls",
+            "Barbell Back Squat",
+            "Romanian Deadlift",
+            "Leg Press",
+        )
+        if (snapshot.hasSeededFitness) {
+            val allSplits = dao.getAllWorkoutSplitsOnce()
+            val seededSplitIds = allSplits
+                .filter { it.name in seededSplitNames }
+                .map { it.id }
+                .toSet()
+
+            if (seededSplitIds.isNotEmpty()) {
+                dao.getAllWorkoutExercisesOnce()
+                    .filter { it.splitId in seededSplitIds && it.name in seededExerciseNames }
+                    .forEach { dao.deleteExerciseById(it.id) }
+
+                val remainingExercises = dao.getAllWorkoutExercisesOnce()
+                seededSplitIds.forEach { splitId ->
+                    if (remainingExercises.none { it.splitId == splitId }) {
+                        dao.deleteWorkoutSplitById(splitId)
                     }
                 }
             }
 
-        // 4. Deduplicate workout splits and their exercises
-        val splits = dao.getAllWorkoutSplitsOnce()
-        splits.groupBy { it.name.trim().lowercase(Locale.US) }.values.forEach { group ->
-            if (group.size > 1) {
-                val keeper = group.firstOrNull { it.id == currentActiveSplitId }
-                    ?: group.minByOrNull { it.id }
-                    ?: return@forEach
-                val allExercises = dao.getAllWorkoutExercisesOnce()
-                val keeperExerciseNames = allExercises
-                    .filter { it.splitId == keeper.id }
-                    .map { it.name.trim().lowercase(Locale.US) }
-                    .toMutableSet()
-
-                group.filter { it.id != keeper.id }.forEach { dupSplit ->
-                    allExercises
-                        .filter { it.splitId == dupSplit.id }
-                        .forEach { ex ->
-                            val normName = ex.name.trim().lowercase(Locale.US)
-                            if (keeperExerciseNames.contains(normName)) {
-                                dao.deleteExerciseById(ex.id)
-                            } else {
-                                dao.reassignExerciseSplit(ex.id, keeper.id)
-                                keeperExerciseNames.add(normName)
-                            }
-                        }
-                    dao.deleteWorkoutSplitById(dupSplit.id)
-                }
+            val remainingSplits = dao.getAllWorkoutSplitsOnce()
+            if (remainingSplits.isEmpty()) {
+                preferencesStore.clearActiveSplitSelection()
+            } else if (remainingSplits.none { it.id == snapshot.activeSplitId }) {
+                preferencesStore.setActiveSplitId(remainingSplits.first().id)
             }
+
+            val todayKey = WeekdaySchedule.todayDateKey()
+            val seededSleepHours = setOf(6.5f, 7.0f, 7.5f, 8.0f, 8.5f)
+            dao.getAllSleepLogsOnce()
+                .filter { it.dateKey < todayKey && it.hours in seededSleepHours }
+                .forEach { dao.deleteSleepLogByDateKey(it.dateKey) }
         }
 
-        // Also deduplicate exercises with identical (splitId, name)
-        val remainingExercises = dao.getAllWorkoutExercisesOnce()
-        remainingExercises
-            .groupBy { it.splitId to it.name.trim().lowercase(Locale.US) }
-            .values
-            .forEach { group ->
-                if (group.size > 1) {
-                    val keeper = group.maxWithOrNull(
-                        compareBy<WorkoutExerciseEntity> { it.completedSetsMask != 0 }
-                            .thenByDescending { it.id },
-                    ) ?: return@forEach
-                    group.filter { it.id != keeper.id }.forEach { dup ->
-                        dao.deleteExerciseById(dup.id)
-                    }
-                }
-            }
+        val seededTrophyTitles = setOf(
+            "CS50x Introduction to Computer Science",
+            "Campus Route Optimizer CLI",
+        )
+        val seededWishlistTitles = setOf(
+            "Designing Data-Intensive Applications",
+            "Jetpack Compose Canvas & Shaders",
+            "Offline Markdown Note Engine",
+        )
+        if (snapshot.hasSeededVault) {
+            dao.getAllTrophiesOnce()
+                .filter { it.title in seededTrophyTitles }
+                .forEach { dao.deleteTrophyById(it.id) }
 
-        // Ensure activeSplitId points to a valid remaining split
-        val remainingSplits = dao.getAllWorkoutSplitsOnce()
-        if (remainingSplits.isNotEmpty() && remainingSplits.none { it.id == currentActiveSplitId }) {
-            preferencesStore.setActiveSplitId(remainingSplits.first().id)
+            dao.getAllWishlistItemsOnce()
+                .filter { it.title in seededWishlistTitles }
+                .forEach { dao.deleteWishlistItemById(it.id) }
+        }
+
+        if (snapshot.hasSeededDefaults || snapshot.hasSeededAcademics || snapshot.hasSeededFitness || snapshot.hasSeededVault) {
+            val allSeededTitles = seededTaskTitles +
+                setOf("Data Structures Midterm", "Operating Systems Lab 4", seededCourseTitle) +
+                seededSplitNames +
+                seededExerciseNames +
+                seededTrophyTitles +
+                seededWishlistTitles
+            dao.getAllRecycleBinItemsOnce()
+                .filter { it.title in allSeededTitles }
+                .forEach { dao.deleteRecycleBinItemById(it.id) }
         }
     }
 

@@ -333,9 +333,8 @@ class AiViewModel(
                                 }
 
                                 val wordsPerTick = when {
-                                    streamFinished && pendingBuffer.length > 160 -> 4
-                                    pendingBuffer.length > 260 -> 4
-                                    pendingBuffer.length > 100 -> 2
+                                    pendingBuffer.length > 900 -> 3
+                                    pendingBuffer.length > 420 -> 2
                                     else -> 1
                                 }
                                 val sliceLen = nextWordSliceLength(pendingBuffer, wordsPerTick)
@@ -357,9 +356,9 @@ class AiViewModel(
                                 }
 
                                 val tickDelayMs = when {
-                                    streamFinished -> 16L
-                                    pendingBuffer.length > 200 -> 18L
-                                    else -> 26L
+                                    pendingBuffer.length > 900 -> 32L
+                                    pendingBuffer.length > 420 -> 40L
+                                    else -> 52L
                                 }
                                 delay(tickDelayMs)
                             }

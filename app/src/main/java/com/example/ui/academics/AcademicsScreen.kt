@@ -276,7 +276,6 @@ fun AcademicsScreen(
                                     course = course,
                                     onIncrementModule = { viewModel.incrementCourseModule(course.id) },
                                     onDecrementModule = { viewModel.decrementCourseModule(course.id) },
-                                    onToggleStudyTimer = { viewModel.toggleCourseStudyTimer(course.id) },
                                     onGraduate = { viewModel.graduateCourse(course.id) },
                                     onDelete = { viewModel.deleteCourse(course.id) },
                                     modifier = Modifier.animateItem(),

@@ -22,6 +22,7 @@ data class AppPreferencesSnapshot(
     val hasSeededFitness: Boolean = false,
     val hasSeededVault: Boolean = false,
     val hasCleanedDuplicateSeeds: Boolean = false,
+    val hasPurgedTestData: Boolean = false,
     val activeSplitId: Int = -1,
     val vaultPin: String = "1234",
     val lastAutoScheduledDateKey: String = "",
@@ -46,6 +47,7 @@ class AppPreferencesStore(private val context: Context) {
         val HAS_SEEDED_FITNESS = booleanPreferencesKey("has_seeded_fitness")
         val HAS_SEEDED_VAULT = booleanPreferencesKey("has_seeded_vault")
         val HAS_CLEANED_DUPLICATE_SEEDS = booleanPreferencesKey("has_cleaned_duplicate_seeds")
+        val HAS_PURGED_TEST_DATA = booleanPreferencesKey("has_purged_test_data")
         val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
         val VAULT_PIN = stringPreferencesKey("vault_pin")
         val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
@@ -79,6 +81,7 @@ class AppPreferencesStore(private val context: Context) {
             hasSeededFitness = prefs[Keys.HAS_SEEDED_FITNESS] ?: false,
             hasSeededVault = prefs[Keys.HAS_SEEDED_VAULT] ?: false,
             hasCleanedDuplicateSeeds = prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] ?: false,
+            hasPurgedTestData = prefs[Keys.HAS_PURGED_TEST_DATA] ?: false,
             activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
             lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
@@ -119,6 +122,19 @@ class AppPreferencesStore(private val context: Context) {
     suspend fun markDuplicateSeedsCleaned() {
         context.nextStepDataStore.edit { prefs ->
             prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] = true
+        }
+    }
+
+    suspend fun markTestDataPurged() {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.HAS_PURGED_TEST_DATA] = true
+        }
+    }
+
+    suspend fun clearActiveSplitSelection() {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_SPLIT_ID] = -1
+            prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = ""
         }
     }
 

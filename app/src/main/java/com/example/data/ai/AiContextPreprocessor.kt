@@ -182,33 +182,37 @@ object AiContextPreprocessor {
 
         appendLine()
         appendLine("## Fitness")
-        appendLine("- Today Workout: ${todaySplitName ?: "Rest Day"}")
-        if (snapshot.weeklySchedule.isNotEmpty()) {
-            val weekLine = snapshot.weeklySchedule.joinToString(" | ") { day ->
-                val dayTag = if (day.isToday) "${day.weekdayName.take(3)}*" else day.weekdayName.take(3)
-                "$dayTag:${day.splitName ?: "Rest"}"
-            }
-            appendLine("- Week Plan: $weekLine")
-        }
-        cleanedSplits
-            .filter { it.isTodayScheduled || it.isCurrentlyActive }
-            .forEach { split ->
-                val remaining = split.exercises.filter { it.sets == 0 || it.completedSets < it.sets }
-                val doneCount = split.exercises.size - remaining.size
-                if (split.exercises.isEmpty()) {
-                    appendLine("- ${split.name}: no exercises logged")
-                } else {
-                    val summary = if (remaining.isEmpty()) {
-                        "all ${split.exercises.size} exercises complete"
-                    } else {
-                        remaining.joinToString("; ") { ex ->
-                            val weight = if (ex.targetWeight.isNotEmpty()) " @ ${ex.targetWeight}" else ""
-                            "${ex.name} ${ex.sets}x${ex.reps}$weight (${ex.completedSets}/${ex.sets})"
-                        }
-                    }
-                    appendLine("- ${split.name} ($doneCount/${split.exercises.size} done): $summary")
+        if (cleanedSplits.isEmpty()) {
+            appendLine("- Workout Splits: None configured")
+        } else {
+            appendLine("- Today Workout: ${todaySplitName ?: "Rest Day"}")
+            if (snapshot.weeklySchedule.isNotEmpty()) {
+                val weekLine = snapshot.weeklySchedule.joinToString(" | ") { day ->
+                    val dayTag = if (day.isToday) "${day.weekdayName.take(3)}*" else day.weekdayName.take(3)
+                    "$dayTag:${day.splitName ?: "Rest"}"
                 }
+                appendLine("- Week Plan: $weekLine")
             }
+            cleanedSplits
+                .filter { it.isTodayScheduled || it.isCurrentlyActive }
+                .forEach { split ->
+                    val remaining = split.exercises.filter { it.sets == 0 || it.completedSets < it.sets }
+                    val doneCount = split.exercises.size - remaining.size
+                    if (split.exercises.isEmpty()) {
+                        appendLine("- ${split.name}: no exercises logged")
+                    } else {
+                        val summary = if (remaining.isEmpty()) {
+                            "all ${split.exercises.size} exercises complete"
+                        } else {
+                            remaining.joinToString("; ") { ex ->
+                                val weight = if (ex.targetWeight.isNotEmpty()) " @ ${ex.targetWeight}" else ""
+                                "${ex.name} ${ex.sets}x${ex.reps}$weight (${ex.completedSets}/${ex.sets})"
+                            }
+                        }
+                        appendLine("- ${split.name} ($doneCount/${split.exercises.size} done): $summary")
+                    }
+                }
+        }
 
         // Priority 5: Sleep
         val sortedSleep = snapshot.recentSleepLogs

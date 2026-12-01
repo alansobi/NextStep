@@ -313,6 +313,10 @@ class FitnessViewModel(
     }
 
     fun openAddExerciseModal() {
+        if (uiState.value.activeSplitId <= 0) {
+            openAddSplitDialog()
+            return
+        }
         localState.update {
             it.copy(addExerciseModal = AddExerciseModalState(isOpen = true))
         }

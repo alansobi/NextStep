@@ -178,6 +178,9 @@ interface NextStepDao {
     @Query("SELECT * FROM sleep_logs ORDER BY dateKey ASC")
     fun observeSleepLogs(): Flow<List<SleepLogEntity>>
 
+    @Query("SELECT * FROM sleep_logs ORDER BY dateKey ASC")
+    suspend fun getAllSleepLogsOnce(): List<SleepLogEntity>
+
     @Query("SELECT COUNT(*) FROM sleep_logs")
     suspend fun getSleepLogCount(): Int
 
@@ -186,6 +189,9 @@ interface NextStepDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSleepLogs(logs: List<SleepLogEntity>)
+
+    @Query("DELETE FROM sleep_logs WHERE dateKey = :dateKey")
+    suspend fun deleteSleepLogByDateKey(dateKey: String)
 
     // Private Physique Vault
     @Query("SELECT * FROM physique_entries ORDER BY dateEpochMs DESC, id DESC")
@@ -203,6 +209,9 @@ interface NextStepDao {
     // Trophy Room
     @Query("SELECT * FROM trophies ORDER BY completedAtEpochMs DESC, id DESC")
     fun observeTrophies(): Flow<List<TrophyEntity>>
+
+    @Query("SELECT * FROM trophies ORDER BY id ASC")
+    suspend fun getAllTrophiesOnce(): List<TrophyEntity>
 
     @Query("SELECT COUNT(*) FROM trophies")
     suspend fun getTrophyCount(): Int
@@ -226,6 +235,9 @@ interface NextStepDao {
     @Query("SELECT * FROM wishlist_items ORDER BY createdAtEpochMs DESC, id DESC")
     fun observeWishlistItems(): Flow<List<WishlistItemEntity>>
 
+    @Query("SELECT * FROM wishlist_items ORDER BY id ASC")
+    suspend fun getAllWishlistItemsOnce(): List<WishlistItemEntity>
+
     @Query("SELECT COUNT(*) FROM wishlist_items")
     suspend fun getWishlistCount(): Int
 
@@ -244,6 +256,9 @@ interface NextStepDao {
     // Recycle Bin (7-day recoverable archive)
     @Query("SELECT * FROM recycle_bin_items ORDER BY deletedAtEpochMs DESC, id DESC")
     fun observeRecycleBinItems(): Flow<List<RecycleBinEntity>>
+
+    @Query("SELECT * FROM recycle_bin_items ORDER BY id ASC")
+    suspend fun getAllRecycleBinItemsOnce(): List<RecycleBinEntity>
 
     @Query("SELECT * FROM recycle_bin_items WHERE id = :id LIMIT 1")
     suspend fun getRecycleBinItemById(id: Int): RecycleBinEntity?

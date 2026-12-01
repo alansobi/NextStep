@@ -137,6 +137,7 @@
     <string name="fitness_add_exercise">+ Exercise</string>
     <string name="fitness_reset_sets">Reset Sets</string>
     <string name="fitness_empty_exercises">No exercises in this split yet. Tap + to add one.</string>
+    <string name="fitness_empty_splits">No training splits yet. Tap + above to create one.</string>
     <string name="fitness_dialog_new_split">Create Training Split</string>
     <string name="fitness_placeholder_split">e.g. Upper Body, Cardio</string>
     <string name="fitness_dialog_new_exercise">Add Exercise</string>

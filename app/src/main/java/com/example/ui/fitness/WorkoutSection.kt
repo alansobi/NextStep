@@ -253,54 +253,56 @@ fun WorkoutSection(
                 color = TextSecondary,
             )
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val resetInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(ObsidianBackground)
-                        .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
-                        .clickable(
-                            interactionSource = resetInteraction,
-                            indication = ripple(bounded = true, color = AccentIndigo),
-                            onClick = onResetSets,
-                        )
-                        .testTag("reset_sets_button"),
-                    contentAlignment = Alignment.Center,
+            if (splits.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(R.string.cd_reset_sets),
-                        tint = TextSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    val resetInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianBackground)
+                            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+                            .clickable(
+                                interactionSource = resetInteraction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = onResetSets,
+                            )
+                            .testTag("reset_sets_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.cd_reset_sets),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
 
-                val addExInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(ObsidianBackground)
-                        .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
-                        .clickable(
-                            interactionSource = addExInteraction,
-                            indication = ripple(bounded = true, color = AccentIndigo),
-                            onClick = onOpenAddExercise,
+                    val addExInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ObsidianBackground)
+                            .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                            .clickable(
+                                interactionSource = addExInteraction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = onOpenAddExercise,
+                            )
+                            .testTag("add_exercise_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.cd_add_exercise),
+                            tint = TextPrimary,
+                            modifier = Modifier.size(20.dp),
                         )
-                        .testTag("add_exercise_button"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.cd_add_exercise),
-                        tint = TextPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    }
                 }
             }
         }
@@ -333,7 +335,9 @@ fun WorkoutSection(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(R.string.fitness_empty_exercises),
+                            text = stringResource(
+                                if (splits.isEmpty()) R.string.fitness_empty_splits else R.string.fitness_empty_exercises,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                             textAlign = TextAlign.Center,

@@ -1,15 +1,18 @@
 package com.example.ui.ai
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -58,8 +62,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -135,17 +142,35 @@ fun AiScreen(
         }
     }
 
-    val lastMessageLength = uiState.messages.lastOrNull()?.text?.length ?: 0
-    val scrollBucket = lastMessageLength / 32
+    val hasErrorBanner = uiState.isMissingApiKeyError || uiState.errorMessage != null
+    val bottomAnchorIndex = uiState.messages.size + if (hasErrorBanner) 1 else 0
+
+    val isNearBottom by remember {
+        derivedStateOf {
+            val total = listState.layoutInfo.totalItemsCount
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total == 0 || lastVisible >= total - 2
+        }
+    }
+
     LaunchedEffect(
         uiState.messages.size,
-        scrollBucket,
-        uiState.isGenerating,
-        uiState.errorMessage,
-        uiState.isMissingApiKeyError,
+        hasErrorBanner,
     ) {
-        if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.lastIndex)
+        if (uiState.messages.isNotEmpty() || hasErrorBanner) {
+            snapshotFlow { listState.layoutInfo.totalItemsCount }
+                .first { it > bottomAnchorIndex }
+            listState.animateScrollToItem(bottomAnchorIndex)
+        }
+    }
+
+    val lastMessageLength = uiState.messages.lastOrNull()?.text?.length ?: 0
+    val scrollBucket = lastMessageLength / 48
+    LaunchedEffect(scrollBucket) {
+        if (scrollBucket > 0 && isNearBottom && listState.canScrollForward) {
+            if (listState.layoutInfo.totalItemsCount > bottomAnchorIndex) {
+                listState.animateScrollToItem(bottomAnchorIndex)
+            }
         }
     }
 
@@ -268,7 +293,6 @@ fun AiScreen(
                     ) { message ->
                         AiChatBubble(
                             message = message,
-                            modifier = Modifier.animateItem(),
                         )
                     }
 
@@ -278,7 +302,6 @@ fun AiScreen(
                                 providerName = uiState.activeProvider.displayName,
                                 onOpenSettings = viewModel::openSettingsDialog,
                                 onDismiss = viewModel::dismissError,
-                                modifier = Modifier.animateItem(),
                             )
                         }
                     } else {
@@ -291,10 +314,13 @@ fun AiScreen(
                                     onRetry = viewModel::retryLastFailedMessage,
                                     onOpenSettings = viewModel::openSettingsDialog,
                                     onDismiss = viewModel::dismissError,
-                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }
+                    }
+
+                    item(key = "chat_bottom_anchor") {
+                        Spacer(modifier = Modifier.height(1.dp))
                     }
                 }
 
@@ -427,12 +453,6 @@ private fun AiChatBubble(
                             bottomEnd = 16.dp,
                         ),
                     )
-                    .animateContentSize(
-                        animationSpec = spring(
-                            stiffness = Spring.StiffnessMediumLow,
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                        ),
-                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -448,24 +468,42 @@ private fun AiChatBubble(
                     )
                 }
 
-                if (message.text.isEmpty() && message.isStreaming) {
-                    Text(
-                        text = stringResource(R.string.ai_chat_thinking),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                    )
-                } else {
-                    val formattedText = remember(message.text) {
-                        formatChatInlineText(message.text)
+                val isThinkingPlaceholder = message.text.isEmpty() && message.isStreaming
+                AnimatedContent(
+                    targetState = isThinkingPlaceholder,
+                    transitionSpec = {
+                        fadeIn(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        ) togetherWith fadeOut(
+                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        ) using SizeTransform(
+                            clip = false,
+                            sizeAnimationSpec = { _, _ ->
+                                tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                            },
+                        )
+                    },
+                    label = "ai_thinking_to_reply",
+                ) { showThinking ->
+                    if (showThinking) {
+                        Text(
+                            text = stringResource(R.string.ai_chat_thinking),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    } else {
+                        val formattedText = remember(message.text) {
+                            formatChatInlineText(message.text)
+                        }
+                        Text(
+                            text = formattedText,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                            ),
+                            color = TextPrimary,
+                        )
                     }
-                    Text(
-                        text = formattedText,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp,
-                        ),
-                        color = TextPrimary,
-                    )
                 }
             }
         }
@@ -497,18 +535,28 @@ private fun formatChatInlineText(raw: String): AnnotatedString = buildAnnotatedS
 
 @Composable
 private fun StreamingStatusDot(isStreaming: Boolean) {
-    val alpha = if (isStreaming) {
+    val dotColor by animateColorAsState(
+        targetValue = if (isStreaming) AccentIndigoLight else AccentEmerald,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "ai_dot_color",
+    )
+    val pulseWeight by animateFloatAsState(
+        targetValue = if (isStreaming) 1f else 0f,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "ai_dot_pulse_weight",
+    )
+    val alpha = if (pulseWeight > 0f) {
         val transition = rememberInfiniteTransition(label = "ai_streaming_dot")
-        val animated by transition.animateFloat(
-            initialValue = 0.3f,
+        val pulseAlpha by transition.animateFloat(
+            initialValue = 0.35f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 600, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "ai_dot_alpha",
         )
-        animated
+        1f - pulseWeight * (1f - pulseAlpha)
     } else {
         1f
     }
@@ -517,9 +565,7 @@ private fun StreamingStatusDot(isStreaming: Boolean) {
         modifier = Modifier
             .size(6.dp)
             .clip(CircleShape)
-            .background(
-                if (isStreaming) AccentIndigoLight.copy(alpha = alpha) else AccentEmerald,
-            ),
+            .background(dotColor.copy(alpha = alpha)),
     )
 }
 
