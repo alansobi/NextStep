@@ -333,13 +333,15 @@ class AiViewModel(
                                 }
 
                                 val wordsPerTick = when {
-                                    pendingBuffer.length > 900 -> 3
-                                    pendingBuffer.length > 420 -> 2
+                                    pendingBuffer.length > 1400 -> 3
+                                    pendingBuffer.length > 750 -> 2
                                     else -> 1
                                 }
                                 val sliceLen = nextWordSliceLength(pendingBuffer, wordsPerTick)
+                                var revealedChunk = ""
                                 if (sliceLen > 0) {
-                                    revealedText.append(pendingBuffer, 0, sliceLen)
+                                    revealedChunk = pendingBuffer.substring(0, sliceLen)
+                                    revealedText.append(revealedChunk)
                                     pendingBuffer.delete(0, sliceLen)
                                     val updatedText = revealedText.toString()
                                     sessionState.update { state ->
@@ -355,10 +357,16 @@ class AiViewModel(
                                     }
                                 }
 
+                                val trimmedChunk = revealedChunk.trimEnd()
+                                val endsWithBreak = trimmedChunk.endsWith('.') ||
+                                    trimmedChunk.endsWith('!') ||
+                                    trimmedChunk.endsWith('?') ||
+                                    revealedChunk.endsWith('\n')
                                 val tickDelayMs = when {
-                                    pendingBuffer.length > 900 -> 32L
-                                    pendingBuffer.length > 420 -> 40L
-                                    else -> 52L
+                                    pendingBuffer.length > 1400 -> 34L
+                                    pendingBuffer.length > 750 -> 46L
+                                    endsWithBreak -> 115L
+                                    else -> 68L
                                 }
                                 delay(tickDelayMs)
                             }

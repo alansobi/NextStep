@@ -1,9 +1,10 @@
 package com.example.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +16,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +37,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -47,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +72,7 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DailyTasksCard(
     pendingTasks: List<DailyTaskUi>,
@@ -91,38 +96,35 @@ fun DailyTasksCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
             .testTag("daily_tasks_card"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.section_daily_tasks),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
+                    modifier = Modifier.align(Alignment.CenterVertically),
                 )
 
                 if (todayTotalCount > 0) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(6.dp))
                             .background(ObsidianBackground)
                             .border(1.dp, BorderHairline, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = "$todayDoneCount/$todayTotalCount",
@@ -135,10 +137,11 @@ fun DailyTasksCard(
                 if (pendingTasks.isNotEmpty()) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(6.dp))
                             .background(AccentAmberMuted)
                             .border(1.dp, AccentAmber.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.tasks_section_pending, pendingTasks.size),
@@ -148,6 +151,8 @@ fun DailyTasksCard(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.width(12.dp))
 
             val addInteraction = remember { MutableInteractionSource() }
             Box(
@@ -177,8 +182,18 @@ fun DailyTasksCard(
 
         AnimatedVisibility(
             visible = isAddingTask,
-            enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)),
+            exit = shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(thickness = 1.dp, color = BorderHairline)
@@ -186,9 +201,9 @@ fun DailyTasksCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(SubtleSurface)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     OutlinedTextField(
                         value = newTaskDraft,
@@ -201,7 +216,11 @@ fun DailyTasksCard(
                             )
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        shape = RoundedCornerShape(10.dp),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
                         keyboardActions = KeyboardActions(onDone = { onSubmitNewTask() }),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = AccentIndigo,
@@ -255,7 +274,7 @@ fun DailyTasksCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -271,9 +290,21 @@ fun DailyTasksCard(
                     text = stringResource(R.string.tasks_section_pending, pendingTasks.size),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = AccentAmber,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                 )
-                pendingTasks.forEach { task ->
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = BorderHairline.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                pendingTasks.forEachIndexed { index, task ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = BorderHairline.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
                     DailyTaskRow(
                         task = task,
                         isPending = true,
@@ -290,14 +321,21 @@ fun DailyTasksCard(
                         text = stringResource(R.string.tasks_section_today),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = TextSecondary,
-                        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                    )
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = BorderHairline.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
                 todayTasks.forEachIndexed { index, task ->
-                    if (index > 0 || pendingTasks.isEmpty()) {
-                        if (index > 0) {
-                            HorizontalDivider(thickness = 1.dp, color = BorderHairline)
-                        }
+                    if (index > 0) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = BorderHairline.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
                     }
                     DailyTaskRow(
                         task = task,
@@ -318,65 +356,86 @@ private fun DailyTaskRow(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
+    val rowInteraction = remember { MutableInteractionSource() }
+    val deleteInteraction = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = rowInteraction,
                 indication = ripple(bounded = true, color = AccentIndigo),
                 onClick = onToggle,
             )
-            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 16.dp, end = 12.dp)
             .testTag("task_row_${task.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
-            checked = task.isCompleted,
-            onCheckedChange = null,
-            colors = CheckboxDefaults.colors(
-                checkedColor = AccentEmerald,
-                uncheckedColor = if (isPending) AccentAmber else TextSecondary,
-                checkmarkColor = ObsidianBackground,
-            ),
-        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = task.isCompleted,
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = AccentEmerald,
+                    uncheckedColor = if (isPending) AccentAmber else TextSecondary,
+                    checkmarkColor = ObsidianBackground,
+                ),
+                modifier = Modifier.size(20.dp),
+            )
 
-        Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-        Text(
-            text = task.title,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-            ),
-            color = if (task.isCompleted) TextTertiary else TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+            Text(
+                text = task.title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 20.sp,
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                ),
+                color = if (task.isCompleted) TextTertiary else TextPrimary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
 
-        if (isPending && task.dueDateLabel.isNotBlank()) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(AccentAmberMuted)
-                    .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = task.dueDateLabel,
-                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                    color = AccentAmber,
-                    maxLines = 1,
-                )
+            if (isPending && task.dueDateLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(AccentAmberMuted)
+                        .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = task.dueDateLabel,
+                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                        color = AccentAmber,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.testTag("delete_task_${task.id}"),
+        Spacer(modifier = Modifier.width(4.dp))
+
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(
+                    interactionSource = deleteInteraction,
+                    indication = ripple(bounded = true, color = AccentIndigo),
+                    role = Role.Button,
+                    onClick = onDelete,
+                )
+                .testTag("delete_task_${task.id}"),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Close,

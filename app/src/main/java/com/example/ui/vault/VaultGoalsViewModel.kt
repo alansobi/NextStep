@@ -62,12 +62,6 @@ class VaultGoalsViewModel(
         initialValue = VaultGoalsUiState(),
     )
 
-    init {
-        viewModelScope.launch {
-            repository.ensureSeededDefaults()
-        }
-    }
-
     fun openAddMilestoneModal() {
         localState.update {
             it.copy(

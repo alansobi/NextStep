@@ -83,16 +83,24 @@ class NextStepRepository(
     val recycleBinItems: Flow<List<RecycleBinEntity>> = dao.observeRecycleBinItems()
     val preferences: Flow<AppPreferencesSnapshot> = preferencesStore.snapshot
 
-    suspend fun ensureSeededDefaults() = seedMutex.withLock {
-        val snapshot = preferencesStore.snapshot.first()
-        dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
+    @Volatile
+    private var defaultsInitialized = false
 
-        if (!snapshot.hasPurgedTestData) {
-            purgeSeededTestData(snapshot)
-            preferencesStore.markTestDataPurged()
+    suspend fun ensureSeededDefaults() {
+        if (defaultsInitialized) return
+        seedMutex.withLock {
+            if (defaultsInitialized) return@withLock
+            val snapshot = preferencesStore.snapshot.first()
+            dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
+
+            if (!snapshot.hasPurgedTestData) {
+                purgeSeededTestData(snapshot)
+                preferencesStore.markTestDataPurged()
+            }
+
+            syncTodayScheduledSplitInternal(forceSelectToday = false)
+            defaultsInitialized = true
         }
-
-        syncTodayScheduledSplitInternal(forceSelectToday = false)
     }
 
     private suspend fun purgeSeededTestData(snapshot: AppPreferencesSnapshot) {

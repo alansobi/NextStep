@@ -98,12 +98,6 @@ class FitnessViewModel(
         initialValue = FitnessUiState(),
     )
 
-    init {
-        viewModelScope.launch {
-            repository.ensureSeededDefaults()
-        }
-    }
-
     private fun buildUiState(db: DbBundle, local: LocalUiState): FitnessUiState {
         val todayIdx = WeekdaySchedule.todayWeekdayIndex()
         val scheduledTodaySplit = db.splits.firstOrNull {

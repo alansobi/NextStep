@@ -74,12 +74,6 @@ class WishlistViewModel(
         initialValue = WishlistUiState(),
     )
 
-    init {
-        viewModelScope.launch {
-            repository.ensureSeededDefaults()
-        }
-    }
-
     fun selectWishlistFilter(category: WishlistCategory?) {
         localState.update { it.copy(wishlistFilter = category) }
     }

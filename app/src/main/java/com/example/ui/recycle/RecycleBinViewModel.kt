@@ -56,7 +56,6 @@ class RecycleBinViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureSeededDefaults()
             repository.purgeExpiredRecycleItems()
         }
         viewModelScope.launch {

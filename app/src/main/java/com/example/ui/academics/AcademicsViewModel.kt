@@ -65,9 +65,6 @@ class AcademicsViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureSeededDefaults()
-        }
-        viewModelScope.launch {
             while (true) {
                 delay(if (lastTickFast) 1_000L else 30_000L)
                 tickerNowMs.value = System.currentTimeMillis()

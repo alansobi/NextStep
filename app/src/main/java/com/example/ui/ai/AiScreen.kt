@@ -1,5 +1,6 @@
 package com.example.ui.ai
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -64,8 +66,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,13 +85,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -472,14 +477,19 @@ private fun AiChatBubble(
                 AnimatedContent(
                     targetState = isThinkingPlaceholder,
                     transitionSpec = {
-                        fadeIn(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        (
+                            fadeIn(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                            ) + slideInVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                initialOffsetY = { it / 6 },
+                            )
                         ) togetherWith fadeOut(
-                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
                         ) using SizeTransform(
                             clip = false,
                             sizeAnimationSpec = { _, _ ->
-                                tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                                tween(durationMillis = 240, easing = FastOutSlowInEasing)
                             },
                         )
                     },
@@ -492,16 +502,10 @@ private fun AiChatBubble(
                             color = TextSecondary,
                         )
                     } else {
-                        val formattedText = remember(message.text) {
-                            formatChatInlineText(message.text)
-                        }
-                        Text(
-                            text = formattedText,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                            ),
-                            color = TextPrimary,
+                        StreamingFadeReplyText(
+                            messageId = message.id,
+                            rawText = message.text,
+                            isStreaming = message.isStreaming,
                         )
                     }
                 }
@@ -510,27 +514,145 @@ private fun AiChatBubble(
     }
 }
 
-private fun formatChatInlineText(raw: String): AnnotatedString = buildAnnotatedString {
+private const val WORD_FADE_DURATION_MS = 220L
+
+private data class ParsedChatText(
+    val plainText: String,
+    val boldRanges: List<IntRange>,
+)
+
+private data class TextFadeChunk(
+    val start: Int,
+    val end: Int,
+    val startUptimeMs: Long,
+)
+
+@Composable
+private fun StreamingFadeReplyText(
+    messageId: Long,
+    rawText: String,
+    isStreaming: Boolean,
+) {
+    val parsed = remember(rawText) { parseChatInlineText(rawText) }
+    val animateIncoming = remember(messageId) { isStreaming }
+    var recordedLength by remember(messageId) {
+        mutableIntStateOf(if (animateIncoming) 0 else parsed.plainText.length)
+    }
+    val fadeChunks = remember(messageId) { mutableStateListOf<TextFadeChunk>() }
+    var frameClockMs by remember(messageId) { mutableLongStateOf(SystemClock.uptimeMillis()) }
+
+    LaunchedEffect(messageId, parsed.plainText.length, isStreaming) {
+        val targetLength = parsed.plainText.length
+        if (animateIncoming && targetLength > recordedLength) {
+            val nowMs = SystemClock.uptimeMillis()
+            fadeChunks.add(
+                TextFadeChunk(
+                    start = recordedLength,
+                    end = targetLength,
+                    startUptimeMs = nowMs,
+                ),
+            )
+            recordedLength = targetLength
+            frameClockMs = nowMs
+        } else if (!isStreaming && fadeChunks.isEmpty()) {
+            recordedLength = targetLength
+        }
+
+        while (fadeChunks.isNotEmpty()) {
+            withFrameMillis {
+                val nowMs = SystemClock.uptimeMillis()
+                frameClockMs = nowMs
+                fadeChunks.removeAll { (nowMs - it.startUptimeMs) >= WORD_FADE_DURATION_MS }
+            }
+        }
+    }
+
+    val activeFadesSnapshot = fadeChunks.toList()
+    val annotatedText = remember(
+        parsed,
+        recordedLength,
+        activeFadesSnapshot,
+        frameClockMs,
+        animateIncoming,
+    ) {
+        buildAnnotatedString {
+            append(parsed.plainText)
+            parsed.boldRanges.forEach { range ->
+                addStyle(
+                    style = SpanStyle(fontWeight = FontWeight.SemiBold, color = TextPrimary),
+                    start = range.first,
+                    end = range.last + 1,
+                )
+            }
+            if (animateIncoming) {
+                activeFadesSnapshot.forEach { chunk ->
+                    val safeStart = chunk.start.coerceIn(0, parsed.plainText.length)
+                    val safeEnd = chunk.end.coerceIn(safeStart, parsed.plainText.length)
+                    if (safeEnd > safeStart) {
+                        val elapsed = (frameClockMs - chunk.startUptimeMs).coerceAtLeast(0L)
+                        val progress = (elapsed.toFloat() / WORD_FADE_DURATION_MS.toFloat()).coerceIn(0f, 1f)
+                        val inv = 1f - progress
+                        val easedAlpha = 1f - inv * inv * inv
+                        if (easedAlpha < 1f) {
+                            addStyle(
+                                style = SpanStyle(color = TextPrimary.copy(alpha = easedAlpha)),
+                                start = safeStart,
+                                end = safeEnd,
+                            )
+                        }
+                    }
+                }
+                if (parsed.plainText.length > recordedLength) {
+                    addStyle(
+                        style = SpanStyle(color = TextPrimary.copy(alpha = 0f)),
+                        start = recordedLength.coerceIn(0, parsed.plainText.length),
+                        end = parsed.plainText.length,
+                    )
+                }
+            }
+        }
+    }
+
+    Text(
+        text = annotatedText,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+        ),
+        color = TextPrimary,
+    )
+}
+
+private fun parseChatInlineText(raw: String): ParsedChatText {
+    val builder = StringBuilder(raw.length)
+    val boldRanges = mutableListOf<IntRange>()
     var index = 0
     while (index < raw.length) {
         val openBold = raw.indexOf("**", index)
         if (openBold == -1) {
-            append(raw.substring(index))
+            builder.append(raw, index, raw.length)
             break
         }
         val closeBold = raw.indexOf("**", openBold + 2)
         if (closeBold == -1) {
-            append(raw.substring(index))
+            builder.append(raw, index, raw.length)
             break
         }
         if (openBold > index) {
-            append(raw.substring(index, openBold))
+            builder.append(raw, index, openBold)
         }
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = TextPrimary)) {
-            append(raw.substring(openBold + 2, closeBold))
+        val boldStart = builder.length
+        builder.append(raw, openBold + 2, closeBold)
+        val boldEnd = builder.length - 1
+        if (boldEnd >= boldStart) {
+            boldRanges.add(boldStart..boldEnd)
         }
         index = closeBold + 2
     }
+    return ParsedChatText(
+        plainText = builder.toString(),
+        boldRanges = boldRanges,
+    )
 }
 
 @Composable
