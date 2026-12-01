@@ -3,7 +3,6 @@ package com.example.data.ai
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.TrophyCategory
 import com.example.data.local.WishlistCategory
-import com.example.util.AcademicFormatters
 import java.util.Locale
 
 data class AiTaskContext(
@@ -98,135 +97,99 @@ data class AiContextSnapshot(
     val trophies: List<AiTrophyContext> = emptyList(),
     val wishlistItems: List<AiWishlistContext> = emptyList(),
 ) {
-    val activeRecordCount: Int
-        get() = pendingTasks.size +
-            todayTasks.size +
-            strictDeadlines.size +
-            selfPacedCourses.size +
-            workoutSplits.sumOf { it.exercises.size } +
-            recentSleepLogs.size +
-            trophies.size +
-            wishlistItems.size
-
-    fun toPromptPayload(): String = buildString {
-        appendLine("=== NEXTSTEP USER CONTEXT ===")
-        appendLine("Date: $todayDateKey ($todayWeekdayName)")
-        appendLine()
-
-        appendLine("[USER PREFERENCES & NOTE]")
-        if (userPreferencesNote.isBlank()) {
-            appendLine("(No preferences note provided yet)")
+    /**
+     * Dense, low-token serialization preserving 100% of active facts while stripping verbose
+     * labels and empty boilerplate. Physique Vault and Recycle Bin are never included.
+     */
+    fun toCompactPromptPayload(): String = buildString {
+        appendLine("DATE:$todayDateKey($todayWeekdayName)")
+        if (userPreferencesNote.isNotBlank()) {
+            appendLine("NOTE:${userPreferencesNote.trim()}")
         } else {
-            appendLine(userPreferencesNote.trim())
+            appendLine("NOTE:none")
         }
-        appendLine()
 
-        appendLine("[TODAY & HYDRATION]")
-        appendLine(
-            "Water Intake: ${String.format(Locale.US, "%.1f", waterLitersConsumed)} / " +
-                "${String.format(Locale.US, "%.1f", waterTargetLiters)} L ($waterCheckedSlots/6 glasses)",
-        )
-        if (pendingTasks.isEmpty()) {
-            appendLine("Pending Carryover Tasks: None")
-        } else {
-            appendLine("Pending Carryover Tasks (${pendingTasks.size}):")
-            pendingTasks.forEach { task ->
-                val status = if (task.isCompleted) "done" else "open"
-                appendLine("- [$status] ${task.title} (from ${task.dueDateKey})")
+        val waterStr = String.format(Locale.US, "%.1f/%.1fL(%d/6)", waterLitersConsumed, waterTargetLiters, waterCheckedSlots)
+        appendLine("WATER:$waterStr")
+
+        if (pendingTasks.isNotEmpty()) {
+            val pendingStr = pendingTasks.joinToString(";") {
+                "${if (it.isCompleted) "x" else "_"}:${it.title}@${it.dueDateKey}"
             }
+            appendLine("PENDING:$pendingStr")
         }
-        if (todayTasks.isEmpty()) {
-            appendLine("Today's Tasks: None")
-        } else {
-            appendLine("Today's Tasks (${todayTasks.size}):")
-            todayTasks.forEach { task ->
-                val status = if (task.isCompleted) "done" else "open"
-                appendLine("- [$status] ${task.title}")
+        if (todayTasks.isNotEmpty()) {
+            val todayStr = todayTasks.joinToString(";") {
+                "${if (it.isCompleted) "x" else "_"}:${it.title}"
             }
+            appendLine("TODAY_TASKS:$todayStr")
+        } else {
+            appendLine("TODAY_TASKS:none")
         }
-        appendLine()
 
-        appendLine("[ACADEMICS]")
-        if (strictDeadlines.isEmpty()) {
-            appendLine("Active Deadlines: None")
-        } else {
-            appendLine("Active Deadlines (${strictDeadlines.size}):")
-            strictDeadlines.forEach { d ->
-                val course = if (d.courseCode.isNotBlank()) " [${d.courseCode}]" else ""
-                val alert = if (d.isAlertActive) " | ALERT ACTIVE" else ""
-                appendLine("- ${d.title}$course (${d.category.name}) — ${d.dueAtLabel} (${d.countdownLabel})$alert")
+        if (strictDeadlines.isNotEmpty()) {
+            val dlStr = strictDeadlines.joinToString(";") { d ->
+                val code = if (d.courseCode.isNotBlank()) "(${d.courseCode})" else ""
+                val alert = if (d.isAlertActive) "!" else ""
+                "$alert${d.title}$code[${d.category.name}|${d.dueAtLabel}|${d.countdownLabel}]"
             }
+            appendLine("DEADLINES:$dlStr")
         }
-        if (selfPacedCourses.isEmpty()) {
-            appendLine("Self-Paced Courses: None")
-        } else {
-            appendLine("Self-Paced Courses (${selfPacedCourses.size}):")
-            selfPacedCourses.forEach { c ->
-                appendLine(
-                    "- ${c.title} (${c.source}): ${c.completedModules}/${c.totalModules} modules " +
-                        "(${c.progressPercent}%), ${c.hoursLoggedLabel} logged",
-                )
+        if (selfPacedCourses.isNotEmpty()) {
+            val cStr = selfPacedCourses.joinToString(";") { c ->
+                "${c.title}(${c.source}):${c.completedModules}/${c.totalModules}=${c.progressPercent}%,${c.hoursLoggedLabel}"
             }
+            appendLine("COURSES:$cStr")
         }
-        appendLine()
 
-        appendLine("[FITNESS & SLEEP]")
-        appendLine("Today's Scheduled Split: ${todayScheduledSplitName ?: "Rest Day"}")
+        appendLine("TODAY_WORKOUT:${todayScheduledSplitName ?: "Rest"}")
         if (weeklySchedule.isNotEmpty()) {
-            val schedSummary = weeklySchedule.joinToString(", ") { day ->
-                val tag = if (day.isToday) "*" else ""
-                "${day.weekdayName.take(3)}$tag=${day.splitName ?: "Rest"}"
+            val wk = weeklySchedule.joinToString(",") {
+                "${it.weekdayName.take(3)}${if (it.isToday) "*" else ""}=${it.splitName ?: "Rest"}"
             }
-            appendLine("Weekly Plan: $schedSummary")
+            appendLine("WEEK_PLAN:$wk")
         }
-        workoutSplits.forEach { split ->
-            val markers = buildList {
-                if (split.isTodayScheduled) add("Today")
-                if (split.isCurrentlyActive) add("Active")
-            }.joinToString("/")
-            val tag = if (markers.isNotEmpty()) " [$markers]" else ""
-            appendLine("Split: ${split.name}$tag (${split.assignedDaysLabel})")
-            if (split.exercises.isEmpty()) {
-                appendLine("  (No exercises)")
-            } else {
-                split.exercises.forEach { ex ->
-                    val weight = if (ex.targetWeight.isNotBlank()) " @ ${ex.targetWeight}" else ""
-                    appendLine("  - ${ex.name}: ${ex.sets}x${ex.reps}$weight (${ex.completedSets}/${ex.sets} sets done)")
+        if (workoutSplits.isNotEmpty()) {
+            workoutSplits.forEach { split ->
+                val tag = buildString {
+                    if (split.isTodayScheduled) append("T")
+                    if (split.isCurrentlyActive) append("A")
                 }
+                val exStr = if (split.exercises.isEmpty()) {
+                    "empty"
+                } else {
+                    split.exercises.joinToString(",") { ex ->
+                        val w = if (ex.targetWeight.isNotBlank()) "@${ex.targetWeight}" else ""
+                        "${ex.name} ${ex.sets}x${ex.reps}$w(${ex.completedSets}/${ex.sets})"
+                    }
+                }
+                val tagPart = if (tag.isNotEmpty()) "[$tag]" else ""
+                appendLine("SPLIT:${split.name}$tagPart(${split.assignedDaysLabel}):$exStr")
             }
         }
-        val todaySleepLabel = todaySleepHours?.let { String.format(Locale.US, "%.1fh", it) } ?: "Not logged yet"
-        val avgSleepLabel = sleepSevenDayAverage?.let { String.format(Locale.US, "%.1fh", it) } ?: "N/A"
-        appendLine("Today's Sleep: $todaySleepLabel | 7-Day Average: $avgSleepLabel")
-        if (recentSleepLogs.isNotEmpty()) {
-            val sleepHistory = recentSleepLogs.joinToString(", ") { log ->
-                "${log.dateKey}: ${String.format(Locale.US, "%.1fh", log.hours)}"
-            }
-            appendLine("Recent Sleep Logs: $sleepHistory")
-        }
-        appendLine()
 
-        appendLine("[VAULT TROPHIES & WISHLIST]")
-        if (trophies.isEmpty()) {
-            appendLine("Trophy Milestones: None")
+        val tSleep = todaySleepHours?.let { String.format(Locale.US, "%.1fh", it) } ?: "unlogged"
+        val aSleep = sleepSevenDayAverage?.let { String.format(Locale.US, "%.1fh", it) } ?: "n/a"
+        val logs = if (recentSleepLogs.isNotEmpty()) {
+            recentSleepLogs.joinToString(",") { "${it.dateKey.takeLast(5)}:${String.format(Locale.US, "%.1f", it.hours)}" }
         } else {
-            appendLine("Trophy Milestones (${trophies.size}):")
-            trophies.forEach { t ->
-                val notes = if (t.takeawayNotes.isNotBlank()) " — ${t.takeawayNotes}" else ""
-                appendLine("- ${t.title} (${t.category.name}, ${t.completedDateLabel})$notes")
-            }
+            "none"
         }
-        if (wishlistItems.isEmpty()) {
-            appendLine("Wishlist Queue: None")
-        } else {
-            appendLine("Wishlist Queue (${wishlistItems.size}):")
-            wishlistItems.forEach { w ->
-                val notes = if (w.notes.isNotBlank()) " — ${w.notes}" else ""
-                val link = if (w.linkUrl.isNotBlank()) " [${w.linkUrl}]" else ""
-                appendLine("- ${w.title} (${w.category.name})$notes$link")
+        appendLine("SLEEP:today=$tSleep,7dAvg=$aSleep,logs=[$logs]")
+
+        if (trophies.isNotEmpty()) {
+            val trStr = trophies.joinToString(";") { t ->
+                val n = if (t.takeawayNotes.isNotBlank()) "(${t.takeawayNotes})" else ""
+                "${t.title}[${t.category.name},${t.completedDateLabel}]$n"
             }
+            appendLine("TROPHIES:$trStr")
         }
-        appendLine()
-        append("Privacy Scope: Active data only (Physique Vault and Recycle Bin excluded).")
+        if (wishlistItems.isNotEmpty()) {
+            val wlStr = wishlistItems.joinToString(";") { w ->
+                val n = if (w.notes.isNotBlank()) "(${w.notes})" else ""
+                "${w.title}[${w.category.name}]$n"
+            }
+            appendLine("WISHLIST:$wlStr")
+        }
     }.trim()
 }

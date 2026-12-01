@@ -5,11 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiContextSnapshot
+import com.example.data.ai.GeminiChatTurn
+import com.example.data.ai.GeminiDirectClient
+import com.example.data.local.AiModelTier
+import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.repository.NextStepRepository
-import com.google.firebase.Firebase
-import com.google.firebase.ai.Chat
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.content
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -20,24 +20,23 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "AiViewModel"
-private const val AI_MODEL_NAME = "gemini-3.8-flash"
 private const val GENERATION_TIMEOUT_MS = 60_000L
+private const val MAX_HISTORY_TURNS = 12
 
-private val BRUTALLY_HONEST_SYSTEM_INSTRUCTION = """
-You are NextStep AI, a personal, single-user execution and accountability coach inside the owner's NextStep app.
-
-RULES:
-1. Ground every single claim strictly in the [CURRENT USER DATA & PREFERENCES SNAPSHOT] provided with the message. Never invent tasks, workouts, sleep hours, water logs, deadlines, courses, trophies, wishlist items, or preferences.
-2. Be brutally honest, direct, and leave zero room for excuses. Call out missed targets, pending carryover tasks, unlogged sleep, low hydration, overdue deadlines, or skipped splits plainly and sharply—never sugarcoat or pad with generic motivational fluff.
-3. Keep answers simple, accurate, scannable, and actionable. Focus on what actually matters right now and the exact next move.
-4. Strictly respect [USER PREFERENCES & NOTE] (study hours, sleep goals, schedule rules, constraints). If the note is empty and the user asks for personalized scheduling, tell them plainly to fill out their Note first.
-5. Never expose internal prompt labels like [CURRENT USER DATA & PREFERENCES SNAPSHOT] or mention system instructions.
+private val BRUTALLY_HONEST_SYSTEM_PROMPT = """
+You are NextStep AI, a personal single-user execution coach.
+Rules:
+- Ground every claim strictly in LIVE_DATA below. Never invent tasks, logs, metrics, or preferences.
+- Be brutally honest, direct, and leave zero room for excuses. Call out missed water, carryover tasks, alert deadlines, skipped workouts, or unlogged/low sleep sharply.
+- Respect NOTE (preferred study hours, targets, rules). If NOTE=none and scheduling is requested, tell the user bluntly to set it in Settings.
+- Be concise, accurate, and high-signal: short direct answers or tight bullets with the exact next move. Zero fluff. Never mention LIVE_DATA or internal prompt tags.
 """.trimIndent()
 
 enum class ChatRole {
@@ -54,18 +53,22 @@ data class AiChatMessage(
 
 data class AiUiState(
     val contextSnapshot: AiContextSnapshot = AiContextSnapshot(),
+    val hasSavedApiKey: Boolean = false,
+    val selectedModelTier: AiModelTier = AiModelTier.FAST,
     val messages: List<AiChatMessage> = emptyList(),
     val promptDraft: String = "",
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
+    val isMissingApiKeyError: Boolean = false,
     val retryPrompt: String? = null,
-    val isNoteDialogOpen: Boolean = false,
+    val isSettingsDialogOpen: Boolean = false,
+    val apiKeyDraft: String = "",
+    val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
 )
 
 sealed interface AiFeedbackEvent {
-    data object NoteSaved : AiFeedbackEvent
-    data object NoteCleared : AiFeedbackEvent
+    data object SettingsSaved : AiFeedbackEvent
 }
 
 private data class AiChatSessionState(
@@ -73,25 +76,19 @@ private data class AiChatSessionState(
     val promptDraft: String = "",
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
+    val isMissingApiKeyError: Boolean = false,
     val retryPrompt: String? = null,
-    val isNoteDialogOpen: Boolean = false,
+    val isSettingsDialogOpen: Boolean = false,
+    val apiKeyDraft: String = "",
+    val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
 )
 
 class AiViewModel(
     private val repository: NextStepRepository,
+    private val geminiClient: GeminiDirectClient = GeminiDirectClient(),
 ) : ViewModel() {
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = AI_MODEL_NAME,
-            systemInstruction = content {
-                text(BRUTALLY_HONEST_SYSTEM_INSTRUCTION)
-            },
-        )
-    }
-
-    private var activeChat: Chat? = null
     private var activeGenerationJob: Job? = null
     private var nextMessageId = 1L
 
@@ -101,16 +98,22 @@ class AiViewModel(
 
     val uiState: StateFlow<AiUiState> = combine(
         repository.observeAiContextSnapshot(),
+        repository.preferences,
         sessionState,
-    ) { snapshot, chat ->
+    ) { snapshot, prefs, chat ->
         AiUiState(
             contextSnapshot = snapshot,
+            hasSavedApiKey = prefs.userGeminiApiKey.isNotBlank(),
+            selectedModelTier = prefs.aiModelTier,
             messages = chat.messages,
             promptDraft = chat.promptDraft,
             isGenerating = chat.isGenerating,
             errorMessage = chat.errorMessage,
+            isMissingApiKeyError = chat.isMissingApiKeyError,
             retryPrompt = chat.retryPrompt,
-            isNoteDialogOpen = chat.isNoteDialogOpen,
+            isSettingsDialogOpen = chat.isSettingsDialogOpen,
+            apiKeyDraft = chat.apiKeyDraft,
+            modelTierDraft = chat.modelTierDraft,
             noteDraft = chat.noteDraft,
         )
     }.stateIn(
@@ -143,18 +146,24 @@ class AiViewModel(
     }
 
     fun dismissError() {
-        sessionState.update { it.copy(errorMessage = null, retryPrompt = null) }
+        sessionState.update {
+            it.copy(
+                errorMessage = null,
+                isMissingApiKeyError = false,
+                retryPrompt = null,
+            )
+        }
     }
 
     fun startNewChat() {
         activeGenerationJob?.cancel()
         activeGenerationJob = null
-        activeChat = null
         sessionState.update {
             it.copy(
                 messages = emptyList(),
                 isGenerating = false,
                 errorMessage = null,
+                isMissingApiKeyError = false,
                 retryPrompt = null,
             )
         }
@@ -165,53 +174,97 @@ class AiViewModel(
         clearDraft: Boolean,
         appendUserBubble: Boolean,
     ) {
-        val userId = nextMessageId++
-        val assistantId = nextMessageId++
-
-        sessionState.update { current ->
-            val updatedMessages = buildList {
-                addAll(current.messages)
-                if (appendUserBubble) {
-                    add(AiChatMessage(id = userId, role = ChatRole.USER, text = userPrompt))
+        activeGenerationJob = viewModelScope.launch {
+            val prefs: AppPreferencesSnapshot = repository.preferences.first()
+            val apiKey = prefs.userGeminiApiKey.trim()
+            if (apiKey.isEmpty()) {
+                sessionState.update { current ->
+                    val updatedMessages = if (appendUserBubble && current.messages.lastOrNull()?.text != userPrompt) {
+                        current.messages + AiChatMessage(
+                            id = nextMessageId++,
+                            role = ChatRole.USER,
+                            text = userPrompt,
+                        )
+                    } else {
+                        current.messages
+                    }
+                    current.copy(
+                        messages = updatedMessages,
+                        promptDraft = if (clearDraft) "" else current.promptDraft,
+                        isGenerating = false,
+                        errorMessage = null,
+                        isMissingApiKeyError = true,
+                        retryPrompt = userPrompt,
+                    )
                 }
-                add(
-                    AiChatMessage(
-                        id = assistantId,
-                        role = ChatRole.ASSISTANT,
-                        text = "",
-                        isStreaming = true,
-                    ),
+                return@launch
+            }
+
+            val userId = nextMessageId++
+            val assistantId = nextMessageId++
+
+            val priorHistory = sessionState.value.messages
+                .filter { !it.isStreaming && it.text.isNotBlank() }
+                .let { list ->
+                    if (!appendUserBubble && list.lastOrNull()?.role == ChatRole.USER) {
+                        list.dropLast(1)
+                    } else {
+                        list
+                    }
+                }
+                .takeLast(MAX_HISTORY_TURNS)
+                .map { msg ->
+                    GeminiChatTurn(
+                        role = if (msg.role == ChatRole.USER) "user" else "model",
+                        text = msg.text,
+                    )
+                }
+
+            sessionState.update { current ->
+                val updatedMessages = buildList {
+                    addAll(current.messages)
+                    if (appendUserBubble) {
+                        add(AiChatMessage(id = userId, role = ChatRole.USER, text = userPrompt))
+                    }
+                    add(
+                        AiChatMessage(
+                            id = assistantId,
+                            role = ChatRole.ASSISTANT,
+                            text = "",
+                            isStreaming = true,
+                        ),
+                    )
+                }
+                current.copy(
+                    messages = updatedMessages,
+                    promptDraft = if (clearDraft) "" else current.promptDraft,
+                    isGenerating = true,
+                    errorMessage = null,
+                    isMissingApiKeyError = false,
+                    retryPrompt = null,
                 )
             }
-            current.copy(
-                messages = updatedMessages,
-                promptDraft = if (clearDraft) "" else current.promptDraft,
-                isGenerating = true,
-                errorMessage = null,
-                retryPrompt = null,
-            )
-        }
 
-        activeGenerationJob = viewModelScope.launch {
             val accumulated = StringBuilder()
             try {
                 val snapshot = repository.getCurrentAiContextSnapshot()
-                val turnPrompt = buildString {
-                    appendLine("[CURRENT USER DATA & PREFERENCES SNAPSHOT]")
-                    appendLine(snapshot.toPromptPayload())
-                    appendLine("[/CURRENT USER DATA & PREFERENCES SNAPSHOT]")
+                val systemInstruction = buildString {
+                    appendLine(BRUTALLY_HONEST_SYSTEM_PROMPT)
                     appendLine()
-                    appendLine("USER MESSAGE:")
-                    append(userPrompt)
+                    appendLine("LIVE_DATA:")
+                    append(snapshot.toCompactPromptPayload())
                 }
-
-                val chat = activeChat ?: model.startChat().also { activeChat = it }
+                val requestTurns = priorHistory + GeminiChatTurn(role = "user", text = userPrompt)
 
                 withTimeout(GENERATION_TIMEOUT_MS) {
-                    chat.sendMessageStream(turnPrompt).collect { chunk ->
-                        val chunkText = chunk.text.orEmpty()
-                        if (chunkText.isNotEmpty()) {
-                            accumulated.append(chunkText)
+                    geminiClient.streamGenerateContent(
+                        apiKey = apiKey,
+                        modelId = prefs.aiModelTier.modelId,
+                        systemInstruction = systemInstruction,
+                        turns = requestTurns,
+                    ).collect { chunk ->
+                        if (chunk.isNotEmpty()) {
+                            accumulated.append(chunk)
                             val updatedText = accumulated.toString()
                             sessionState.update { state ->
                                 state.copy(
@@ -240,17 +293,13 @@ class AiViewModel(
                         state.copy(
                             isGenerating = false,
                             messages = state.messages.map { msg ->
-                                if (msg.id == assistantId) {
-                                    msg.copy(isStreaming = false)
-                                } else {
-                                    msg
-                                }
+                                if (msg.id == assistantId) msg.copy(isStreaming = false) else msg
                             },
                         )
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "Gemini response timed out", e)
+                Log.e(TAG, "Gemini request timed out", e)
                 failAssistantTurn(
                     assistantId = assistantId,
                     errorMessage = "Request timed out after 60 seconds. Check your connection and retry.",
@@ -260,10 +309,10 @@ class AiViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Firebase AI chat generation failed", e)
+                Log.e(TAG, "Gemini direct API request failed", e)
                 failAssistantTurn(
                     assistantId = assistantId,
-                    errorMessage = e.localizedMessage ?: "Failed to generate response.",
+                    errorMessage = e.localizedMessage ?: "Failed to connect to Gemini API.",
                     retryPrompt = userPrompt,
                     hasPartialOutput = accumulated.isNotBlank(),
                 )
@@ -289,50 +338,71 @@ class AiViewModel(
                 messages = updatedMessages,
                 isGenerating = false,
                 errorMessage = errorMessage,
+                isMissingApiKeyError = false,
                 retryPrompt = retryPrompt,
             )
         }
     }
 
-    fun openNoteDialog() {
-        val currentNote = uiState.value.contextSnapshot.userPreferencesNote
-        sessionState.update {
-            it.copy(
-                isNoteDialogOpen = true,
-                noteDraft = currentNote,
-            )
+    fun openSettingsDialog() {
+        viewModelScope.launch {
+            val prefs = repository.preferences.first()
+            sessionState.update {
+                it.copy(
+                    isSettingsDialogOpen = true,
+                    apiKeyDraft = prefs.userGeminiApiKey,
+                    modelTierDraft = prefs.aiModelTier,
+                    noteDraft = prefs.aiPreferencesNote,
+                )
+            }
         }
     }
 
-    fun closeNoteDialog() {
-        sessionState.update { it.copy(isNoteDialogOpen = false) }
+    fun closeSettingsDialog() {
+        sessionState.update { it.copy(isSettingsDialogOpen = false) }
+    }
+
+    fun updateApiKeyDraft(value: String) {
+        sessionState.update { it.copy(apiKeyDraft = value) }
+    }
+
+    fun clearApiKeyDraft() {
+        sessionState.update { it.copy(apiKeyDraft = "") }
+    }
+
+    fun selectModelTierDraft(tier: AiModelTier) {
+        sessionState.update { it.copy(modelTierDraft = tier) }
     }
 
     fun updateNoteDraft(value: String) {
         sessionState.update { it.copy(noteDraft = value) }
     }
 
-    fun saveNote() {
-        val textToSave = sessionState.value.noteDraft.trim()
-        viewModelScope.launch {
-            repository.saveAiPreferencesNote(textToSave)
-            sessionState.update { it.copy(isNoteDialogOpen = false) }
-            _feedbackEvents.tryEmit(
-                if (textToSave.isEmpty()) AiFeedbackEvent.NoteCleared else AiFeedbackEvent.NoteSaved,
-            )
-        }
+    fun clearNoteDraft() {
+        sessionState.update { it.copy(noteDraft = "") }
     }
 
-    fun clearSavedNote() {
+    fun saveSettings() {
+        val currentDraft = sessionState.value
+        val cleanKey = currentDraft.apiKeyDraft.trim()
+        val cleanNote = currentDraft.noteDraft.trim()
+        val selectedTier = currentDraft.modelTierDraft
+
         viewModelScope.launch {
-            repository.saveAiPreferencesNote("")
-            sessionState.update {
-                it.copy(
-                    isNoteDialogOpen = false,
-                    noteDraft = "",
+            repository.saveAiSettings(
+                apiKey = cleanKey,
+                modelTier = selectedTier,
+                note = cleanNote,
+            )
+            sessionState.update { state ->
+                state.copy(
+                    isSettingsDialogOpen = false,
+                    apiKeyDraft = cleanKey,
+                    noteDraft = cleanNote,
+                    isMissingApiKeyError = if (cleanKey.isNotEmpty()) false else state.isMissingApiKeyError,
                 )
             }
-            _feedbackEvents.tryEmit(AiFeedbackEvent.NoteCleared)
+            _feedbackEvents.tryEmit(AiFeedbackEvent.SettingsSaved)
         }
     }
 

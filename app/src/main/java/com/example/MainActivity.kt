@@ -86,12 +86,10 @@ import com.example.ui.vault.VaultGoalsScreen
 import com.example.ui.vault.VaultGoalsViewModel
 import com.example.ui.wishlist.WishlistScreen
 import com.example.ui.wishlist.WishlistViewModel
-import com.example.util.configureAppCheck
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

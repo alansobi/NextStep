@@ -1,6 +1,5 @@
 package com.example.ui.ai
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -8,8 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,8 +36,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +72,8 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.theme.AccentAmber
+import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
@@ -107,8 +107,7 @@ fun AiScreen(
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
             val message = when (event) {
-                AiFeedbackEvent.NoteSaved -> context.getString(R.string.feedback_ai_note_saved)
-                AiFeedbackEvent.NoteCleared -> context.getString(R.string.feedback_ai_note_cleared)
+                AiFeedbackEvent.SettingsSaved -> context.getString(R.string.feedback_ai_settings_saved)
             }
             snackbarHostState.showSnackbar(
                 message = message,
@@ -118,13 +117,16 @@ fun AiScreen(
     }
 
     val lastMessageLength = uiState.messages.lastOrNull()?.text?.length ?: 0
-    LaunchedEffect(uiState.messages.size, lastMessageLength, uiState.errorMessage) {
+    LaunchedEffect(
+        uiState.messages.size,
+        lastMessageLength,
+        uiState.errorMessage,
+        uiState.isMissingApiKeyError,
+    ) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.lastIndex)
         }
     }
-
-    val hasSavedNote = uiState.contextSnapshot.userPreferencesNote.isNotBlank()
 
     BoxWithConstraints(
         modifier = modifier
@@ -141,7 +143,7 @@ fun AiScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Minimal Top Bar: Title + New Chat icon + Note button
+            // Minimal Top Bar: Title + New Chat icon + Settings gear icon
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -179,43 +181,34 @@ fun AiScreen(
                         )
                     }
 
-                    OutlinedButton(
-                        onClick = viewModel::openNoteDialog,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (hasSavedNote) AccentIndigo.copy(alpha = 0.75f) else BorderStrong,
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (hasSavedNote) AccentIndigoMuted else ObsidianBackground,
-                            contentColor = TextPrimary,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("ai_note_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.EditNote,
-                            contentDescription = stringResource(R.string.cd_ai_note_button),
-                            tint = if (hasSavedNote) AccentIndigoLight else TextPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.ai_note_button),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                        if (hasSavedNote) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(AccentEmerald),
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        IconButton(
+                            onClick = viewModel::openSettingsDialog,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ElevatedSurface)
+                                .border(
+                                    1.dp,
+                                    if (uiState.hasSavedApiKey) BorderHairline else AccentAmber.copy(alpha = 0.5f),
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .testTag("ai_settings_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.cd_ai_settings_button),
+                                tint = TextPrimary,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (uiState.hasSavedApiKey) AccentEmerald else AccentAmber),
+                        )
                     }
                 }
             }
@@ -256,16 +249,27 @@ fun AiScreen(
                         )
                     }
 
-                    val errorText = uiState.errorMessage
-                    if (errorText != null) {
-                        item(key = "chat_error") {
-                            AiChatErrorBanner(
-                                message = errorText,
-                                canRetry = !uiState.retryPrompt.isNullOrBlank(),
-                                onRetry = viewModel::retryLastFailedMessage,
+                    if (uiState.isMissingApiKeyError) {
+                        item(key = "missing_key_banner") {
+                            AiMissingKeyBanner(
+                                onOpenSettings = viewModel::openSettingsDialog,
                                 onDismiss = viewModel::dismissError,
                                 modifier = Modifier.animateItem(),
                             )
+                        }
+                    } else {
+                        val errorText = uiState.errorMessage
+                        if (errorText != null) {
+                            item(key = "chat_error") {
+                                AiChatErrorBanner(
+                                    message = errorText,
+                                    canRetry = !uiState.retryPrompt.isNullOrBlank(),
+                                    onRetry = viewModel::retryLastFailedMessage,
+                                    onOpenSettings = viewModel::openSettingsDialog,
+                                    onDismiss = viewModel::dismissError,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
                         }
                     }
                 }
@@ -305,14 +309,19 @@ fun AiScreen(
         }
     }
 
-    if (uiState.isNoteDialogOpen) {
-        AiPreferencesNoteDialog(
-            draft = uiState.noteDraft,
-            hasSavedNote = hasSavedNote,
-            onDraftChange = viewModel::updateNoteDraft,
-            onClear = viewModel::clearSavedNote,
-            onDismiss = viewModel::closeNoteDialog,
-            onSave = viewModel::saveNote,
+    if (uiState.isSettingsDialogOpen) {
+        AiSettingsDialog(
+            apiKeyDraft = uiState.apiKeyDraft,
+            modelTierDraft = uiState.modelTierDraft,
+            noteDraft = uiState.noteDraft,
+            hasSavedApiKey = uiState.hasSavedApiKey,
+            onApiKeyChange = viewModel::updateApiKeyDraft,
+            onClearApiKey = viewModel::clearApiKeyDraft,
+            onModelTierChange = viewModel::selectModelTierDraft,
+            onNoteChange = viewModel::updateNoteDraft,
+            onClearNote = viewModel::clearNoteDraft,
+            onDismiss = viewModel::closeSettingsDialog,
+            onSave = viewModel::saveSettings,
         )
     }
 }
@@ -457,10 +466,82 @@ private fun StreamingStatusDot(isStreaming: Boolean) {
 }
 
 @Composable
+private fun AiMissingKeyBanner(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AccentAmberMuted)
+            .border(1.dp, AccentAmber.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("ai_missing_key_banner"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.VpnKey,
+                contentDescription = null,
+                tint = AccentAmber,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.ai_error_missing_api_key),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextPrimary,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_chat_dismiss),
+                    color = TextSecondary,
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedButton(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, AccentAmber.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = ObsidianBackground,
+                    contentColor = TextPrimary,
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("ai_open_settings_banner_button"),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_chat_open_settings),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AiChatErrorBanner(
     message: String,
     canRetry: Boolean,
     onRetry: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -498,6 +579,15 @@ private fun AiChatErrorBanner(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            TextButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_chat_open_settings),
+                    color = TextSecondary,
+                )
+            }
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp),

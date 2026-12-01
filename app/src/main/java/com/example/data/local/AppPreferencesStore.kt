@@ -13,6 +13,25 @@ import kotlinx.coroutines.flow.map
 
 private val Context.nextStepDataStore: DataStore<Preferences> by preferencesDataStore(name = "nextstep_prefs")
 
+enum class AiModelTier(
+    val storageKey: String,
+    val modelId: String,
+) {
+    FAST(
+        storageKey = "fast",
+        modelId = "gemini-3.8-flash",
+    ),
+    REASONING(
+        storageKey = "reasoning",
+        modelId = "gemini-4-carbon",
+    );
+
+    companion object {
+        fun fromStorage(raw: String?): AiModelTier =
+            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: FAST
+    }
+}
+
 data class AppPreferencesSnapshot(
     val isDeadlineBannerCollapsed: Boolean = true,
     val hasSeededDefaults: Boolean = false,
@@ -24,6 +43,8 @@ data class AppPreferencesSnapshot(
     val vaultPin: String = "1234",
     val lastAutoScheduledDateKey: String = "",
     val aiPreferencesNote: String = "",
+    val userGeminiApiKey: String = "",
+    val aiModelTier: AiModelTier = AiModelTier.FAST,
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -39,6 +60,8 @@ class AppPreferencesStore(private val context: Context) {
         val VAULT_PIN = stringPreferencesKey("vault_pin")
         val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
         val AI_PREFERENCES_NOTE = stringPreferencesKey("ai_preferences_note")
+        val USER_GEMINI_API_KEY = stringPreferencesKey("user_gemini_api_key")
+        val AI_MODEL_TIER = stringPreferencesKey("ai_model_tier")
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
@@ -54,6 +77,8 @@ class AppPreferencesStore(private val context: Context) {
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
             lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
             aiPreferencesNote = prefs[Keys.AI_PREFERENCES_NOTE] ?: "",
+            userGeminiApiKey = prefs[Keys.USER_GEMINI_API_KEY] ?: "",
+            aiModelTier = AiModelTier.fromStorage(prefs[Keys.AI_MODEL_TIER]),
         )
     }
 
@@ -126,6 +151,18 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setAiPreferencesNote(note: String) {
         context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.AI_PREFERENCES_NOTE] = note.trim()
+        }
+    }
+
+    suspend fun setAiSettings(
+        apiKey: String,
+        modelTier: AiModelTier,
+        note: String,
+    ) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.USER_GEMINI_API_KEY] = apiKey.trim()
+            prefs[Keys.AI_MODEL_TIER] = modelTier.storageKey
             prefs[Keys.AI_PREFERENCES_NOTE] = note.trim()
         }
     }

@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.data.local.AiModelTier
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.CourseRecyclePayload
@@ -1312,6 +1313,18 @@ class NextStepRepository(
     // Unified AI Context Engine & Preferences Note (excludes Physique Vault & Recycle Bin)
     suspend fun saveAiPreferencesNote(note: String) {
         preferencesStore.setAiPreferencesNote(note)
+    }
+
+    suspend fun saveAiSettings(
+        apiKey: String,
+        modelTier: AiModelTier,
+        note: String,
+    ) {
+        preferencesStore.setAiSettings(
+            apiKey = apiKey,
+            modelTier = modelTier,
+            note = note,
+        )
     }
 
     fun observeAiContextSnapshot(): Flow<AiContextSnapshot> {
