@@ -63,6 +63,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -100,6 +102,14 @@ fun AiScreen(
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val density = LocalDensity.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    val handleSendMessage: () -> Unit = {
+        viewModel.sendMessage()
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
 
     val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val bottomClearance = max(contentPadding.calculateBottomPadding(), imeBottom)
@@ -300,7 +310,7 @@ fun AiScreen(
                 draft = uiState.promptDraft,
                 isGenerating = uiState.isGenerating,
                 onDraftChange = viewModel::updatePromptDraft,
-                onSend = viewModel::sendMessage,
+                onSend = handleSendMessage,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 840.dp)

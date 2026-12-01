@@ -1400,6 +1400,7 @@ class NextStepRepository(
                     title = d.title,
                     category = DeadlineCategory.fromStorage(d.category),
                     courseCode = d.courseCode,
+                    dueAtEpochMs = d.dueAtEpochMs,
                     dueAtLabel = AcademicFormatters.formatDueDateTime(d.dueAtEpochMs),
                     countdownLabel = AcademicFormatters.formatCountdown(d.dueAtEpochMs, nowMs),
                     isAlertActive = AcademicFormatters.isWithinAlertWindow(

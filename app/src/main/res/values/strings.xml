@@ -46,6 +46,7 @@
     <string name="cd_ai_send_message">Send message</string>
     <string name="cd_ai_close_settings">Close AI settings</string>
     <string name="cd_ai_toggle_key_visibility">Toggle API key visibility</string>
+    <string name="cd_ai_paste_key">Paste API key</string>
     <string name="cd_ai_clear_key">Clear API key</string>
     <string name="ai_chat_input_placeholder">Ask anything — no excuses…</string>
     <string name="ai_chat_sender_ai">NEXTSTEP AI</string>

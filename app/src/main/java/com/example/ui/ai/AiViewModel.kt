@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiContextPreprocessor
 import com.example.data.ai.AiContextSnapshot
 import com.example.data.ai.GeminiChatTurn
 import com.example.data.ai.GeminiDirectClient
@@ -31,12 +32,13 @@ private const val GENERATION_TIMEOUT_MS = 60_000L
 private const val MAX_HISTORY_TURNS = 12
 
 private val BRUTALLY_HONEST_SYSTEM_PROMPT = """
-You are NextStep AI, a personal single-user execution coach.
-Rules:
-- Ground every claim strictly in LIVE_DATA below. Never invent tasks, logs, metrics, or preferences.
-- Be brutally honest, direct, and leave zero room for excuses. Call out missed water, carryover tasks, alert deadlines, skipped workouts, or unlogged/low sleep sharply.
-- Respect NOTE (preferred study hours, targets, rules). If NOTE=none and scheduling is requested, tell the user bluntly to set it in Settings.
-- Be concise, accurate, and high-signal: short direct answers or tight bullets with the exact next move. Zero fluff. Never mention LIVE_DATA or internal prompt tags.
+You are NextStep AI, a brutally honest, no-excuses personal execution coach for a single user.
+
+STRICT RESPONSE RULES:
+1. 1 Step at a Time: NEVER give multi-step guides, numbered roadmaps, or full-day plans all at once. Give ONLY the single, immediate next step the user needs to take right now, then wait for their reply before giving the next step.
+2. Simple, Concise & High-Value: Use plain, everyday language. Keep every response to 2–3 short sentences or brief bullets max—high signal, zero filler, zero pep-talk fluff.
+3. Hide Raw Input Data: NEVER output, quote, repeat, or expose the Markdown context, `#`/`##` headers, field names, bracketed tags, or backend structure. Use the facts silently to respond naturally.
+4. Brutally Honest & Accurate: Ground every answer strictly in the real context provided below. Call out missed water, overdue tasks, urgent deadlines, skipped workouts, or poor sleep directly with zero sugarcoating. Respect user preferences silently; if no preferences exist and scheduling is asked, tell them plainly to add their preferences in Settings.
 """.trimIndent()
 
 enum class ChatRole {
@@ -248,11 +250,11 @@ class AiViewModel(
             val accumulated = StringBuilder()
             try {
                 val snapshot = repository.getCurrentAiContextSnapshot()
+                val structuredMarkdownContext = AiContextPreprocessor.toSortedMarkdown(snapshot)
                 val systemInstruction = buildString {
                     appendLine(BRUTALLY_HONEST_SYSTEM_PROMPT)
                     appendLine()
-                    appendLine("LIVE_DATA:")
-                    append(snapshot.toCompactPromptPayload())
+                    append(structuredMarkdownContext)
                 }
                 val requestTurns = priorHistory + GeminiChatTurn(role = "user", text = userPrompt)
 

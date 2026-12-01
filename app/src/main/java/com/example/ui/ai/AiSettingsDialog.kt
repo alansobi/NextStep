@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Close
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -94,6 +96,7 @@ fun AiSettingsDialog(
     onSave: () -> Unit,
 ) {
     var showApiKey by remember { mutableStateOf(false) }
+    val clipboardManager = LocalClipboardManager.current
     val dialogShape = RoundedCornerShape(18.dp)
 
     Dialog(
@@ -191,79 +194,108 @@ fun AiSettingsDialog(
                             }
                         }
 
-                        OutlinedTextField(
-                            value = apiKeyDraft,
-                            onValueChange = onApiKeyChange,
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.ai_settings_api_key_placeholder),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextTertiary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            singleLine = true,
-                            visualTransformation = if (showApiKey) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Next,
-                            ),
-                            trailingIcon = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (apiKeyDraft.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = apiKeyDraft,
+                                onValueChange = onApiKeyChange,
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.ai_settings_api_key_placeholder),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextTertiary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                singleLine = true,
+                                visualTransformation = if (showApiKey) {
+                                    VisualTransformation.None
+                                } else {
+                                    PasswordVisualTransformation()
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Ascii,
+                                    autoCorrectEnabled = false,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (apiKeyDraft.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = onClearApiKey,
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("ai_settings_clear_key_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = stringResource(R.string.cd_ai_clear_key),
+                                                    tint = TextSecondary,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
                                         IconButton(
-                                            onClick = onClearApiKey,
+                                            onClick = { showApiKey = !showApiKey },
                                             modifier = Modifier
                                                 .size(48.dp)
-                                                .testTag("ai_settings_clear_key_button"),
+                                                .testTag("ai_settings_toggle_key_visibility"),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.Close,
-                                                contentDescription = stringResource(R.string.cd_ai_clear_key),
+                                                imageVector = if (showApiKey) {
+                                                    Icons.Outlined.VisibilityOff
+                                                } else {
+                                                    Icons.Outlined.Visibility
+                                                },
+                                                contentDescription = stringResource(R.string.cd_ai_toggle_key_visibility),
                                                 tint = TextSecondary,
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
-                                    IconButton(
-                                        onClick = { showApiKey = !showApiKey },
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("ai_settings_toggle_key_visibility"),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (showApiKey) {
-                                                Icons.Outlined.VisibilityOff
-                                            } else {
-                                                Icons.Outlined.Visibility
-                                            },
-                                            contentDescription = stringResource(R.string.cd_ai_toggle_key_visibility),
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                },
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = AccentIndigo,
+                                    unfocusedBorderColor = BorderStrong,
+                                    focusedTextColor = TextPrimary,
+                                    unfocusedTextColor = TextPrimary,
+                                    cursorColor = AccentIndigo,
+                                    focusedContainerColor = ObsidianBackground,
+                                    unfocusedContainerColor = ObsidianBackground,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ai_settings_api_key_input"),
+                            )
+
+                            IconButton(
+                                onClick = {
+                                    val pasted = clipboardManager.getText()?.text?.trim().orEmpty()
+                                    if (pasted.isNotEmpty()) {
+                                        onApiKeyChange(pasted)
                                     }
-                                }
-                            },
-                            textStyle = MaterialTheme.typography.bodyMedium,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = AccentIndigo,
-                                unfocusedBorderColor = BorderStrong,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                cursorColor = AccentIndigo,
-                                focusedContainerColor = ObsidianBackground,
-                                unfocusedContainerColor = ObsidianBackground,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ai_settings_api_key_input"),
-                        )
+                                },
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(ObsidianBackground)
+                                    .border(1.dp, BorderStrong, RoundedCornerShape(10.dp))
+                                    .testTag("ai_settings_paste_key_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = stringResource(R.string.cd_ai_paste_key),
+                                    tint = AccentIndigoLight,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        }
 
                         Text(
                             text = stringResource(R.string.ai_settings_api_key_hint),

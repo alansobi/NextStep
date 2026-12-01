@@ -18,6 +18,7 @@ data class AiDeadlineContext(
     val title: String,
     val category: DeadlineCategory,
     val courseCode: String,
+    val dueAtEpochMs: Long = 0L,
     val dueAtLabel: String,
     val countdownLabel: String,
     val isAlertActive: Boolean,
