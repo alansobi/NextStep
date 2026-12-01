@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,7 +63,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
-import com.example.data.local.AiModelTier
+import com.example.data.ai.AiModelTier
+import com.example.data.ai.AiProvider
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentAmberMuted
 import com.example.ui.theme.AccentEmerald
@@ -83,10 +84,12 @@ import com.example.ui.theme.TextTertiary
 
 @Composable
 fun AiSettingsDialog(
-    apiKeyDraft: String,
+    selectedProviderDraft: AiProvider,
+    providerKeyDrafts: Map<AiProvider, String>,
+    detectedProviderHint: AiProvider?,
     modelTierDraft: AiModelTier,
     noteDraft: String,
-    hasSavedApiKey: Boolean,
+    onSelectProvider: (AiProvider) -> Unit,
     onApiKeyChange: (String) -> Unit,
     onClearApiKey: () -> Unit,
     onModelTierChange: (AiModelTier) -> Unit,
@@ -95,9 +98,10 @@ fun AiSettingsDialog(
     onDismiss: () -> Unit,
     onSave: () -> Unit,
 ) {
-    var showApiKey by remember { mutableStateOf(false) }
+    var showApiKey by remember(selectedProviderDraft) { mutableStateOf(false) }
     val clipboardManager = LocalClipboardManager.current
     val dialogShape = RoundedCornerShape(18.dp)
+    val activeKeyDraft = providerKeyDrafts[selectedProviderDraft].orEmpty()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -153,22 +157,39 @@ fun AiSettingsDialog(
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1. Gemini API Key section
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // 1. Multi-provider API Key section
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = stringResource(R.string.ai_settings_api_key_label),
+                                text = stringResource(R.string.ai_settings_provider_key_label),
                                 style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                                 color = TextSecondary,
                             )
 
-                            val keyPresent = apiKeyDraft.isNotBlank() || hasSavedApiKey
-                            val badgeBg = if (keyPresent) AccentEmeraldMuted else AccentAmberMuted
-                            val badgeColor = if (keyPresent) AccentEmerald else AccentAmber
+                            val keyPresent = activeKeyDraft.isNotBlank()
+                            val isAutoDetected = detectedProviderHint == selectedProviderDraft && keyPresent
+                            val badgeBg = when {
+                                isAutoDetected -> AccentIndigoMuted
+                                keyPresent -> AccentEmeraldMuted
+                                else -> AccentAmberMuted
+                            }
+                            val badgeColor = when {
+                                isAutoDetected -> AccentIndigoLight
+                                keyPresent -> AccentEmerald
+                                else -> AccentAmber
+                            }
+                            val badgeText = when {
+                                isAutoDetected -> stringResource(
+                                    R.string.ai_settings_detected_badge,
+                                    selectedProviderDraft.displayName,
+                                )
+                                keyPresent -> stringResource(R.string.ai_settings_key_saved)
+                                else -> stringResource(R.string.ai_settings_key_missing)
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -185,26 +206,43 @@ fun AiSettingsDialog(
                                         .background(badgeColor),
                                 )
                                 Text(
-                                    text = stringResource(
-                                        if (keyPresent) R.string.ai_settings_key_saved else R.string.ai_settings_key_missing,
-                                    ),
+                                    text = badgeText,
                                     style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                                     color = badgeColor,
                                 )
                             }
                         }
 
+                        // Compact provider selector pills
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AiProvider.entries.forEach { provider ->
+                                ProviderPill(
+                                    provider = provider,
+                                    selected = provider == selectedProviderDraft,
+                                    hasKey = !providerKeyDrafts[provider].isNullOrBlank(),
+                                    onClick = { onSelectProvider(provider) },
+                                )
+                            }
+                        }
+
+                        // Key input + one-tap paste button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             OutlinedTextField(
-                                value = apiKeyDraft,
+                                value = activeKeyDraft,
                                 onValueChange = onApiKeyChange,
                                 placeholder = {
                                     Text(
-                                        text = stringResource(R.string.ai_settings_api_key_placeholder),
+                                        text = providerPlaceholder(selectedProviderDraft),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextTertiary,
                                         maxLines = 1,
@@ -224,7 +262,7 @@ fun AiSettingsDialog(
                                 ),
                                 trailingIcon = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (apiKeyDraft.isNotEmpty()) {
+                                        if (activeKeyDraft.isNotEmpty()) {
                                             IconButton(
                                                 onClick = onClearApiKey,
                                                 modifier = Modifier
@@ -304,7 +342,7 @@ fun AiSettingsDialog(
                         )
                     }
 
-                    // 2. Model Mode section
+                    // 2. Model Mode section (mapped dynamically to active provider)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = stringResource(R.string.ai_settings_model_label),
@@ -318,7 +356,7 @@ fun AiSettingsDialog(
                         ) {
                             ModelTierOptionCard(
                                 title = stringResource(R.string.ai_model_fast_title),
-                                subtitle = stringResource(R.string.ai_model_fast_subtitle),
+                                subtitle = selectedProviderDraft.tierSubtitle(AiModelTier.FAST),
                                 selected = modelTierDraft == AiModelTier.FAST,
                                 onClick = { onModelTierChange(AiModelTier.FAST) },
                                 testTag = "ai_model_fast_option",
@@ -326,7 +364,7 @@ fun AiSettingsDialog(
                             )
                             ModelTierOptionCard(
                                 title = stringResource(R.string.ai_model_reasoning_title),
-                                subtitle = stringResource(R.string.ai_model_reasoning_subtitle),
+                                subtitle = selectedProviderDraft.tierSubtitle(AiModelTier.REASONING),
                                 selected = modelTierDraft == AiModelTier.REASONING,
                                 onClick = { onModelTierChange(AiModelTier.REASONING) },
                                 testTag = "ai_model_reasoning_option",
@@ -436,6 +474,68 @@ fun AiSettingsDialog(
             }
         }
     }
+}
+
+@Composable
+private fun ProviderPill(
+    provider: AiProvider,
+    selected: Boolean,
+    hasKey: Boolean,
+    onClick: () -> Unit,
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) AccentIndigoMuted else ObsidianBackground,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "provider_pill_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) AccentIndigo else BorderHairline,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "provider_pill_border",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(10.dp)
+
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(1.dp, borderColor, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("ai_provider_pill_${provider.storageKey}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (hasKey) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(AccentEmerald),
+            )
+        }
+        Text(
+            text = provider.displayName,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) AccentIndigoLight else TextSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun providerPlaceholder(provider: AiProvider): String = when (provider) {
+    AiProvider.GEMINI -> stringResource(R.string.ai_settings_placeholder_gemini)
+    AiProvider.OPENAI -> stringResource(R.string.ai_settings_placeholder_openai)
+    AiProvider.OPENROUTER -> stringResource(R.string.ai_settings_placeholder_openrouter)
+    AiProvider.GROQ -> stringResource(R.string.ai_settings_placeholder_groq)
+    AiProvider.ANTHROPIC -> stringResource(R.string.ai_settings_placeholder_anthropic)
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package com.example.data.repository
 
-import com.example.data.local.AiModelTier
+import com.example.data.ai.AiModelTier
+import com.example.data.ai.AiProvider
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.CourseRecyclePayload
@@ -1316,12 +1317,14 @@ class NextStepRepository(
     }
 
     suspend fun saveAiSettings(
-        apiKey: String,
+        activeProvider: AiProvider,
+        providerKeys: Map<AiProvider, String>,
         modelTier: AiModelTier,
         note: String,
     ) {
         preferencesStore.setAiSettings(
-            apiKey = apiKey,
+            activeProvider = activeProvider,
+            providerKeys = providerKeys,
             modelTier = modelTier,
             note = note,
         )

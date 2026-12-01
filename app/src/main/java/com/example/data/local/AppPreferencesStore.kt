@@ -8,29 +8,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.ai.AiModelTier
+import com.example.data.ai.AiProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.nextStepDataStore: DataStore<Preferences> by preferencesDataStore(name = "nextstep_prefs")
-
-enum class AiModelTier(
-    val storageKey: String,
-    val modelId: String,
-) {
-    FAST(
-        storageKey = "fast",
-        modelId = "gemini-3.8-flash",
-    ),
-    REASONING(
-        storageKey = "reasoning",
-        modelId = "gemini-4-carbon",
-    );
-
-    companion object {
-        fun fromStorage(raw: String?): AiModelTier =
-            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: FAST
-    }
-}
 
 data class AppPreferencesSnapshot(
     val isDeadlineBannerCollapsed: Boolean = true,
@@ -43,9 +26,16 @@ data class AppPreferencesSnapshot(
     val vaultPin: String = "1234",
     val lastAutoScheduledDateKey: String = "",
     val aiPreferencesNote: String = "",
-    val userGeminiApiKey: String = "",
+    val activeAiProvider: AiProvider = AiProvider.GEMINI,
+    val providerApiKeys: Map<AiProvider, String> = emptyMap(),
     val aiModelTier: AiModelTier = AiModelTier.FAST,
-)
+) {
+    val activeApiKey: String
+        get() = providerApiKeys[activeAiProvider].orEmpty()
+
+    fun hasApiKeyFor(provider: AiProvider): Boolean =
+        !providerApiKeys[provider].isNullOrBlank()
+}
 
 class AppPreferencesStore(private val context: Context) {
 
@@ -60,12 +50,28 @@ class AppPreferencesStore(private val context: Context) {
         val VAULT_PIN = stringPreferencesKey("vault_pin")
         val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
         val AI_PREFERENCES_NOTE = stringPreferencesKey("ai_preferences_note")
+        val ACTIVE_AI_PROVIDER = stringPreferencesKey("active_ai_provider")
         val USER_GEMINI_API_KEY = stringPreferencesKey("user_gemini_api_key")
+        val USER_OPENAI_API_KEY = stringPreferencesKey("user_openai_api_key")
+        val USER_OPENROUTER_API_KEY = stringPreferencesKey("user_openrouter_api_key")
+        val USER_GROQ_API_KEY = stringPreferencesKey("user_groq_api_key")
+        val USER_ANTHROPIC_API_KEY = stringPreferencesKey("user_anthropic_api_key")
         val AI_MODEL_TIER = stringPreferencesKey("ai_model_tier")
+
+        fun keyFor(provider: AiProvider): Preferences.Key<String> = when (provider) {
+            AiProvider.GEMINI -> USER_GEMINI_API_KEY
+            AiProvider.OPENAI -> USER_OPENAI_API_KEY
+            AiProvider.OPENROUTER -> USER_OPENROUTER_API_KEY
+            AiProvider.GROQ -> USER_GROQ_API_KEY
+            AiProvider.ANTHROPIC -> USER_ANTHROPIC_API_KEY
+        }
     }
 
     val snapshot: Flow<AppPreferencesSnapshot> = context.nextStepDataStore.data.map { prefs ->
         val isExpanded = prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] ?: false
+        val keysMap = AiProvider.entries.associateWith { provider ->
+            prefs[Keys.keyFor(provider)].orEmpty()
+        }
         AppPreferencesSnapshot(
             isDeadlineBannerCollapsed = !isExpanded,
             hasSeededDefaults = prefs[Keys.HAS_SEEDED_DEFAULTS] ?: false,
@@ -77,7 +83,8 @@ class AppPreferencesStore(private val context: Context) {
             vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
             lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
             aiPreferencesNote = prefs[Keys.AI_PREFERENCES_NOTE] ?: "",
-            userGeminiApiKey = prefs[Keys.USER_GEMINI_API_KEY] ?: "",
+            activeAiProvider = AiProvider.fromStorage(prefs[Keys.ACTIVE_AI_PROVIDER]),
+            providerApiKeys = keysMap,
             aiModelTier = AiModelTier.fromStorage(prefs[Keys.AI_MODEL_TIER]),
         )
     }
@@ -156,12 +163,16 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     suspend fun setAiSettings(
-        apiKey: String,
+        activeProvider: AiProvider,
+        providerKeys: Map<AiProvider, String>,
         modelTier: AiModelTier,
         note: String,
     ) {
         context.nextStepDataStore.edit { prefs ->
-            prefs[Keys.USER_GEMINI_API_KEY] = apiKey.trim()
+            prefs[Keys.ACTIVE_AI_PROVIDER] = activeProvider.storageKey
+            AiProvider.entries.forEach { provider ->
+                prefs[Keys.keyFor(provider)] = providerKeys[provider]?.trim().orEmpty()
+            }
             prefs[Keys.AI_MODEL_TIER] = modelTier.storageKey
             prefs[Keys.AI_PREFERENCES_NOTE] = note.trim()
         }

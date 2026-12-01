@@ -262,6 +262,7 @@ fun AiScreen(
                     if (uiState.isMissingApiKeyError) {
                         item(key = "missing_key_banner") {
                             AiMissingKeyBanner(
+                                providerName = uiState.activeProvider.displayName,
                                 onOpenSettings = viewModel::openSettingsDialog,
                                 onDismiss = viewModel::dismissError,
                                 modifier = Modifier.animateItem(),
@@ -321,10 +322,12 @@ fun AiScreen(
 
     if (uiState.isSettingsDialogOpen) {
         AiSettingsDialog(
-            apiKeyDraft = uiState.apiKeyDraft,
+            selectedProviderDraft = uiState.selectedProviderDraft,
+            providerKeyDrafts = uiState.providerKeyDrafts,
+            detectedProviderHint = uiState.detectedProviderHint,
             modelTierDraft = uiState.modelTierDraft,
             noteDraft = uiState.noteDraft,
-            hasSavedApiKey = uiState.hasSavedApiKey,
+            onSelectProvider = viewModel::selectProviderDraft,
             onApiKeyChange = viewModel::updateApiKeyDraft,
             onClearApiKey = viewModel::clearApiKeyDraft,
             onModelTierChange = viewModel::selectModelTierDraft,
@@ -477,6 +480,7 @@ private fun StreamingStatusDot(isStreaming: Boolean) {
 
 @Composable
 private fun AiMissingKeyBanner(
+    providerName: String,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -504,7 +508,7 @@ private fun AiMissingKeyBanner(
                     .size(16.dp),
             )
             Text(
-                text = stringResource(R.string.ai_error_missing_api_key),
+                text = stringResource(R.string.ai_error_missing_api_key, providerName),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextPrimary,
             )

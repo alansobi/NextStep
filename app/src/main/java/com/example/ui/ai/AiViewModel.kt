@@ -4,11 +4,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiChatTurn
 import com.example.data.ai.AiContextPreprocessor
 import com.example.data.ai.AiContextSnapshot
-import com.example.data.ai.GeminiChatTurn
-import com.example.data.ai.GeminiDirectClient
-import com.example.data.local.AiModelTier
+import com.example.data.ai.AiModelTier
+import com.example.data.ai.AiProvider
+import com.example.data.ai.MultiProviderAiClient
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.repository.NextStepRepository
 import kotlinx.coroutines.CancellationException
@@ -55,6 +56,7 @@ data class AiChatMessage(
 
 data class AiUiState(
     val contextSnapshot: AiContextSnapshot = AiContextSnapshot(),
+    val activeProvider: AiProvider = AiProvider.GEMINI,
     val hasSavedApiKey: Boolean = false,
     val selectedModelTier: AiModelTier = AiModelTier.FAST,
     val messages: List<AiChatMessage> = emptyList(),
@@ -64,10 +66,15 @@ data class AiUiState(
     val isMissingApiKeyError: Boolean = false,
     val retryPrompt: String? = null,
     val isSettingsDialogOpen: Boolean = false,
-    val apiKeyDraft: String = "",
+    val selectedProviderDraft: AiProvider = AiProvider.GEMINI,
+    val providerKeyDrafts: Map<AiProvider, String> = emptyMap(),
+    val detectedProviderHint: AiProvider? = null,
     val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
-)
+) {
+    val currentApiKeyDraft: String
+        get() = providerKeyDrafts[selectedProviderDraft].orEmpty()
+}
 
 sealed interface AiFeedbackEvent {
     data object SettingsSaved : AiFeedbackEvent
@@ -81,14 +88,16 @@ private data class AiChatSessionState(
     val isMissingApiKeyError: Boolean = false,
     val retryPrompt: String? = null,
     val isSettingsDialogOpen: Boolean = false,
-    val apiKeyDraft: String = "",
+    val selectedProviderDraft: AiProvider = AiProvider.GEMINI,
+    val providerKeyDrafts: Map<AiProvider, String> = emptyMap(),
+    val detectedProviderHint: AiProvider? = null,
     val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
 )
 
 class AiViewModel(
     private val repository: NextStepRepository,
-    private val geminiClient: GeminiDirectClient = GeminiDirectClient(),
+    private val aiClient: MultiProviderAiClient = MultiProviderAiClient(),
 ) : ViewModel() {
 
     private var activeGenerationJob: Job? = null
@@ -105,7 +114,8 @@ class AiViewModel(
     ) { snapshot, prefs, chat ->
         AiUiState(
             contextSnapshot = snapshot,
-            hasSavedApiKey = prefs.userGeminiApiKey.isNotBlank(),
+            activeProvider = prefs.activeAiProvider,
+            hasSavedApiKey = prefs.activeApiKey.isNotBlank(),
             selectedModelTier = prefs.aiModelTier,
             messages = chat.messages,
             promptDraft = chat.promptDraft,
@@ -114,7 +124,9 @@ class AiViewModel(
             isMissingApiKeyError = chat.isMissingApiKeyError,
             retryPrompt = chat.retryPrompt,
             isSettingsDialogOpen = chat.isSettingsDialogOpen,
-            apiKeyDraft = chat.apiKeyDraft,
+            selectedProviderDraft = chat.selectedProviderDraft,
+            providerKeyDrafts = chat.providerKeyDrafts,
+            detectedProviderHint = chat.detectedProviderHint,
             modelTierDraft = chat.modelTierDraft,
             noteDraft = chat.noteDraft,
         )
@@ -178,7 +190,8 @@ class AiViewModel(
     ) {
         activeGenerationJob = viewModelScope.launch {
             val prefs: AppPreferencesSnapshot = repository.preferences.first()
-            val apiKey = prefs.userGeminiApiKey.trim()
+            val provider = prefs.activeAiProvider
+            val apiKey = prefs.activeApiKey.trim()
             if (apiKey.isEmpty()) {
                 sessionState.update { current ->
                     val updatedMessages = if (appendUserBubble && current.messages.lastOrNull()?.text != userPrompt) {
@@ -216,8 +229,8 @@ class AiViewModel(
                 }
                 .takeLast(MAX_HISTORY_TURNS)
                 .map { msg ->
-                    GeminiChatTurn(
-                        role = if (msg.role == ChatRole.USER) "user" else "model",
+                    AiChatTurn(
+                        role = if (msg.role == ChatRole.USER) "user" else "assistant",
                         text = msg.text,
                     )
                 }
@@ -256,12 +269,13 @@ class AiViewModel(
                     appendLine()
                     append(structuredMarkdownContext)
                 }
-                val requestTurns = priorHistory + GeminiChatTurn(role = "user", text = userPrompt)
+                val requestTurns = priorHistory + AiChatTurn(role = "user", text = userPrompt)
 
                 withTimeout(GENERATION_TIMEOUT_MS) {
-                    geminiClient.streamGenerateContent(
+                    aiClient.streamGenerateContent(
+                        provider = provider,
                         apiKey = apiKey,
-                        modelId = prefs.aiModelTier.modelId,
+                        tier = prefs.aiModelTier,
                         systemInstruction = systemInstruction,
                         turns = requestTurns,
                     ).collect { chunk ->
@@ -286,7 +300,7 @@ class AiViewModel(
                 if (accumulated.isBlank()) {
                     failAssistantTurn(
                         assistantId = assistantId,
-                        errorMessage = "Model returned an empty response.",
+                        errorMessage = "${provider.displayName} returned an empty response.",
                         retryPrompt = userPrompt,
                         hasPartialOutput = false,
                     )
@@ -301,7 +315,7 @@ class AiViewModel(
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "Gemini request timed out", e)
+                Log.e(TAG, "${provider.displayName} request timed out", e)
                 failAssistantTurn(
                     assistantId = assistantId,
                     errorMessage = "Request timed out after 60 seconds. Check your connection and retry.",
@@ -311,10 +325,10 @@ class AiViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Gemini direct API request failed", e)
+                Log.e(TAG, "${provider.displayName} API request failed", e)
                 failAssistantTurn(
                     assistantId = assistantId,
-                    errorMessage = e.localizedMessage ?: "Failed to connect to Gemini API.",
+                    errorMessage = e.localizedMessage ?: "Failed to connect to ${provider.displayName} API.",
                     retryPrompt = userPrompt,
                     hasPartialOutput = accumulated.isNotBlank(),
                 )
@@ -352,7 +366,9 @@ class AiViewModel(
             sessionState.update {
                 it.copy(
                     isSettingsDialogOpen = true,
-                    apiKeyDraft = prefs.userGeminiApiKey,
+                    selectedProviderDraft = prefs.activeAiProvider,
+                    providerKeyDrafts = prefs.providerApiKeys,
+                    detectedProviderHint = null,
                     modelTierDraft = prefs.aiModelTier,
                     noteDraft = prefs.aiPreferencesNote,
                 )
@@ -361,15 +377,52 @@ class AiViewModel(
     }
 
     fun closeSettingsDialog() {
-        sessionState.update { it.copy(isSettingsDialogOpen = false) }
+        sessionState.update {
+            it.copy(
+                isSettingsDialogOpen = false,
+                detectedProviderHint = null,
+            )
+        }
+    }
+
+    fun selectProviderDraft(provider: AiProvider) {
+        sessionState.update {
+            it.copy(
+                selectedProviderDraft = provider,
+                detectedProviderHint = null,
+            )
+        }
     }
 
     fun updateApiKeyDraft(value: String) {
-        sessionState.update { it.copy(apiKeyDraft = value) }
+        sessionState.update { current ->
+            val detected = AiProvider.detectFromKey(value)
+            if (detected != null && detected != current.selectedProviderDraft) {
+                // Route unambiguously detected key to its matching provider slot while keeping other slots intact
+                val updatedMap = current.providerKeyDrafts + (detected to value)
+                current.copy(
+                    selectedProviderDraft = detected,
+                    providerKeyDrafts = updatedMap,
+                    detectedProviderHint = detected,
+                )
+            } else {
+                val updatedMap = current.providerKeyDrafts + (current.selectedProviderDraft to value)
+                current.copy(
+                    providerKeyDrafts = updatedMap,
+                    detectedProviderHint = if (detected == current.selectedProviderDraft) detected else null,
+                )
+            }
+        }
     }
 
     fun clearApiKeyDraft() {
-        sessionState.update { it.copy(apiKeyDraft = "") }
+        sessionState.update { current ->
+            val updatedMap = current.providerKeyDrafts + (current.selectedProviderDraft to "")
+            current.copy(
+                providerKeyDrafts = updatedMap,
+                detectedProviderHint = null,
+            )
+        }
     }
 
     fun selectModelTierDraft(tier: AiModelTier) {
@@ -386,22 +439,28 @@ class AiViewModel(
 
     fun saveSettings() {
         val currentDraft = sessionState.value
-        val cleanKey = currentDraft.apiKeyDraft.trim()
+        val activeProvider = currentDraft.selectedProviderDraft
+        val cleanedKeys = AiProvider.entries.associateWith { provider ->
+            currentDraft.providerKeyDrafts[provider]?.trim().orEmpty()
+        }
         val cleanNote = currentDraft.noteDraft.trim()
         val selectedTier = currentDraft.modelTierDraft
 
         viewModelScope.launch {
             repository.saveAiSettings(
-                apiKey = cleanKey,
+                activeProvider = activeProvider,
+                providerKeys = cleanedKeys,
                 modelTier = selectedTier,
                 note = cleanNote,
             )
+            val hasActiveKey = !cleanedKeys[activeProvider].isNullOrEmpty()
             sessionState.update { state ->
                 state.copy(
                     isSettingsDialogOpen = false,
-                    apiKeyDraft = cleanKey,
+                    providerKeyDrafts = cleanedKeys,
+                    detectedProviderHint = null,
                     noteDraft = cleanNote,
-                    isMissingApiKeyError = if (cleanKey.isNotEmpty()) false else state.isMissingApiKeyError,
+                    isMissingApiKeyError = if (hasActiveKey) false else state.isMissingApiKeyError,
                 )
             }
             _feedbackEvents.tryEmit(AiFeedbackEvent.SettingsSaved)
