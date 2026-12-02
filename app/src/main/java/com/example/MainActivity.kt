@@ -1,6 +1,10 @@
 package com.example
 
+import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
+import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -85,9 +89,12 @@ import com.example.ui.vault.VaultGoalsScreen
 import com.example.ui.vault.VaultGoalsViewModel
 import com.example.ui.wishlist.WishlistScreen
 import com.example.ui.wishlist.WishlistViewModel
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
     private val repository: NextStepRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -111,6 +118,54 @@ class MainActivity : ComponentActivity() {
                 NextStepApp(repositoryProvider = { repository })
             }
         }
+
+        val shouldHoldSplash = savedInstanceState == null && !hasCompletedColdSplash
+        if (shouldHoldSplash) {
+            val canDrawFirstFrame = AtomicBoolean(false)
+            val contentView = findViewById<View>(android.R.id.content)
+            contentView.viewTreeObserver.addOnPreDrawListener(
+                object : ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        return if (canDrawFirstFrame.get()) {
+                            contentView.viewTreeObserver.removeOnPreDrawListener(this)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                },
+            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                splashScreen.setOnExitAnimationListener { splashScreenView ->
+                    splashScreenView.animate()
+                        .alpha(0f)
+                        .setDuration(260L)
+                        .setInterpolator(AccelerateDecelerateInterpolator())
+                        .withEndAction { splashScreenView.remove() }
+                        .start()
+                }
+            }
+
+            lifecycleScope.launch {
+                val preloadJob = launch(Dispatchers.IO) {
+                    repository.ensureSeededDefaults()
+                }
+                delay(SYSTEM_SPLASH_HOLD_MS)
+                preloadJob.join()
+                hasCompletedColdSplash = true
+                canDrawFirstFrame.set(true)
+                contentView.invalidate()
+                contentView.requestLayout()
+            }
+        }
+    }
+
+    companion object {
+        private const val SYSTEM_SPLASH_HOLD_MS = 2_500L
+
+        @Volatile
+        private var hasCompletedColdSplash = false
     }
 }
 

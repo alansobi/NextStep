@@ -8,8 +8,8 @@
         </shape>
     </item>
     <item
-        android:width="132dp"
-        android:height="132dp"
-        android:drawable="@drawable/ic_splash_monogram"
+        android:width="184dp"
+        android:height="184dp"
+        android:drawable="@drawable/next_step_splash_logo"
         android:gravity="center" />
 </layer-list>
