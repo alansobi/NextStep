@@ -42,7 +42,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -1131,13 +1130,12 @@ private fun AiChatComposer(
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             ),
+            singleLine = false,
+            minLines = 1,
             maxLines = 5,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Send,
-            ),
-            keyboardActions = KeyboardActions(
-                onSend = { if (canSend) onSend() },
+                imeAction = ImeAction.Default,
             ),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
