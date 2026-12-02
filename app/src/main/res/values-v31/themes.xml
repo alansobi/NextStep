@@ -4,6 +4,6 @@
     <style name="Theme.NextStep" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/obsidian_background</item>
         <item name="android:windowSplashScreenBackground">@color/obsidian_background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_screen_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/next_step_splash_logo</item>
     </style>
 </resources>
