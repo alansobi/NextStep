@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -43,8 +44,14 @@ interface NextStepDao {
     @Query("SELECT * FROM water_logs WHERE dateKey = :dateKey LIMIT 1")
     suspend fun getWaterLog(dateKey: String): WaterLogEntity?
 
+    @Query("SELECT * FROM water_logs ORDER BY dateKey ASC")
+    suspend fun getAllWaterLogsOnce(): List<WaterLogEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWaterLog(log: WaterLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWaterLogs(logs: List<WaterLogEntity>)
 
     // Strict Deadlines
     @Query("SELECT * FROM deadlines WHERE isCompleted = 0 ORDER BY dueAtEpochMs ASC")
@@ -109,6 +116,9 @@ interface NextStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSelfPacedCourse(course: SelfPacedCourseEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSelfPacedCourses(courses: List<SelfPacedCourseEntity>)
+
     @Query("UPDATE self_paced_courses SET completedModules = :completedModules WHERE id = :id")
     suspend fun updateCourseModules(id: Int, completedModules: Int)
 
@@ -165,6 +175,9 @@ interface NextStepDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkoutSplit(split: WorkoutSplitEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWorkoutSplits(splits: List<WorkoutSplitEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkoutExercises(exercises: List<WorkoutExerciseEntity>)
@@ -242,8 +255,14 @@ interface NextStepDao {
     @Query("SELECT * FROM physique_entries WHERE id = :id LIMIT 1")
     suspend fun getPhysiqueEntryById(id: Int): PhysiqueEntryEntity?
 
+    @Query("SELECT * FROM physique_entries ORDER BY id ASC")
+    suspend fun getAllPhysiqueEntriesOnce(): List<PhysiqueEntryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPhysiqueEntry(entry: PhysiqueEntryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPhysiqueEntries(entries: List<PhysiqueEntryEntity>)
 
     @Query("DELETE FROM physique_entries WHERE id = :id")
     suspend fun deletePhysiqueEntryById(id: Int)
@@ -331,6 +350,9 @@ interface NextStepDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecycleBinItem(item: RecycleBinEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecycleBinItems(items: List<RecycleBinEntity>)
+
     @Query("DELETE FROM recycle_bin_items WHERE id = :id")
     suspend fun deleteRecycleBinItemById(id: Int)
 
@@ -339,4 +361,73 @@ interface NextStepDao {
 
     @Query("DELETE FROM recycle_bin_items")
     suspend fun emptyRecycleBin()
+
+    @Query("DELETE FROM daily_tasks")
+    suspend fun clearAllDailyTasks()
+
+    @Query("DELETE FROM water_logs")
+    suspend fun clearAllWaterLogs()
+
+    @Query("DELETE FROM deadlines")
+    suspend fun clearAllDeadlines()
+
+    @Query("DELETE FROM self_paced_courses")
+    suspend fun clearAllSelfPacedCourses()
+
+    @Query("DELETE FROM workout_splits")
+    suspend fun clearAllWorkoutSplits()
+
+    @Query("DELETE FROM workout_exercises")
+    suspend fun clearAllWorkoutExercises()
+
+    @Query("DELETE FROM sleep_logs")
+    suspend fun clearAllSleepLogs()
+
+    @Query("DELETE FROM physique_entries")
+    suspend fun clearAllPhysiqueEntries()
+
+    @Query("DELETE FROM trophies")
+    suspend fun clearAllTrophies()
+
+    @Query("DELETE FROM wishlist_items")
+    suspend fun clearAllWishlistItems()
+
+    @Transaction
+    suspend fun replaceAllTables(
+        dailyTasks: List<DailyTaskEntity>,
+        waterLogs: List<WaterLogEntity>,
+        deadlines: List<DeadlineEntity>,
+        selfPacedCourses: List<SelfPacedCourseEntity>,
+        workoutSplits: List<WorkoutSplitEntity>,
+        workoutExercises: List<WorkoutExerciseEntity>,
+        sleepLogs: List<SleepLogEntity>,
+        physiqueEntries: List<PhysiqueEntryEntity>,
+        trophies: List<TrophyEntity>,
+        wishlistItems: List<WishlistItemEntity>,
+        recycleBinItems: List<RecycleBinEntity>,
+    ) {
+        clearAllDailyTasks()
+        clearAllWaterLogs()
+        clearAllDeadlines()
+        clearAllSelfPacedCourses()
+        clearAllWorkoutSplits()
+        clearAllWorkoutExercises()
+        clearAllSleepLogs()
+        clearAllPhysiqueEntries()
+        clearAllTrophies()
+        clearAllWishlistItems()
+        emptyRecycleBin()
+
+        if (dailyTasks.isNotEmpty()) insertDailyTasks(dailyTasks)
+        if (waterLogs.isNotEmpty()) insertWaterLogs(waterLogs)
+        if (deadlines.isNotEmpty()) insertDeadlines(deadlines)
+        if (selfPacedCourses.isNotEmpty()) insertSelfPacedCourses(selfPacedCourses)
+        if (workoutSplits.isNotEmpty()) insertWorkoutSplits(workoutSplits)
+        if (workoutExercises.isNotEmpty()) insertWorkoutExercises(workoutExercises)
+        if (sleepLogs.isNotEmpty()) insertSleepLogs(sleepLogs)
+        if (physiqueEntries.isNotEmpty()) insertPhysiqueEntries(physiqueEntries)
+        if (trophies.isNotEmpty()) insertTrophies(trophies)
+        if (wishlistItems.isNotEmpty()) insertWishlistItems(wishlistItems)
+        if (recycleBinItems.isNotEmpty()) insertRecycleBinItems(recycleBinItems)
+    }
 }

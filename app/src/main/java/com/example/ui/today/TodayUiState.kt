@@ -1,5 +1,6 @@
 package com.example.ui.today
 
+import com.example.data.backup.BackupArchivePreview
 import com.example.data.local.DailyTaskEntity
 import com.example.data.local.DeadlineCategory
 
@@ -56,4 +57,6 @@ data class TodayUiState(
     val todayTasks: List<DailyTaskUi> = emptyList(),
     val isAddingTask: Boolean = false,
     val newTaskDraft: String = "",
+    val isBackupBusy: Boolean = false,
+    val pendingBackupImport: BackupArchivePreview? = null,
 )

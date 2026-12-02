@@ -3,16 +3,17 @@ package com.example
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.Animatable
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,30 +22,27 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -53,6 +51,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.backup.LocalBackupStorage
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.NextStepDatabase
 import com.example.data.local.RecycleItemType
@@ -79,6 +78,7 @@ import com.example.ui.recycle.RecycleBinScreen
 import com.example.ui.recycle.RecycleBinViewModel
 import com.example.ui.theme.NextStepTheme
 import com.example.ui.theme.ObsidianBackground
+import com.example.ui.today.HomeDashboardDrawerSheet
 import com.example.ui.today.TodayScreen
 import com.example.ui.today.TodayViewModel
 import com.example.ui.vault.VaultGoalsScreen
@@ -86,9 +86,6 @@ import com.example.ui.vault.VaultGoalsViewModel
 import com.example.ui.wishlist.WishlistScreen
 import com.example.ui.wishlist.WishlistViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -124,24 +121,17 @@ fun NextStepApp(
     val rootStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
     var loadedRepository by remember { mutableStateOf<NextStepRepository?>(null) }
     var isShellMounted by rememberSaveable { mutableStateOf(false) }
-    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     var pendingFitnessSubTab by remember { mutableStateOf<FitnessSubTab?>(null) }
     var pendingAcademicsSegment by remember { mutableStateOf<AcademicsSegment?>(null) }
 
     LaunchedEffect(Unit) {
-        val preloadJob = launch(Dispatchers.IO) {
-            val resolved = repositoryProvider()
-            resolved.ensureSeededDefaults()
-            withContext(Dispatchers.Main) {
-                loadedRepository = resolved
-            }
+        val resolved = withContext(Dispatchers.IO) {
+            val repo = repositoryProvider()
+            repo.ensureSeededDefaults()
+            repo
         }
-        // Let the first splash frame and entrance motion settle smoothly before hydrating the shell
-        if (!isShellMounted) {
-            delay(200L)
-        }
-        preloadJob.join()
+        loadedRepository = resolved
         isShellMounted = true
     }
 
@@ -197,13 +187,89 @@ fun NextStepApp(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (useNavigationRail) {
-                    FrostedNavigationRail(
-                        selectedTab = selectedTab,
-                        onTabSelected = navigateToTab,
-                    )
+            val todayViewModel: TodayViewModel = viewModel(
+                viewModelStoreOwner = rootStoreOwner,
+                factory = TodayViewModel.factory(activeRepository),
+            )
+            val todayUiState by todayViewModel.uiState.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+            val drawerScope = rememberCoroutineScope()
+            val isOnHomeRoute = currentDestination?.hasRoute<TodayRoute>() == true
+
+            val exportBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json"),
+            ) { uri ->
+                if (uri != null) {
+                    todayViewModel.exportBackupToUri(context, uri)
                 }
+            }
+            val importBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri != null) {
+                    todayViewModel.prepareBackupImportFromUri(context, uri)
+                }
+            }
+
+            LaunchedEffect(isOnHomeRoute) {
+                if (!isOnHomeRoute && drawerState.isOpen) {
+                    drawerState.close()
+                }
+            }
+
+            BackHandler(enabled = drawerState.isOpen) {
+                drawerScope.launch { drawerState.close() }
+            }
+
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = isOnHomeRoute || drawerState.isOpen,
+                scrimColor = Color.Black.copy(alpha = 0.65f),
+                drawerContent = {
+                    HomeDashboardDrawerSheet(
+                        wishlistCount = todayUiState.wishlistCount,
+                        recycleBinCount = todayUiState.recycleBinCount,
+                        isBackupBusy = todayUiState.isBackupBusy,
+                        onCloseDrawer = {
+                            drawerScope.launch { drawerState.close() }
+                        },
+                        onOpenSaved = {
+                            drawerScope.launch {
+                                drawerState.close()
+                                navController.navigate(WishlistRoute) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        },
+                        onOpenBin = {
+                            drawerScope.launch {
+                                drawerState.close()
+                                openRecycleBin()
+                            }
+                        },
+                        onBackupExport = {
+                            drawerScope.launch {
+                                drawerState.close()
+                                exportBackupLauncher.launch(LocalBackupStorage.defaultBackupFilename())
+                            }
+                        },
+                        onBackupImport = {
+                            drawerScope.launch {
+                                drawerState.close()
+                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }
+                        },
+                    )
+                },
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (useNavigationRail) {
+                        FrostedNavigationRail(
+                            selectedTab = selectedTab,
+                            onTabSelected = navigateToTab,
+                        )
+                    }
 
                 Box(
                     modifier = Modifier
@@ -271,13 +337,12 @@ fun NextStepApp(
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             composable<TodayRoute> {
-                                val todayViewModel: TodayViewModel = viewModel(
-                                    viewModelStoreOwner = rootStoreOwner,
-                                    factory = TodayViewModel.factory(activeRepository),
-                                )
                                 TodayScreen(
                                     viewModel = todayViewModel,
                                     contentPadding = innerPadding,
+                                    onOpenMenu = {
+                                        drawerScope.launch { drawerState.open() }
+                                    },
                                     onOpenFitness = {
                                         pendingFitnessSubTab = FitnessSubTab.WORKOUT
                                         navigateToTab(NextStepTab.FITNESS)
@@ -423,91 +488,7 @@ fun NextStepApp(
                     }
                 }
             }
-        }
-
-        if (showSplash) {
-            NextStepSplashOverlay(
-                isContentReady = isShellMounted && activeRepository != null,
-                onSplashFinished = { showSplash = false },
-            )
-        }
-    }
-}
-
-@Composable
-private fun NextStepSplashOverlay(
-    isContentReady: Boolean,
-    onSplashFinished: () -> Unit,
-) {
-    val currentIsContentReady by rememberUpdatedState(isContentReady)
-    val backdropAlpha = remember { Animatable(1f) }
-    val iconAlpha = remember { Animatable(0f) }
-    val iconScale = remember { Animatable(0.94f) }
-
-    LaunchedEffect(Unit) {
-        coroutineScope {
-            launch {
-                iconAlpha.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-                )
-            }
-            launch {
-                iconScale.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
-                )
             }
         }
-        // Hold to total 2.5 seconds (420ms enter + 1630ms hold + 450ms exit = 2500ms)
-        delay(1630L)
-        if (!currentIsContentReady) {
-            snapshotFlow { currentIsContentReady }.first { it }
-        }
-        coroutineScope {
-            launch {
-                iconScale.animateTo(
-                    targetValue = 1.06f,
-                    animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
-                )
-            }
-            launch {
-                iconAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-                )
-            }
-            launch {
-                delay(70L)
-                backdropAlpha.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
-                )
-            }
-        }
-        onSplashFinished()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = backdropAlpha.value }
-            .background(Color.Black)
-            .pointerInput(Unit) {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.next_step_icon_dark),
-            contentDescription = stringResource(R.string.app_name),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(184.dp)
-                .graphicsLayer {
-                    alpha = iconAlpha.value
-                    scaleX = iconScale.value
-                    scaleY = iconScale.value
-                }
-                .testTag("splash_icon"),
-        )
     }
 }

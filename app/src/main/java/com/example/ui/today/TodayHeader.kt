@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.RestoreFromTrash
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.BorderStrong
@@ -41,9 +40,8 @@ import com.example.ui.theme.TextPrimary
 
 @Composable
 fun TodayHeader(
-    recycleBinCount: Int,
     wishlistCount: Int,
-    onRecycleBinClick: () -> Unit,
+    onMenuClick: () -> Unit,
     onWishlistClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -55,37 +53,37 @@ fun TodayHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary,
-            modifier = Modifier.testTag("header_brand_title"),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HeaderOutlinedIconButton(
+                icon = Icons.Rounded.Menu,
+                contentDescription = stringResource(R.string.cd_open_home_drawer),
+                showDot = false,
+                dotColor = AccentIndigoLight,
+                onClick = onMenuClick,
+                testTag = "header_drawer_button",
+            )
+
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = TextPrimary,
+                modifier = Modifier.testTag("header_brand_title"),
+            )
+        }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HeaderOutlinedIconButton(
-                icon = Icons.Outlined.RestoreFromTrash,
-                contentDescription = stringResource(R.string.cd_open_recycle_bin),
-                showDot = recycleBinCount > 0,
-                dotColor = AccentAmber,
-                onClick = onRecycleBinClick,
-                testTag = "header_recycle_bin_button",
-            )
-
-            HeaderOutlinedIconButton(
-                icon = Icons.Outlined.BookmarkBorder,
-                contentDescription = stringResource(R.string.cd_open_wishlist),
-                showDot = wishlistCount > 0,
-                dotColor = AccentIndigoLight,
-                onClick = onWishlistClick,
-                testTag = "header_wishlist_button",
-            )
-        }
+        HeaderOutlinedIconButton(
+            icon = Icons.Outlined.BookmarkBorder,
+            contentDescription = stringResource(R.string.cd_open_wishlist),
+            showDot = wishlistCount > 0,
+            dotColor = AccentIndigoLight,
+            onClick = onWishlistClick,
+            testTag = "header_wishlist_button",
+        )
     }
 }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -49,6 +50,7 @@ import com.example.ui.theme.TextPrimary
 fun TodayScreen(
     viewModel: TodayViewModel,
     contentPadding: PaddingValues,
+    onOpenMenu: () -> Unit,
     onOpenFitness: () -> Unit,
     onOpenSleep: () -> Unit,
     onOpenAcademics: () -> Unit,
@@ -72,6 +74,27 @@ fun TodayScreen(
                     if (result == SnackbarResult.ActionPerformed) {
                         onOpenRecycleBin()
                     }
+                }
+
+                is TodayFeedbackEvent.BackupExported -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_backup_exported, event.totalRecords),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+
+                is TodayFeedbackEvent.BackupImported -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.feedback_backup_imported, event.totalRecords),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+
+                is TodayFeedbackEvent.BackupError -> {
+                    snackbarHostState.showSnackbar(
+                        message = event.message,
+                        duration = SnackbarDuration.Long,
+                    )
                 }
             }
         }
@@ -99,11 +122,22 @@ fun TodayScreen(
         ) {
             item(key = "today_header") {
                 TodayHeader(
-                    recycleBinCount = uiState.recycleBinCount,
                     wishlistCount = uiState.wishlistCount,
-                    onRecycleBinClick = onOpenRecycleBin,
+                    onMenuClick = onOpenMenu,
                     onWishlistClick = onOpenWishlist,
                 )
+            }
+
+            if (uiState.isBackupBusy) {
+                item(key = "backup_progress") {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
+                        color = AccentIndigoLight,
+                        trackColor = ElevatedSurface,
+                    )
+                }
             }
 
             if (hasAnyTelemetryCard) {
@@ -268,6 +302,14 @@ fun TodayScreen(
                     color = TextPrimary,
                 )
             }
+        }
+
+        uiState.pendingBackupImport?.let { preview ->
+            BackupImportConfirmationDialog(
+                preview = preview,
+                onConfirm = viewModel::confirmPendingBackupImport,
+                onDismiss = viewModel::dismissPendingBackupImport,
+            )
         }
     }
 }

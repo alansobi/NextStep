@@ -193,4 +193,21 @@ class AppPreferencesStore(private val context: Context) {
             prefs[Keys.AI_PREFERENCES_NOTE] = note.trim()
         }
     }
+
+    suspend fun restoreNonAiPreferences(
+        vaultPin: String,
+        activeSplitId: Int,
+        isDeadlineBannerCollapsed: Boolean,
+        lastAutoScheduledDateKey: String,
+    ) {
+        context.nextStepDataStore.edit { prefs ->
+            if (vaultPin.length == 4 && vaultPin.all { it.isDigit() }) {
+                prefs[Keys.VAULT_PIN] = vaultPin
+            }
+            prefs[Keys.ACTIVE_SPLIT_ID] = activeSplitId
+            prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !isDeadlineBannerCollapsed
+            prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = lastAutoScheduledDateKey
+            prefs[Keys.HAS_PURGED_TEST_DATA] = true
+        }
+    }
 }
