@@ -79,7 +79,7 @@ import java.util.Locale
 fun HomeDashboardDrawerSheet(
     wishlistCount: Int,
     recycleBinCount: Int,
-    isBackupBusy: Boolean,
+    backupOperation: BackupOperation,
     onCloseDrawer: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenBin: () -> Unit,
@@ -87,6 +87,7 @@ fun HomeDashboardDrawerSheet(
     onBackupImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isBackupBusy = backupOperation != BackupOperation.NONE
     ModalDrawerSheet(
         drawerContainerColor = ElevatedSurface,
         drawerContentColor = TextPrimary,
@@ -203,7 +204,7 @@ fun HomeDashboardDrawerSheet(
                 badgeBgColor = Color.Transparent,
                 badgeTextColor = TextSecondary,
                 enabled = !isBackupBusy,
-                showSpinner = isBackupBusy,
+                showSpinner = backupOperation == BackupOperation.EXPORTING,
                 onClick = onBackupExport,
                 testTag = "drawer_backup_export_button",
             )
@@ -216,7 +217,7 @@ fun HomeDashboardDrawerSheet(
                 badgeBgColor = Color.Transparent,
                 badgeTextColor = TextSecondary,
                 enabled = !isBackupBusy,
-                showSpinner = false,
+                showSpinner = backupOperation == BackupOperation.IMPORTING,
                 onClick = onBackupImport,
                 testTag = "drawer_backup_import_button",
             )
@@ -344,7 +345,10 @@ fun BackupImportConfirmationDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     text = stringResource(R.string.backup_dialog_exported_on, exportedLabel),
                     style = MaterialTheme.typography.labelMedium,
@@ -366,13 +370,13 @@ fun BackupImportConfirmationDialog(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    BackupCountRow("Tasks", preview.taskCount)
-                    BackupCountRow("Deadlines & Courses", preview.deadlineCount + preview.courseCount)
-                    BackupCountRow("Splits & Exercises", preview.splitCount + preview.exerciseCount)
-                    BackupCountRow("Sleep & Water Logs", preview.sleepLogCount + preview.waterLogCount)
-                    BackupCountRow("Physique Vault Photos", preview.physiquePhotoCount)
-                    BackupCountRow("Saved & Trophies", preview.wishlistCount + preview.trophyCount)
-                    BackupCountRow("Recycle Bin", preview.recycleBinCount)
+                    BackupCountRow(stringResource(R.string.backup_count_tasks), preview.taskCount)
+                    BackupCountRow(stringResource(R.string.backup_count_academics), preview.deadlineCount + preview.courseCount)
+                    BackupCountRow(stringResource(R.string.backup_count_workouts), preview.splitCount + preview.exerciseCount)
+                    BackupCountRow(stringResource(R.string.backup_count_telemetry), preview.sleepLogCount + preview.waterLogCount)
+                    BackupCountRow(stringResource(R.string.backup_count_physique), preview.physiquePhotoCount)
+                    BackupCountRow(stringResource(R.string.backup_count_saved_trophies), preview.wishlistCount + preview.trophyCount)
+                    BackupCountRow(stringResource(R.string.backup_count_recycle_bin), preview.recycleBinCount)
                 }
             }
         },

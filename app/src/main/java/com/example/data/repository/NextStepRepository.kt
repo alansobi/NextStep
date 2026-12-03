@@ -39,6 +39,7 @@ import com.example.data.ai.AiTaskContext
 import com.example.data.ai.AiTrophyContext
 import com.example.data.ai.AiWishlistContext
 import com.example.data.backup.BackupArchiveV1
+import com.example.data.backup.BackupCodec
 import com.example.data.backup.BackupPreferencesPayload
 import com.example.data.backup.toBackup
 import com.example.data.backup.toEntity
@@ -1507,9 +1508,23 @@ class NextStepRepository(
     }
 
     suspend fun exportBackupArchive(): BackupArchiveV1 = backupMutex.withLock {
+        val nowMs = System.currentTimeMillis()
+        dao.purgeExpiredRecycleBinItems(nowMs)
         val prefs = preferencesStore.snapshot.first()
-        BackupArchiveV1(
-            exportedAtEpochMs = System.currentTimeMillis(),
+        val exportedCourses = dao.getAllSelfPacedCoursesOnce().map { course ->
+            val startedAt = course.activeStudyStartedEpochMs
+            val activeDeltaSeconds = if (!course.isGraduated && startedAt != null && nowMs > startedAt) {
+                (nowMs - startedAt) / 1000L
+            } else {
+                0L
+            }
+            course.toBackup().copy(
+                totalLoggedSeconds = course.totalLoggedSeconds + activeDeltaSeconds,
+                activeStudyStartedEpochMs = null,
+            )
+        }
+        BackupArchiveV1.create(
+            exportedAtEpochMs = nowMs,
             preferences = BackupPreferencesPayload(
                 vaultPin = prefs.vaultPin,
                 activeSplitId = prefs.activeSplitId,
@@ -1519,7 +1534,7 @@ class NextStepRepository(
             dailyTasks = dao.getAllDailyTasksOnce().map { it.toBackup() },
             waterLogs = dao.getAllWaterLogsOnce().map { it.toBackup() },
             deadlines = dao.getAllDeadlinesOnce().map { it.toBackup() },
-            selfPacedCourses = dao.getAllSelfPacedCoursesOnce().map { it.toBackup() },
+            selfPacedCourses = exportedCourses,
             workoutSplits = dao.getAllWorkoutSplitsOnce().map { it.toBackup() },
             workoutExercises = dao.getAllWorkoutExercisesOnce().map { it.toBackup() },
             sleepLogs = dao.getAllSleepLogsOnce().map { it.toBackup() },
@@ -1530,26 +1545,30 @@ class NextStepRepository(
         )
     }
 
-    suspend fun importBackupReplaceAll(archive: BackupArchiveV1) = backupMutex.withLock {
+    suspend fun importBackupReplaceAll(archive: BackupArchiveV1): Int = backupMutex.withLock {
+        val nowMs = System.currentTimeMillis()
+        val normalized = BackupCodec.normalizeForImport(archive, nowMs)
         dao.replaceAllTables(
-            dailyTasks = archive.dailyTasks.map { it.toEntity() },
-            waterLogs = archive.waterLogs.map { it.toEntity() },
-            deadlines = archive.deadlines.map { it.toEntity() },
-            selfPacedCourses = archive.selfPacedCourses.map { it.toEntity() },
-            workoutSplits = archive.workoutSplits.map { it.toEntity() },
-            workoutExercises = archive.workoutExercises.map { it.toEntity() },
-            sleepLogs = archive.sleepLogs.map { it.toEntity() },
-            physiqueEntries = archive.physiqueEntries.map { it.toEntity() },
-            trophies = archive.trophies.map { it.toEntity() },
-            wishlistItems = archive.wishlistItems.map { it.toEntity() },
-            recycleBinItems = archive.recycleBinItems.map { it.toEntity() },
+            dailyTasks = normalized.dailyTasks.map { it.toEntity() },
+            waterLogs = normalized.waterLogs.map { it.toEntity() },
+            deadlines = normalized.deadlines.map { it.toEntity() },
+            selfPacedCourses = normalized.selfPacedCourses.map { it.toEntity() },
+            workoutSplits = normalized.workoutSplits.map { it.toEntity() },
+            workoutExercises = normalized.workoutExercises.map { it.toEntity() },
+            sleepLogs = normalized.sleepLogs.map { it.toEntity() },
+            physiqueEntries = normalized.physiqueEntries.map { it.toEntity() },
+            trophies = normalized.trophies.map { it.toEntity() },
+            wishlistItems = normalized.wishlistItems.map { it.toEntity() },
+            recycleBinItems = normalized.recycleBinItems.map { it.toEntity() },
         )
         preferencesStore.restoreNonAiPreferences(
-            vaultPin = archive.preferences.vaultPin,
-            activeSplitId = archive.preferences.activeSplitId,
-            isDeadlineBannerCollapsed = archive.preferences.isDeadlineBannerCollapsed,
-            lastAutoScheduledDateKey = archive.preferences.lastAutoScheduledDateKey,
+            vaultPin = normalized.preferences.vaultPin,
+            activeSplitId = normalized.preferences.activeSplitId,
+            isDeadlineBannerCollapsed = normalized.preferences.isDeadlineBannerCollapsed,
+            lastAutoScheduledDateKey = normalized.preferences.lastAutoScheduledDateKey,
         )
         syncTodayScheduledSplitInternal(forceSelectToday = false)
+        defaultsInitialized = true
+        normalized.totalRecords
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +46,7 @@ import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 
 @Composable
 fun TodayScreen(
@@ -130,13 +132,23 @@ fun TodayScreen(
 
             if (uiState.isBackupBusy) {
                 item(key = "backup_progress") {
-                    LinearProgressIndicator(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem(),
-                        color = AccentIndigoLight,
-                        trackColor = ElevatedSurface,
-                    )
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.backup_in_progress_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = AccentIndigoLight,
+                            trackColor = ElevatedSurface,
+                        )
+                    }
                 }
             }
 

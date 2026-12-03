@@ -58,6 +58,13 @@
     <string name="backup_dialog_cancel_action">Cancel</string>
     <string name="feedback_backup_exported">Backup exported (%1$d records)</string>
     <string name="feedback_backup_imported">Backup restored (%1$d records)</string>
+    <string name="backup_count_tasks">Tasks</string>
+    <string name="backup_count_academics">Deadlines &amp; Courses</string>
+    <string name="backup_count_workouts">Splits &amp; Exercises</string>
+    <string name="backup_count_telemetry">Sleep &amp; Water Logs</string>
+    <string name="backup_count_physique">Physique Vault Photos</string>
+    <string name="backup_count_saved_trophies">Saved &amp; Trophies</string>
+    <string name="backup_count_recycle_bin">Recycle Bin</string>
     <string name="cd_navigate_back">Navigate back</string>
     <string name="ai_tab_title">NextStep AI</string>
     <string name="cd_ai_settings_button">Open AI settings</string>

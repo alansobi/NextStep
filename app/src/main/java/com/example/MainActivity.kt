@@ -252,9 +252,12 @@ fun NextStepApp(
             val drawerScope = rememberCoroutineScope()
             val isOnHomeRoute = currentDestination?.hasRoute<TodayRoute>() == true
 
+            var isLaunchingBackupPicker by remember { mutableStateOf(false) }
+
             val exportBackupLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/json"),
             ) { uri ->
+                isLaunchingBackupPicker = false
                 if (uri != null) {
                     todayViewModel.exportBackupToUri(context, uri)
                 }
@@ -262,6 +265,7 @@ fun NextStepApp(
             val importBackupLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument(),
             ) { uri ->
+                isLaunchingBackupPicker = false
                 if (uri != null) {
                     todayViewModel.prepareBackupImportFromUri(context, uri)
                 }
@@ -285,7 +289,7 @@ fun NextStepApp(
                     HomeDashboardDrawerSheet(
                         wishlistCount = todayUiState.wishlistCount,
                         recycleBinCount = todayUiState.recycleBinCount,
-                        isBackupBusy = todayUiState.isBackupBusy,
+                        backupOperation = todayUiState.backupOperation,
                         onCloseDrawer = {
                             drawerScope.launch { drawerState.close() }
                         },
@@ -304,15 +308,35 @@ fun NextStepApp(
                             }
                         },
                         onBackupExport = {
-                            drawerScope.launch {
-                                drawerState.close()
-                                exportBackupLauncher.launch(LocalBackupStorage.defaultBackupFilename())
+                            if (!todayUiState.isBackupBusy && !isLaunchingBackupPicker) {
+                                isLaunchingBackupPicker = true
+                                drawerScope.launch {
+                                    var launched = false
+                                    try {
+                                        drawerState.close()
+                                        exportBackupLauncher.launch(LocalBackupStorage.defaultBackupFilename())
+                                        launched = true
+                                    } finally {
+                                        if (!launched) isLaunchingBackupPicker = false
+                                    }
+                                }
                             }
                         },
                         onBackupImport = {
-                            drawerScope.launch {
-                                drawerState.close()
-                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            if (!todayUiState.isBackupBusy && !isLaunchingBackupPicker) {
+                                isLaunchingBackupPicker = true
+                                drawerScope.launch {
+                                    var launched = false
+                                    try {
+                                        drawerState.close()
+                                        importBackupLauncher.launch(
+                                            arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"),
+                                        )
+                                        launched = true
+                                    } finally {
+                                        if (!launched) isLaunchingBackupPicker = false
+                                    }
+                                }
                             }
                         },
                     )

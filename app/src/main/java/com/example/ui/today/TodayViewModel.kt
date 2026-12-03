@@ -22,18 +22,19 @@ import com.example.util.WeekdaySchedule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,7 +54,7 @@ class TodayViewModel(
     private data class DraftState(
         val isAddingTask: Boolean = false,
         val newTaskDraft: String = "",
-        val isBackupBusy: Boolean = false,
+        val backupOperation: BackupOperation = BackupOperation.NONE,
         val pendingBackupImport: BackupArchivePreview? = null,
     )
 
@@ -68,8 +69,8 @@ class TodayViewModel(
 
     private val draftState = MutableStateFlow(DraftState())
     private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
-    private val _feedbackEvents = MutableSharedFlow<TodayFeedbackEvent>(extraBufferCapacity = 4)
-    val feedbackEvents: SharedFlow<TodayFeedbackEvent> = _feedbackEvents.asSharedFlow()
+    private val _feedbackEvents = Channel<TodayFeedbackEvent>(Channel.BUFFERED)
+    val feedbackEvents: Flow<TodayFeedbackEvent> = _feedbackEvents.receiveAsFlow()
 
     private val waterLogFlow = tickerNowMs
         .map { WeekdaySchedule.todayDateKey(it) }
@@ -275,7 +276,7 @@ class TodayViewModel(
             todayTasks = todayTasks,
             isAddingTask = draft.isAddingTask,
             newTaskDraft = draft.newTaskDraft,
-            isBackupBusy = draft.isBackupBusy,
+            backupOperation = draft.backupOperation,
             pendingBackupImport = draft.pendingBackupImport,
         )
     }
@@ -371,78 +372,79 @@ class TodayViewModel(
             ?: return
         viewModelScope.launch {
             repository.deleteDailyTask(taskId)
-            _feedbackEvents.tryEmit(TodayFeedbackEvent.TaskMovedToBin(title))
+            _feedbackEvents.trySend(TodayFeedbackEvent.TaskMovedToBin(title))
         }
     }
 
     fun exportBackupToUri(context: Context, uri: Uri) {
-        if (draftState.value.isBackupBusy) return
+        if (draftState.value.backupOperation != BackupOperation.NONE) return
         val appContext = context.applicationContext
-        draftState.update { it.copy(isBackupBusy = true) }
+        draftState.update { it.copy(backupOperation = BackupOperation.EXPORTING) }
         viewModelScope.launch {
             try {
                 val archive = repository.exportBackupArchive()
                 LocalBackupStorage.writeBackupToUri(appContext, uri, archive)
-                val count = archive.dailyTasks.size +
-                    archive.deadlines.size +
-                    archive.selfPacedCourses.size +
-                    archive.workoutSplits.size +
-                    archive.workoutExercises.size +
-                    archive.sleepLogs.size +
-                    archive.waterLogs.size +
-                    archive.physiqueEntries.size +
-                    archive.trophies.size +
-                    archive.wishlistItems.size +
-                    archive.recycleBinItems.size
-                _feedbackEvents.tryEmit(TodayFeedbackEvent.BackupExported(count))
+                _feedbackEvents.trySend(TodayFeedbackEvent.BackupExported(archive.totalRecords))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _feedbackEvents.tryEmit(
+                LocalBackupStorage.deleteDanglingDocument(appContext, uri)
+                _feedbackEvents.trySend(
                     TodayFeedbackEvent.BackupError(
                         e.localizedMessage ?: "Failed to export backup file.",
                     ),
                 )
             } finally {
-                draftState.update { it.copy(isBackupBusy = false) }
+                draftState.update { it.copy(backupOperation = BackupOperation.NONE) }
             }
         }
     }
 
     fun prepareBackupImportFromUri(context: Context, uri: Uri) {
-        if (draftState.value.isBackupBusy) return
+        if (draftState.value.backupOperation != BackupOperation.NONE) return
         val appContext = context.applicationContext
-        draftState.update { it.copy(isBackupBusy = true) }
+        draftState.update { it.copy(backupOperation = BackupOperation.IMPORTING) }
         viewModelScope.launch {
             try {
                 val preview = LocalBackupStorage.readAndValidateBackupFromUri(appContext, uri)
                 draftState.update { it.copy(pendingBackupImport = preview) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _feedbackEvents.tryEmit(
+                _feedbackEvents.trySend(
                     TodayFeedbackEvent.BackupError(
                         e.localizedMessage ?: "Selected file is not a valid NextStep backup.",
                     ),
                 )
             } finally {
-                draftState.update { it.copy(isBackupBusy = false) }
+                draftState.update { it.copy(backupOperation = BackupOperation.NONE) }
             }
         }
     }
 
     fun confirmPendingBackupImport() {
         val pending = draftState.value.pendingBackupImport ?: return
-        if (draftState.value.isBackupBusy) return
-        draftState.update { it.copy(isBackupBusy = true, pendingBackupImport = null) }
+        if (draftState.value.backupOperation != BackupOperation.NONE) return
+        draftState.update {
+            it.copy(
+                backupOperation = BackupOperation.IMPORTING,
+                pendingBackupImport = null,
+            )
+        }
         viewModelScope.launch {
             try {
-                repository.importBackupReplaceAll(pending.archive)
-                _feedbackEvents.tryEmit(TodayFeedbackEvent.BackupImported(pending.totalRecords))
+                val restoredCount = repository.importBackupReplaceAll(pending.archive)
+                _feedbackEvents.trySend(TodayFeedbackEvent.BackupImported(restoredCount))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _feedbackEvents.tryEmit(
+                _feedbackEvents.trySend(
                     TodayFeedbackEvent.BackupError(
                         e.localizedMessage ?: "Failed to restore backup data.",
                     ),
                 )
             } finally {
-                draftState.update { it.copy(isBackupBusy = false) }
+                draftState.update { it.copy(backupOperation = BackupOperation.NONE) }
             }
         }
     }

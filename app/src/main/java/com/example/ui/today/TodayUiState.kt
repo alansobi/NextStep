@@ -41,6 +41,12 @@ data class DailyTaskUi(
     val isCompleted: Boolean get() = entity.isCompleted
 }
 
+enum class BackupOperation {
+    NONE,
+    EXPORTING,
+    IMPORTING,
+}
+
 data class TodayUiState(
     val wishlistCount: Int = 0,
     val recycleBinCount: Int = 0,
@@ -57,6 +63,9 @@ data class TodayUiState(
     val todayTasks: List<DailyTaskUi> = emptyList(),
     val isAddingTask: Boolean = false,
     val newTaskDraft: String = "",
-    val isBackupBusy: Boolean = false,
+    val backupOperation: BackupOperation = BackupOperation.NONE,
     val pendingBackupImport: BackupArchivePreview? = null,
-)
+) {
+    val isBackupBusy: Boolean
+        get() = backupOperation != BackupOperation.NONE
+}

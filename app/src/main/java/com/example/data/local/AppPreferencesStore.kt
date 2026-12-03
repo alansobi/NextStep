@@ -201,12 +201,19 @@ class AppPreferencesStore(private val context: Context) {
         lastAutoScheduledDateKey: String,
     ) {
         context.nextStepDataStore.edit { prefs ->
-            if (vaultPin.length == 4 && vaultPin.all { it.isDigit() }) {
-                prefs[Keys.VAULT_PIN] = vaultPin
+            prefs[Keys.VAULT_PIN] = if (vaultPin.length == 4 && vaultPin.all { it.isDigit() }) {
+                vaultPin
+            } else {
+                "1234"
             }
             prefs[Keys.ACTIVE_SPLIT_ID] = activeSplitId
             prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !isDeadlineBannerCollapsed
             prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = lastAutoScheduledDateKey
+            prefs[Keys.HAS_SEEDED_DEFAULTS] = true
+            prefs[Keys.HAS_SEEDED_ACADEMICS] = true
+            prefs[Keys.HAS_SEEDED_FITNESS] = true
+            prefs[Keys.HAS_SEEDED_VAULT] = true
+            prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] = true
             prefs[Keys.HAS_PURGED_TEST_DATA] = true
         }
     }
