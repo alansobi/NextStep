@@ -5,5 +5,6 @@
         <item name="android:windowBackground">@color/obsidian_background</item>
         <item name="android:windowSplashScreenBackground">@color/obsidian_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/next_step_splash_logo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/obsidian_background</item>
     </style>
 </resources>
