@@ -3,7 +3,6 @@ package com.example.data.backup
 import com.example.data.local.DailyTaskEntity
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
-import com.example.data.local.PhysiqueEntryEntity
 import com.example.data.local.RecycleBinEntity
 import com.example.data.local.RecycleItemType
 import com.example.data.local.SelfPacedCourseEntity
@@ -30,7 +29,6 @@ const val CURRENT_BACKUP_SCHEMA_VERSION = 1
 
 @Serializable
 data class BackupPreferencesPayload(
-    val vaultPin: String = "1234",
     val activeSplitId: Int = -1,
     val isDeadlineBannerCollapsed: Boolean = true,
     val lastAutoScheduledDateKey: String = "",
@@ -106,15 +104,6 @@ data class BackupSleepLog(
 )
 
 @Serializable
-data class BackupPhysiqueEntry(
-    val id: Int,
-    val dateEpochMs: Long,
-    val weightKg: Float,
-    val notes: String,
-    val photoDataUrl: String,
-)
-
-@Serializable
 data class BackupTrophy(
     val id: Int,
     val title: String,
@@ -160,7 +149,6 @@ data class BackupArchiveV1(
     val workoutSplits: List<BackupWorkoutSplit> = emptyList(),
     val workoutExercises: List<BackupWorkoutExercise> = emptyList(),
     val sleepLogs: List<BackupSleepLog> = emptyList(),
-    val physiqueEntries: List<BackupPhysiqueEntry> = emptyList(),
     val trophies: List<BackupTrophy> = emptyList(),
     val wishlistItems: List<BackupWishlistItem> = emptyList(),
     val recycleBinItems: List<BackupRecycleBinItem> = emptyList(),
@@ -173,7 +161,6 @@ data class BackupArchiveV1(
             workoutSplits.size +
             workoutExercises.size +
             sleepLogs.size +
-            physiqueEntries.size +
             trophies.size +
             wishlistItems.size +
             recycleBinItems.size
@@ -189,7 +176,6 @@ data class BackupArchiveV1(
             workoutSplits: List<BackupWorkoutSplit> = emptyList(),
             workoutExercises: List<BackupWorkoutExercise> = emptyList(),
             sleepLogs: List<BackupSleepLog> = emptyList(),
-            physiqueEntries: List<BackupPhysiqueEntry> = emptyList(),
             trophies: List<BackupTrophy> = emptyList(),
             wishlistItems: List<BackupWishlistItem> = emptyList(),
             recycleBinItems: List<BackupRecycleBinItem> = emptyList(),
@@ -206,7 +192,6 @@ data class BackupArchiveV1(
             workoutSplits = workoutSplits,
             workoutExercises = workoutExercises,
             sleepLogs = sleepLogs,
-            physiqueEntries = physiqueEntries,
             trophies = trophies,
             wishlistItems = wishlistItems,
             recycleBinItems = recycleBinItems,
@@ -224,7 +209,6 @@ data class BackupArchivePreview(
     val exerciseCount: Int,
     val sleepLogCount: Int,
     val waterLogCount: Int,
-    val physiquePhotoCount: Int,
     val trophyCount: Int,
     val wishlistCount: Int,
     val recycleBinCount: Int,
@@ -304,7 +288,6 @@ object BackupCodec {
             exerciseCount = normalized.workoutExercises.size,
             sleepLogCount = normalized.sleepLogs.size,
             waterLogCount = normalized.waterLogs.size,
-            physiquePhotoCount = normalized.physiqueEntries.size,
             trophyCount = normalized.trophies.size,
             wishlistCount = normalized.wishlistItems.size,
             recycleBinCount = normalized.recycleBinItems.size,
@@ -449,21 +432,6 @@ object BackupCodec {
             .distinctBy { it.dateKey }
             .sortedBy { it.dateKey }
 
-        val cleanPhysiqueEntries = reassignUniquePositiveIds(
-            items = raw.physiqueEntries.mapNotNull { entry ->
-                val photo = entry.photoDataUrl.trim()
-                if (photo.isEmpty()) return@mapNotNull null
-                val safeWeight = if (entry.weightKg.isFinite()) entry.weightKg.coerceIn(20f, 350f) else 70f
-                entry.copy(
-                    weightKg = safeWeight,
-                    notes = entry.notes.trim(),
-                    photoDataUrl = photo,
-                )
-            },
-            getId = { it.id },
-            setId = { item, id -> item.copy(id = id) },
-        )
-
         val cleanTrophies = reassignUniquePositiveIds(
             items = raw.trophies.mapNotNull { trophy ->
                 val title = trophy.title.trim()
@@ -497,6 +465,7 @@ object BackupCodec {
 
         val cleanRecycleBin = reassignUniquePositiveIds(
             items = raw.recycleBinItems.mapNotNull { bin ->
+                if (bin.itemType == "PHYSIQUE_ENTRY") return@mapNotNull null
                 val title = bin.title.trim()
                 if (title.isEmpty() || bin.payloadJson.isBlank()) return@mapNotNull null
                 if (bin.expiresAtEpochMs <= nowMs) return@mapNotNull null
@@ -512,9 +481,6 @@ object BackupCodec {
             setId = { item, id -> item.copy(id = id) },
         )
 
-        val safePin = raw.preferences.vaultPin.trim().let { pin ->
-            if (pin.length == 4 && pin.all { it.isDigit() }) pin else "1234"
-        }
         val remappedActiveSplit = splitIdRemap[raw.preferences.activeSplitId] ?: raw.preferences.activeSplitId
         val safeActiveSplitId = when {
             cleanSplits.isEmpty() -> -1
@@ -528,7 +494,6 @@ object BackupCodec {
             appName = "NextStep",
             exportedAtEpochMs = raw.exportedAtEpochMs,
             preferences = BackupPreferencesPayload(
-                vaultPin = safePin,
                 activeSplitId = safeActiveSplitId,
                 isDeadlineBannerCollapsed = raw.preferences.isDeadlineBannerCollapsed,
                 lastAutoScheduledDateKey = raw.preferences.lastAutoScheduledDateKey.trim(),
@@ -540,7 +505,6 @@ object BackupCodec {
             workoutSplits = cleanSplits,
             workoutExercises = cleanExercises,
             sleepLogs = cleanSleepLogs,
-            physiqueEntries = cleanPhysiqueEntries,
             trophies = cleanTrophies,
             wishlistItems = cleanWishlistItems,
             recycleBinItems = cleanRecycleBin,
@@ -691,22 +655,6 @@ fun BackupSleepLog.toEntity() = SleepLogEntity(
     dateKey = dateKey,
     hours = hours,
     loggedAtEpochMs = loggedAtEpochMs,
-)
-
-fun PhysiqueEntryEntity.toBackup() = BackupPhysiqueEntry(
-    id = id,
-    dateEpochMs = dateEpochMs,
-    weightKg = weightKg,
-    notes = notes,
-    photoDataUrl = photoDataUrl,
-)
-
-fun BackupPhysiqueEntry.toEntity() = PhysiqueEntryEntity(
-    id = id,
-    dateEpochMs = dateEpochMs,
-    weightKg = weightKg,
-    notes = notes,
-    photoDataUrl = photoDataUrl,
 )
 
 fun TrophyEntity.toBackup() = BackupTrophy(

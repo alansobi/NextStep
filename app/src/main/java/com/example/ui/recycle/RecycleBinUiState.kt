@@ -20,7 +20,6 @@ data class RecycleBinItemUi(
     val deletedAgoLabel: String,
     val expiresInLabel: String,
     val isExpiringSoon: Boolean,
-    val isProtectedPhysique: Boolean,
 )
 
 data class RecycleBinUiState(

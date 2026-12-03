@@ -99,7 +99,7 @@ CORE BEHAVIOR:
   - {"action":"delete_trophy","id":N,"title":"..."}
 - Confirmation & Privacy Rules:
   - Adds and edits apply immediately. For any delete_* action, the app asks the user to confirm below before moving items to the 7-day Recycle Bin—mention briefly that they can confirm below.
-  - NEVER attempt to access, modify, or delete Physique Vault photos or empty/purge the Recycle Bin. If asked, politely explain those remain private/manual.
+  - NEVER attempt to empty or purge the Recycle Bin. If asked, politely explain that remains manual.
 """.trimIndent()
 
 enum class ChatRole {

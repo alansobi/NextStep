@@ -5,7 +5,6 @@ import com.example.data.backup.BackupArchiveV1
 import com.example.data.backup.BackupCodec
 import com.example.data.backup.BackupDailyTask
 import com.example.data.backup.BackupDeadline
-import com.example.data.backup.BackupPhysiqueEntry
 import com.example.data.backup.BackupPreferencesPayload
 import com.example.data.backup.BackupRecycleBinItem
 import com.example.data.backup.BackupSelfPacedCourse
@@ -53,7 +52,6 @@ class BackupSystemTest {
         val raw = BackupArchiveV1.create(
             exportedAtEpochMs = nowMs,
             preferences = BackupPreferencesPayload(
-                vaultPin = "bad",
                 activeSplitId = 1,
                 isDeadlineBannerCollapsed = false,
             ),
@@ -88,10 +86,6 @@ class BackupSystemTest {
             sleepLogs = listOf(
                 BackupSleepLog(dateKey = "2026-12-02", hours = 22f, loggedAtEpochMs = nowMs),
             ),
-            physiqueEntries = listOf(
-                BackupPhysiqueEntry(id = 1, dateEpochMs = nowMs, weightKg = 74.5f, notes = "Check", photoDataUrl = "data:image/jpeg;base64,AAAA"),
-                BackupPhysiqueEntry(id = 2, dateEpochMs = nowMs, weightKg = 74.5f, notes = "Blank", photoDataUrl = "   "),
-            ),
             recycleBinItems = listOf(
                 BackupRecycleBinItem(
                     id = 1,
@@ -119,7 +113,6 @@ class BackupSystemTest {
         val preview = BackupCodec.decodeAndValidate(BackupCodec.encode(raw), nowMs = nowMs)
         val norm = preview.archive
 
-        assertEquals("1234", norm.preferences.vaultPin)
         assertEquals(2, norm.dailyTasks.size)
         assertEquals(2, norm.dailyTasks.map { it.id }.toSet().size)
         assertEquals(0b111111, norm.waterLogs.single().checkedMask)
@@ -134,19 +127,17 @@ class BackupSystemTest {
         assertEquals(100, norm.workoutExercises.single().reps)
         assertEquals("BW", norm.workoutExercises.single().targetWeight)
         assertEquals(16f, norm.sleepLogs.single().hours, 0.01f)
-        assertEquals(1, norm.physiqueEntries.size)
         assertEquals(1, norm.recycleBinItems.size)
         assertEquals("Valid", norm.recycleBinItems.single().title)
         assertEquals(norm.totalRecords, preview.totalRecords)
     }
 
     @Test
-    fun `stream encode and decode roundtrips all 11 tables and UTF-8 BOM cleanly`() {
+    fun `stream encode and decode roundtrips all tables and UTF-8 BOM cleanly`() {
         val nowMs = 1_700_000_000_000L
         val archive = BackupArchiveV1.create(
             exportedAtEpochMs = nowMs,
             preferences = BackupPreferencesPayload(
-                vaultPin = "4826",
                 activeSplitId = 5,
                 isDeadlineBannerCollapsed = false,
                 lastAutoScheduledDateKey = "2026-12-02",
@@ -172,9 +163,6 @@ class BackupSystemTest {
             sleepLogs = listOf(
                 BackupSleepLog(dateKey = "2026-12-02", hours = 8.0f, loggedAtEpochMs = nowMs),
             ),
-            physiqueEntries = listOf(
-                BackupPhysiqueEntry(id = 7, dateEpochMs = nowMs, weightKg = 76.2f, notes = "Morning", photoDataUrl = "data:image/jpeg;base64,/9j/4AAQ"),
-            ),
             trophies = listOf(
                 BackupTrophy(id = 8, title = "Built App", category = "SKILL", completedAtEpochMs = nowMs, takeawayNotes = "Shipped"),
             ),
@@ -194,14 +182,33 @@ class BackupSystemTest {
         val fromText = BackupCodec.decodeAndValidate(rawString, nowMs = nowMs)
         val fromStream = BackupCodec.decodeAndValidateFromStream(ByteArrayInputStream(baos.toByteArray()), nowMs = nowMs)
 
-        assertEquals(11, fromText.totalRecords)
+        assertEquals(10, fromText.totalRecords)
         assertEquals(fromText.archive, fromStream.archive)
-        assertEquals("4826", fromStream.archive.preferences.vaultPin)
         assertEquals(5, fromStream.archive.preferences.activeSplitId)
-        assertEquals(
-            "data:image/jpeg;base64,/9j/4AAQ",
-            fromStream.archive.physiqueEntries.single().toEntity().toBackup().photoDataUrl,
-        )
         assertEquals("Streamed Task", fromStream.archive.dailyTasks.single().toEntity().toBackup().title)
+    }
+
+    @Test
+    fun `legacy backup with removed physiqueEntries and vaultPin decodes cleanly`() {
+        val nowMs = 1_700_000_000_000L
+        val legacyJson = """
+            {
+              "formatMarker": "$BACKUP_FORMAT_MARKER",
+              "schemaVersion": 1,
+              "exportedAtEpochMs": $nowMs,
+              "preferences": {"vaultPin": "4826", "activeSplitId": -1},
+              "dailyTasks": [{"id": 1, "title": "Keep Me", "dueDateKey": "2026-12-02", "isCompleted": false, "createdAtEpochMs": $nowMs}],
+              "physiqueEntries": [{"id": 7, "dateEpochMs": $nowMs, "weightKg": 75.0, "notes": "Legacy", "photoDataUrl": "data:image/jpeg;base64,AAAA"}],
+              "recycleBinItems": [
+                {"id": 1, "itemType": "PHYSIQUE_ENTRY", "sourceSection": "FITNESS", "title": "Old Photo", "subtitle": "", "payloadJson": "{}", "deletedAtEpochMs": $nowMs, "expiresAtEpochMs": ${nowMs + 100_000L}},
+                {"id": 2, "itemType": "TASK", "sourceSection": "TODAY", "title": "Keep Bin Task", "subtitle": "", "payloadJson": "{}", "deletedAtEpochMs": $nowMs, "expiresAtEpochMs": ${nowMs + 100_000L}}
+              ]
+            }
+        """.trimIndent()
+
+        val preview = BackupCodec.decodeAndValidate(legacyJson, nowMs = nowMs)
+        assertEquals(1, preview.taskCount)
+        assertEquals(1, preview.recycleBinCount)
+        assertEquals("Keep Bin Task", preview.archive.recycleBinItems.single().title)
     }
 }

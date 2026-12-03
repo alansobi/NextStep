@@ -47,12 +47,12 @@
     <string name="drawer_item_saved">Saved</string>
     <string name="drawer_item_bin">Bin</string>
     <string name="drawer_item_backup_export">Backup Export</string>
-    <string name="drawer_item_backup_export_hint">Save all data &amp; Physique Vault to device</string>
+    <string name="drawer_item_backup_export_hint">Save all workspace data to device</string>
     <string name="drawer_item_backup_import">Backup Import</string>
     <string name="drawer_item_backup_import_hint">Restore workspace from backup file</string>
     <string name="backup_in_progress_label">Processing local backup…</string>
     <string name="backup_dialog_confirm_title">Replace Current Data?</string>
-    <string name="backup_dialog_confirm_warning">This replaces your current tasks, academics, workouts, sleep, trophies, saved items, bin items, and Physique Vault photos with the selected backup.</string>
+    <string name="backup_dialog_confirm_warning">This replaces your current tasks, academics, workouts, sleep, trophies, saved items, and bin items with the selected backup.</string>
     <string name="backup_dialog_exported_on">Backup from %1$s</string>
     <string name="backup_dialog_confirm_action">Replace Data</string>
     <string name="backup_dialog_cancel_action">Cancel</string>
@@ -62,7 +62,6 @@
     <string name="backup_count_academics">Deadlines &amp; Courses</string>
     <string name="backup_count_workouts">Splits &amp; Exercises</string>
     <string name="backup_count_telemetry">Sleep &amp; Water Logs</string>
-    <string name="backup_count_physique">Physique Vault Photos</string>
     <string name="backup_count_saved_trophies">Saved &amp; Trophies</string>
     <string name="backup_count_recycle_bin">Recycle Bin</string>
     <string name="cd_navigate_back">Navigate back</string>
@@ -164,7 +163,6 @@
     <!-- Fitness Tab -->
     <string name="fitness_tab_workout">Workout</string>
     <string name="fitness_tab_sleep">Sleep</string>
-    <string name="fitness_tab_vault">Physique Vault</string>
     <string name="fitness_new_split">+ Split</string>
     <string name="fitness_add_exercise">+ Exercise</string>
     <string name="fitness_reset_sets">Reset Sets</string>
@@ -192,34 +190,6 @@
     <string name="sleep_chart_title">7-DAY SLEEP CONSISTENCY</string>
     <string name="sleep_target_label">8h Target</string>
     <string name="sleep_avg_label">7d Avg: %1$s</string>
-
-    <!-- Private Physique Vault -->
-    <string name="vault_pin_title">PRIVATE PHYSIQUE VAULT</string>
-    <string name="vault_pin_subtitle">Enter 4-digit PIN to decrypt progress archive</string>
-    <string name="vault_pin_default_hint">Default PIN · 1234</string>
-    <string name="vault_pin_error">Incorrect PIN. Try again.</string>
-    <string name="vault_lock_button">Lock Vault</string>
-    <string name="vault_update_pin">Update PIN</string>
-    <string name="vault_compare_mode">Compare</string>
-    <string name="vault_gallery_mode">Gallery</string>
-    <string name="vault_add_photo">+ Photo</string>
-    <string name="cd_add_physique_photo">Archive physique photo</string>
-    <string name="vault_empty_message">No progress photos archived yet. Tap + to capture or pick a photo.</string>
-    <string name="vault_compare_need_two">Log at least 2 physique entries to use Side-by-Side Comparison.</string>
-    <string name="vault_compare_before">Before</string>
-    <string name="vault_compare_after">After</string>
-    <string name="vault_weight_delta">Weight Delta</string>
-    <string name="vault_modal_add_title">Archive Physique Entry</string>
-    <string name="vault_pick_gallery">Photo Picker</string>
-    <string name="vault_take_photo">Camera</string>
-    <string name="vault_field_weight">Bodyweight (kg)</string>
-    <string name="vault_field_notes">Condition Notes</string>
-    <string name="vault_placeholder_notes">e.g. Fasted morning check-in, post-deload</string>
-    <string name="vault_save_entry">Save to Vault</string>
-    <string name="vault_dialog_pin_title">Update Vault PIN</string>
-    <string name="vault_field_new_pin">New 4-Digit PIN</string>
-    <string name="cd_delete_vault_entry">Delete physique entry</string>
-    <string name="cd_backspace_pin">Backspace</string>
 
     <!-- Vault & Goals Tab -->
     <string name="vault_segment_trophies">Trophy Room</string>
@@ -275,7 +245,6 @@
     <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
     <string name="feedback_archived_trophy">Archived \"%1$s\" to Trophy Room</string>
     <string name="feedback_sleep_logged">Logged %1$s sleep</string>
-    <string name="feedback_pin_updated">Physique Vault PIN updated</string>
     <string name="feedback_split_deleted">Deleted \"%1$s\" split</string>
     <string name="action_open">Open</string>
     <string name="action_view_vault">View</string>
@@ -341,7 +310,6 @@
     <string name="recycle_deleted_just_now">Deleted just now</string>
     <string name="recycle_deleted_hours_ago">Deleted %1$dh ago</string>
     <string name="recycle_deleted_days_ago">Deleted %1$dd ago</string>
-    <string name="recycle_physique_protected">Protected photo · Restore to view inside Physique Vault</string>
     <string name="recycle_dialog_empty_title">Empty Recycle Bin?</string>
     <string name="recycle_dialog_empty_message">All %1$d items in the bin will be permanently deleted and cannot be recovered.</string>
     <string name="recycle_dialog_delete_title">Delete Forever?</string>

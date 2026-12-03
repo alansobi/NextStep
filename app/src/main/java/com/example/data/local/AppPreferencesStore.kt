@@ -24,7 +24,6 @@ data class AppPreferencesSnapshot(
     val hasCleanedDuplicateSeeds: Boolean = false,
     val hasPurgedTestData: Boolean = false,
     val activeSplitId: Int = -1,
-    val vaultPin: String = "1234",
     val lastAutoScheduledDateKey: String = "",
     val aiPreferencesNote: String = "",
     val activeAiProvider: AiProvider = AiProvider.GEMINI,
@@ -49,7 +48,6 @@ class AppPreferencesStore(private val context: Context) {
         val HAS_CLEANED_DUPLICATE_SEEDS = booleanPreferencesKey("has_cleaned_duplicate_seeds")
         val HAS_PURGED_TEST_DATA = booleanPreferencesKey("has_purged_test_data")
         val ACTIVE_SPLIT_ID = intPreferencesKey("active_split_id")
-        val VAULT_PIN = stringPreferencesKey("vault_pin")
         val LAST_AUTO_SCHEDULED_DATE_KEY = stringPreferencesKey("last_auto_scheduled_date_key")
         val AI_PREFERENCES_NOTE = stringPreferencesKey("ai_preferences_note")
         val ACTIVE_AI_PROVIDER = stringPreferencesKey("active_ai_provider")
@@ -83,7 +81,6 @@ class AppPreferencesStore(private val context: Context) {
             hasCleanedDuplicateSeeds = prefs[Keys.HAS_CLEANED_DUPLICATE_SEEDS] ?: false,
             hasPurgedTestData = prefs[Keys.HAS_PURGED_TEST_DATA] ?: false,
             activeSplitId = prefs[Keys.ACTIVE_SPLIT_ID] ?: -1,
-            vaultPin = prefs[Keys.VAULT_PIN] ?: "1234",
             lastAutoScheduledDateKey = prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] ?: "",
             aiPreferencesNote = prefs[Keys.AI_PREFERENCES_NOTE] ?: "",
             activeAiProvider = AiProvider.fromStorage(prefs[Keys.ACTIVE_AI_PROVIDER]),
@@ -157,14 +154,6 @@ class AppPreferencesStore(private val context: Context) {
         }
     }
 
-    suspend fun setVaultPin(pin: String) {
-        if (pin.length == 4 && pin.all { it.isDigit() }) {
-            context.nextStepDataStore.edit { prefs ->
-                prefs[Keys.VAULT_PIN] = pin
-            }
-        }
-    }
-
     suspend fun toggleDeadlineBannerCollapsed() {
         context.nextStepDataStore.edit { prefs ->
             val currentExpanded = prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] ?: false
@@ -195,17 +184,11 @@ class AppPreferencesStore(private val context: Context) {
     }
 
     suspend fun restoreNonAiPreferences(
-        vaultPin: String,
         activeSplitId: Int,
         isDeadlineBannerCollapsed: Boolean,
         lastAutoScheduledDateKey: String,
     ) {
         context.nextStepDataStore.edit { prefs ->
-            prefs[Keys.VAULT_PIN] = if (vaultPin.length == 4 && vaultPin.all { it.isDigit() }) {
-                vaultPin
-            } else {
-                "1234"
-            }
             prefs[Keys.ACTIVE_SPLIT_ID] = activeSplitId
             prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !isDeadlineBannerCollapsed
             prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = lastAutoScheduledDateKey

@@ -89,8 +89,6 @@ fun FitnessScreen(
             val (msg, actionLabel) = when (event) {
                 is FitnessFeedbackEvent.SleepLogged ->
                     context.getString(R.string.feedback_sleep_logged, event.hoursLabel) to null
-                is FitnessFeedbackEvent.PinUpdated ->
-                    context.getString(R.string.feedback_pin_updated) to null
                 is FitnessFeedbackEvent.SplitDeleted ->
                     context.getString(R.string.feedback_moved_to_bin, event.name) to
                         context.getString(R.string.action_view_bin)
@@ -98,9 +96,6 @@ fun FitnessScreen(
                     context.getString(R.string.fitness_last_split_guard) to null
                 is FitnessFeedbackEvent.ExerciseMovedToBin ->
                     context.getString(R.string.feedback_moved_to_bin, event.name) to
-                        context.getString(R.string.action_view_bin)
-                is FitnessFeedbackEvent.PhysiqueMovedToBin ->
-                    context.getString(R.string.feedback_moved_to_bin, "Physique photo") to
                         context.getString(R.string.action_view_bin)
             }
             val result = snackbarHostState.showSnackbar(
@@ -262,33 +257,6 @@ fun FitnessScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-
-                    FitnessSubTab.PHYSIQUE_VAULT -> {
-                        PhysiqueVaultSection(
-                            uiState = uiState,
-                            isTabletWidth = isTabletWidth,
-                            horizontalPad = horizontalPad,
-                            onAppendPinDigit = viewModel::appendPinDigit,
-                            onBackspacePin = viewModel::backspacePinDigit,
-                            onLockVault = viewModel::lockVault,
-                            onOpenUpdatePin = viewModel::openUpdatePinDialog,
-                            onCloseUpdatePin = viewModel::closeUpdatePinDialog,
-                            onNewPinDraftChange = viewModel::updateNewPinDraft,
-                            onSubmitNewPin = viewModel::submitNewPin,
-                            onToggleCompareMode = viewModel::toggleCompareMode,
-                            onSelectLeftCompare = viewModel::selectLeftCompareEntry,
-                            onSelectRightCompare = viewModel::selectRightCompareEntry,
-                            onOpenAddPhoto = viewModel::openAddVaultPhotoModal,
-                            onCloseAddPhoto = viewModel::closeAddVaultPhotoModal,
-                            onPhotoDataUrlReady = viewModel::updateVaultPhotoDataUrl,
-                            onPhotoDateSelected = viewModel::updateVaultPhotoDateMillis,
-                            onWeightDraftChange = viewModel::updateVaultWeightDraft,
-                            onNotesDraftChange = viewModel::updateVaultNotesDraft,
-                            onSubmitVaultPhoto = viewModel::submitVaultPhotoEntry,
-                            onDeletePhysiqueEntry = viewModel::deletePhysiqueEntry,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                 }
             }
         }
@@ -376,7 +344,6 @@ private fun FitnessSubTabSwitcher(
         val tabs = listOf(
             Triple(FitnessSubTab.WORKOUT, R.string.fitness_tab_workout, "fitness_tab_workout"),
             Triple(FitnessSubTab.SLEEP, R.string.fitness_tab_sleep, "fitness_tab_sleep"),
-            Triple(FitnessSubTab.PHYSIQUE_VAULT, R.string.fitness_tab_vault, "fitness_tab_vault"),
         )
         tabs.forEach { (tab, labelRes, tag) ->
             val selected = activeTab == tab

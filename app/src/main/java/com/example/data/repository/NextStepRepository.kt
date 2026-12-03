@@ -11,8 +11,6 @@ import com.example.data.local.DeadlineCategory
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.DeadlineRecyclePayload
 import com.example.data.local.NextStepDao
-import com.example.data.local.PhysiqueEntryEntity
-import com.example.data.local.PhysiqueEntryRecyclePayload
 import com.example.data.local.RecycleBinEntity
 import com.example.data.local.RecycleItemType
 import com.example.data.local.SelfPacedCourseEntity
@@ -83,7 +81,6 @@ class NextStepRepository(
     val workoutSplits: Flow<List<WorkoutSplitEntity>> = dao.observeWorkoutSplits()
     val workoutExercises: Flow<List<WorkoutExerciseEntity>> = dao.observeWorkoutExercises()
     val sleepLogs: Flow<List<SleepLogEntity>> = dao.observeSleepLogs()
-    val physiqueEntries: Flow<List<PhysiqueEntryEntity>> = dao.observePhysiqueEntries()
     val trophies: Flow<List<TrophyEntity>> = dao.observeTrophies()
     val wishlistItems: Flow<List<WishlistItemEntity>> = dao.observeWishlistItems()
     val recycleBinItems: Flow<List<RecycleBinEntity>> = dao.observeRecycleBinItems()
@@ -861,54 +858,6 @@ class NextStepRepository(
         )
     }
 
-    // Fitness: Physique Vault
-    suspend fun addPhysiqueEntry(
-        dateEpochMs: Long,
-        weightKg: Float,
-        notes: String,
-        photoDataUrl: String,
-    ) {
-        if (photoDataUrl.isBlank()) return
-        dao.insertPhysiqueEntry(
-            PhysiqueEntryEntity(
-                dateEpochMs = dateEpochMs,
-                weightKg = weightKg.coerceIn(20f, 350f),
-                notes = notes.trim(),
-                photoDataUrl = photoDataUrl,
-            ),
-        )
-    }
-
-    suspend fun deletePhysiqueEntry(id: Int) {
-        val entry = dao.getPhysiqueEntryById(id) ?: return
-        val nowMs = System.currentTimeMillis()
-        val dateLabel = SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date(entry.dateEpochMs))
-        val weightLabel = String.format(Locale.US, "%.1f kg", entry.weightKg)
-        dao.insertRecycleBinItem(
-            RecycleBinEntity(
-                itemType = RecycleItemType.PHYSIQUE_ENTRY.storageValue,
-                sourceSection = RecycleItemType.PHYSIQUE_ENTRY.section.storageValue,
-                title = "Physique Check-In · $dateLabel",
-                subtitle = "$weightLabel · Protected Vault entry",
-                payloadJson = json.encodeToString(
-                    PhysiqueEntryRecyclePayload(
-                        dateEpochMs = entry.dateEpochMs,
-                        weightKg = entry.weightKg,
-                        notes = entry.notes,
-                        photoDataUrl = entry.photoDataUrl,
-                    ),
-                ),
-                deletedAtEpochMs = nowMs,
-                expiresAtEpochMs = nowMs + RECYCLE_RETENTION_MS,
-            ),
-        )
-        dao.deletePhysiqueEntryById(id)
-    }
-
-    suspend fun updateVaultPin(newPin: String) {
-        preferencesStore.setVaultPin(newPin)
-    }
-
     // Vault & Goals: Trophy Room
     suspend fun addTrophy(
         title: String,
@@ -1213,18 +1162,6 @@ class NextStepRepository(
                 }
             }
 
-            RecycleItemType.PHYSIQUE_ENTRY -> {
-                val payload = json.decodeFromString<PhysiqueEntryRecyclePayload>(item.payloadJson)
-                dao.insertPhysiqueEntry(
-                    PhysiqueEntryEntity(
-                        dateEpochMs = payload.dateEpochMs,
-                        weightKg = payload.weightKg,
-                        notes = payload.notes,
-                        photoDataUrl = payload.photoDataUrl,
-                    ),
-                )
-            }
-
             RecycleItemType.TROPHY -> {
                 val payload = json.decodeFromString<TrophyRecyclePayload>(item.payloadJson)
                 dao.insertTrophy(
@@ -1263,7 +1200,7 @@ class NextStepRepository(
         dao.emptyRecycleBin()
     }
 
-    // Unified AI Context Engine & Preferences Note (excludes Physique Vault & Recycle Bin)
+    // Unified AI Context Engine & Preferences Note (excludes Recycle Bin)
     suspend fun saveAiPreferencesNote(note: String) {
         preferencesStore.setAiPreferencesNote(note)
     }
@@ -1526,7 +1463,6 @@ class NextStepRepository(
         BackupArchiveV1.create(
             exportedAtEpochMs = nowMs,
             preferences = BackupPreferencesPayload(
-                vaultPin = prefs.vaultPin,
                 activeSplitId = prefs.activeSplitId,
                 isDeadlineBannerCollapsed = prefs.isDeadlineBannerCollapsed,
                 lastAutoScheduledDateKey = prefs.lastAutoScheduledDateKey,
@@ -1538,7 +1474,6 @@ class NextStepRepository(
             workoutSplits = dao.getAllWorkoutSplitsOnce().map { it.toBackup() },
             workoutExercises = dao.getAllWorkoutExercisesOnce().map { it.toBackup() },
             sleepLogs = dao.getAllSleepLogsOnce().map { it.toBackup() },
-            physiqueEntries = dao.getAllPhysiqueEntriesOnce().map { it.toBackup() },
             trophies = dao.getAllTrophiesOnce().map { it.toBackup() },
             wishlistItems = dao.getAllWishlistItemsOnce().map { it.toBackup() },
             recycleBinItems = dao.getAllRecycleBinItemsOnce().map { it.toBackup() },
@@ -1556,13 +1491,11 @@ class NextStepRepository(
             workoutSplits = normalized.workoutSplits.map { it.toEntity() },
             workoutExercises = normalized.workoutExercises.map { it.toEntity() },
             sleepLogs = normalized.sleepLogs.map { it.toEntity() },
-            physiqueEntries = normalized.physiqueEntries.map { it.toEntity() },
             trophies = normalized.trophies.map { it.toEntity() },
             wishlistItems = normalized.wishlistItems.map { it.toEntity() },
             recycleBinItems = normalized.recycleBinItems.map { it.toEntity() },
         )
         preferencesStore.restoreNonAiPreferences(
-            vaultPin = normalized.preferences.vaultPin,
             activeSplitId = normalized.preferences.activeSplitId,
             isDeadlineBannerCollapsed = normalized.preferences.isDeadlineBannerCollapsed,
             lastAutoScheduledDateKey = normalized.preferences.lastAutoScheduledDateKey,

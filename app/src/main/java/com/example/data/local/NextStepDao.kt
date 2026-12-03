@@ -248,25 +248,6 @@ interface NextStepDao {
     @Query("DELETE FROM sleep_logs WHERE dateKey = :dateKey")
     suspend fun deleteSleepLogByDateKey(dateKey: String)
 
-    // Private Physique Vault
-    @Query("SELECT * FROM physique_entries ORDER BY dateEpochMs DESC, id DESC")
-    fun observePhysiqueEntries(): Flow<List<PhysiqueEntryEntity>>
-
-    @Query("SELECT * FROM physique_entries WHERE id = :id LIMIT 1")
-    suspend fun getPhysiqueEntryById(id: Int): PhysiqueEntryEntity?
-
-    @Query("SELECT * FROM physique_entries ORDER BY id ASC")
-    suspend fun getAllPhysiqueEntriesOnce(): List<PhysiqueEntryEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertPhysiqueEntry(entry: PhysiqueEntryEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertPhysiqueEntries(entries: List<PhysiqueEntryEntity>)
-
-    @Query("DELETE FROM physique_entries WHERE id = :id")
-    suspend fun deletePhysiqueEntryById(id: Int)
-
     // Trophy Room
     @Query("SELECT * FROM trophies ORDER BY completedAtEpochMs DESC, id DESC")
     fun observeTrophies(): Flow<List<TrophyEntity>>
@@ -383,9 +364,6 @@ interface NextStepDao {
     @Query("DELETE FROM sleep_logs")
     suspend fun clearAllSleepLogs()
 
-    @Query("DELETE FROM physique_entries")
-    suspend fun clearAllPhysiqueEntries()
-
     @Query("DELETE FROM trophies")
     suspend fun clearAllTrophies()
 
@@ -401,7 +379,6 @@ interface NextStepDao {
         workoutSplits: List<WorkoutSplitEntity>,
         workoutExercises: List<WorkoutExerciseEntity>,
         sleepLogs: List<SleepLogEntity>,
-        physiqueEntries: List<PhysiqueEntryEntity>,
         trophies: List<TrophyEntity>,
         wishlistItems: List<WishlistItemEntity>,
         recycleBinItems: List<RecycleBinEntity>,
@@ -413,7 +390,6 @@ interface NextStepDao {
         clearAllWorkoutSplits()
         clearAllWorkoutExercises()
         clearAllSleepLogs()
-        clearAllPhysiqueEntries()
         clearAllTrophies()
         clearAllWishlistItems()
         emptyRecycleBin()
@@ -425,7 +401,6 @@ interface NextStepDao {
         if (workoutSplits.isNotEmpty()) insertWorkoutSplits(workoutSplits)
         if (workoutExercises.isNotEmpty()) insertWorkoutExercises(workoutExercises)
         if (sleepLogs.isNotEmpty()) insertSleepLogs(sleepLogs)
-        if (physiqueEntries.isNotEmpty()) insertPhysiqueEntries(physiqueEntries)
         if (trophies.isNotEmpty()) insertTrophies(trophies)
         if (wishlistItems.isNotEmpty()) insertWishlistItems(wishlistItems)
         if (recycleBinItems.isNotEmpty()) insertRecycleBinItems(recycleBinItems)

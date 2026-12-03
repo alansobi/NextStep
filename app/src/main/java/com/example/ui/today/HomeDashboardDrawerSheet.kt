@@ -374,7 +374,6 @@ fun BackupImportConfirmationDialog(
                     BackupCountRow(stringResource(R.string.backup_count_academics), preview.deadlineCount + preview.courseCount)
                     BackupCountRow(stringResource(R.string.backup_count_workouts), preview.splitCount + preview.exerciseCount)
                     BackupCountRow(stringResource(R.string.backup_count_telemetry), preview.sleepLogCount + preview.waterLogCount)
-                    BackupCountRow(stringResource(R.string.backup_count_physique), preview.physiquePhotoCount)
                     BackupCountRow(stringResource(R.string.backup_count_saved_trophies), preview.wishlistCount + preview.trophyCount)
                     BackupCountRow(stringResource(R.string.backup_count_recycle_bin), preview.recycleBinCount)
                 }

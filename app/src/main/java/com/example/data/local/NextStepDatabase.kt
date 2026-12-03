@@ -16,12 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WorkoutSplitEntity::class,
         WorkoutExerciseEntity::class,
         SleepLogEntity::class,
-        PhysiqueEntryEntity::class,
         TrophyEntity::class,
         WishlistItemEntity::class,
         RecycleBinEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class NextStepDatabase : RoomDatabase() {
@@ -246,6 +245,13 @@ abstract class NextStepDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS physique_entries")
+                db.execSQL("DELETE FROM recycle_bin_items WHERE itemType = 'PHYSIQUE_ENTRY'")
+            }
+        }
+
         fun getInstance(context: Context): NextStepDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -259,6 +265,7 @@ abstract class NextStepDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
+                        MIGRATION_6_7,
                     )
                     .build()
                     .also { instance = it }

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppPreferencesSnapshot
-import com.example.data.local.PhysiqueEntryEntity
 import com.example.data.local.SleepLogEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
@@ -29,11 +28,9 @@ import kotlinx.coroutines.launch
 
 sealed interface FitnessFeedbackEvent {
     data class SleepLogged(val hoursLabel: String) : FitnessFeedbackEvent
-    data object PinUpdated : FitnessFeedbackEvent
     data class SplitDeleted(val name: String) : FitnessFeedbackEvent
     data object CannotDeleteLastSplit : FitnessFeedbackEvent
     data class ExerciseMovedToBin(val name: String) : FitnessFeedbackEvent
-    data object PhysiqueMovedToBin : FitnessFeedbackEvent
 }
 
 class FitnessViewModel(
@@ -48,15 +45,6 @@ class FitnessViewModel(
         val isPlanDialogOpen: Boolean = false,
         val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
         val sleepDraftHours: Float? = null,
-        val isVaultUnlocked: Boolean = false,
-        val pinInput: String = "",
-        val pinError: Boolean = false,
-        val isUpdatePinDialogOpen: Boolean = false,
-        val newPinDraft: String = "",
-        val isCompareMode: Boolean = false,
-        val leftCompareId: Int? = null,
-        val rightCompareId: Int? = null,
-        val addVaultPhotoModal: AddVaultPhotoModalState = AddVaultPhotoModalState(),
     )
 
     private val localState = MutableStateFlow(LocalUiState())
@@ -67,14 +55,12 @@ class FitnessViewModel(
         repository.workoutSplits,
         repository.workoutExercises,
         repository.sleepLogs,
-        repository.physiqueEntries,
         repository.preferences,
-    ) { splits, exercises, sleepLogs, physiqueEntries, prefs ->
+    ) { splits, exercises, sleepLogs, prefs ->
         DbBundle(
             splits = splits,
             exercises = exercises,
             sleepLogs = sleepLogs,
-            physiqueEntries = physiqueEntries,
             prefs = prefs,
         )
     }
@@ -83,7 +69,6 @@ class FitnessViewModel(
         val splits: List<WorkoutSplitEntity>,
         val exercises: List<WorkoutExerciseEntity>,
         val sleepLogs: List<SleepLogEntity>,
-        val physiqueEntries: List<PhysiqueEntryEntity>,
         val prefs: AppPreferencesSnapshot,
     )
 
@@ -151,35 +136,6 @@ class FitnessViewModel(
         val avgLabel = String.format(Locale.US, "%.1fh", avgHours)
         val sleepDraft = local.sleepDraftHours ?: todayLoggedEntry?.hours ?: 7.5f
 
-        // Physique Vault
-        val dateDisplayFmt = SimpleDateFormat("MMM dd, yyyy", Locale.US)
-        val entriesUi = db.physiqueEntries.map { entry ->
-            PhysiqueEntryUi(
-                id = entry.id,
-                dateEpochMs = entry.dateEpochMs,
-                dateLabel = dateDisplayFmt.format(Date(entry.dateEpochMs)),
-                weightKg = entry.weightKg,
-                weightLabel = String.format(Locale.US, "%.1f kg", entry.weightKg),
-                notes = entry.notes,
-                photoDataUrl = entry.photoDataUrl,
-            )
-        }
-        val rightEntry = entriesUi.firstOrNull { it.id == local.rightCompareId }
-            ?: entriesUi.firstOrNull()
-        val leftEntry = entriesUi.firstOrNull { it.id == local.leftCompareId }
-            ?: entriesUi.getOrNull(1)
-            ?: entriesUi.firstOrNull()
-
-        var deltaLabel: String? = null
-        var deltaPositive: Boolean? = null
-        if (leftEntry != null && rightEntry != null && entriesUi.size >= 2) {
-            val diff = rightEntry.weightKg - leftEntry.weightKg
-            val rounded = (diff * 10f).roundToInt() / 10f
-            val sign = if (rounded > 0f) "+" else ""
-            deltaLabel = String.format(Locale.US, "%s%.1f kg", sign, rounded)
-            deltaPositive = rounded > 0f
-        }
-
         return FitnessUiState(
             activeSubTab = local.activeSubTab,
             splits = db.splits,
@@ -199,18 +155,6 @@ class FitnessViewModel(
             sleepTodayLogged = todayLoggedEntry != null,
             sleepLast7Days = bars,
             sleepAverageLabel = avgLabel,
-            isVaultUnlocked = local.isVaultUnlocked,
-            pinInput = local.pinInput,
-            pinError = local.pinError,
-            isUpdatePinDialogOpen = local.isUpdatePinDialogOpen,
-            newPinDraft = local.newPinDraft,
-            isCompareMode = local.isCompareMode,
-            physiqueEntries = entriesUi,
-            leftCompareEntry = leftEntry,
-            rightCompareEntry = rightEntry,
-            weightDeltaLabel = deltaLabel,
-            weightDeltaPositive = deltaPositive,
-            addVaultPhotoModal = local.addVaultPhotoModal,
         )
     }
 
@@ -405,168 +349,6 @@ class FitnessViewModel(
             repository.upsertSleepLog(dateKey = todayKey, hours = hours)
             val label = String.format(Locale.US, "%.1fh", hours)
             _feedbackEvents.tryEmit(FitnessFeedbackEvent.SleepLogged(label))
-        }
-    }
-
-    // Private Physique Vault PIN & Entries
-    fun appendPinDigit(digit: Char) {
-        val current = localState.value.pinInput
-        if (current.length >= 4 || !digit.isDigit()) return
-        val next = current + digit
-        if (next.length < 4) {
-            localState.update { it.copy(pinInput = next, pinError = false) }
-        } else {
-            viewModelScope.launch {
-                val expected = repository.preferences.first().vaultPin
-                if (next == expected) {
-                    localState.update {
-                        it.copy(
-                            isVaultUnlocked = true,
-                            pinInput = "",
-                            pinError = false,
-                        )
-                    }
-                } else {
-                    localState.update {
-                        it.copy(
-                            pinInput = "",
-                            pinError = true,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun backspacePinDigit() {
-        localState.update {
-            it.copy(
-                pinInput = it.pinInput.dropLast(1),
-                pinError = false,
-            )
-        }
-    }
-
-    fun lockVault() {
-        localState.update {
-            it.copy(
-                isVaultUnlocked = false,
-                pinInput = "",
-                pinError = false,
-                isCompareMode = false,
-            )
-        }
-    }
-
-    fun openUpdatePinDialog() {
-        localState.update { it.copy(isUpdatePinDialogOpen = true, newPinDraft = "") }
-    }
-
-    fun closeUpdatePinDialog() {
-        localState.update { it.copy(isUpdatePinDialogOpen = false, newPinDraft = "") }
-    }
-
-    fun updateNewPinDraft(value: String) {
-        if (value.length <= 4 && value.all { it.isDigit() }) {
-            localState.update { it.copy(newPinDraft = value) }
-        }
-    }
-
-    fun submitNewPin() {
-        val pin = localState.value.newPinDraft
-        if (pin.length != 4) return
-        localState.update { it.copy(isUpdatePinDialogOpen = false, newPinDraft = "") }
-        viewModelScope.launch {
-            repository.updateVaultPin(pin)
-            _feedbackEvents.tryEmit(FitnessFeedbackEvent.PinUpdated)
-        }
-    }
-
-    fun toggleCompareMode() {
-        localState.update { it.copy(isCompareMode = !it.isCompareMode) }
-    }
-
-    fun selectLeftCompareEntry(id: Int) {
-        localState.update { it.copy(leftCompareId = id) }
-    }
-
-    fun selectRightCompareEntry(id: Int) {
-        localState.update { it.copy(rightCompareId = id) }
-    }
-
-    fun openAddVaultPhotoModal() {
-        localState.update {
-            it.copy(
-                addVaultPhotoModal = AddVaultPhotoModalState(
-                    isOpen = true,
-                    dateEpochMs = System.currentTimeMillis(),
-                ),
-            )
-        }
-    }
-
-    fun closeAddVaultPhotoModal() {
-        localState.update {
-            it.copy(addVaultPhotoModal = it.addVaultPhotoModal.copy(isOpen = false))
-        }
-    }
-
-    fun updateVaultPhotoDataUrl(dataUrl: String) {
-        localState.update {
-            it.copy(addVaultPhotoModal = it.addVaultPhotoModal.copy(photoDataUrl = dataUrl))
-        }
-    }
-
-    fun updateVaultPhotoDateMillis(utcSelectedDateMillis: Long) {
-        val utcCal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
-            timeInMillis = utcSelectedDateMillis
-        }
-        val localCal = Calendar.getInstance().apply {
-            timeInMillis = localState.value.addVaultPhotoModal.dateEpochMs
-            set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
-            set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
-            set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
-        }
-        localState.update {
-            it.copy(addVaultPhotoModal = it.addVaultPhotoModal.copy(dateEpochMs = localCal.timeInMillis))
-        }
-    }
-
-    fun updateVaultWeightDraft(value: String) {
-        if (value.length <= 6 && value.all { it.isDigit() || it == '.' }) {
-            localState.update {
-                it.copy(addVaultPhotoModal = it.addVaultPhotoModal.copy(weightDraft = value))
-            }
-        }
-    }
-
-    fun updateVaultNotesDraft(value: String) {
-        localState.update {
-            it.copy(addVaultPhotoModal = it.addVaultPhotoModal.copy(notesDraft = value))
-        }
-    }
-
-    fun submitVaultPhotoEntry() {
-        val modal = localState.value.addVaultPhotoModal
-        val dataUrl = modal.photoDataUrl ?: return
-        val weight = modal.weightDraft.toFloatOrNull() ?: return
-        localState.update {
-            it.copy(addVaultPhotoModal = AddVaultPhotoModalState(isOpen = false))
-        }
-        viewModelScope.launch {
-            repository.addPhysiqueEntry(
-                dateEpochMs = modal.dateEpochMs,
-                weightKg = weight,
-                notes = modal.notesDraft,
-                photoDataUrl = dataUrl,
-            )
-        }
-    }
-
-    fun deletePhysiqueEntry(id: Int) {
-        viewModelScope.launch {
-            repository.deletePhysiqueEntry(id)
-            _feedbackEvents.tryEmit(FitnessFeedbackEvent.PhysiqueMovedToBin)
         }
     }
 

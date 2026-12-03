@@ -5,7 +5,6 @@ import com.example.data.local.WorkoutSplitEntity
 enum class FitnessSubTab {
     WORKOUT,
     SLEEP,
-    PHYSIQUE_VAULT,
 }
 
 data class WorkoutExerciseUi(
@@ -28,30 +27,12 @@ data class SleepDayBarUi(
     val isToday: Boolean,
 )
 
-data class PhysiqueEntryUi(
-    val id: Int,
-    val dateEpochMs: Long,
-    val dateLabel: String,
-    val weightKg: Float,
-    val weightLabel: String,
-    val notes: String,
-    val photoDataUrl: String,
-)
-
 data class AddExerciseModalState(
     val isOpen: Boolean = false,
     val name: String = "",
     val sets: String = "3",
     val reps: String = "10",
     val targetWeight: String = "",
-)
-
-data class AddVaultPhotoModalState(
-    val isOpen: Boolean = false,
-    val dateEpochMs: Long = System.currentTimeMillis(),
-    val weightDraft: String = "74.0",
-    val notesDraft: String = "",
-    val photoDataUrl: String? = null,
 )
 
 data class FitnessUiState(
@@ -75,17 +56,4 @@ data class FitnessUiState(
     val sleepTodayLogged: Boolean = false,
     val sleepLast7Days: List<SleepDayBarUi> = emptyList(),
     val sleepAverageLabel: String = "0.0h",
-    // Physique Vault
-    val isVaultUnlocked: Boolean = false,
-    val pinInput: String = "",
-    val pinError: Boolean = false,
-    val isUpdatePinDialogOpen: Boolean = false,
-    val newPinDraft: String = "",
-    val isCompareMode: Boolean = false,
-    val physiqueEntries: List<PhysiqueEntryUi> = emptyList(),
-    val leftCompareEntry: PhysiqueEntryUi? = null,
-    val rightCompareEntry: PhysiqueEntryUi? = null,
-    val weightDeltaLabel: String? = null,
-    val weightDeltaPositive: Boolean? = null,
-    val addVaultPhotoModal: AddVaultPhotoModalState = AddVaultPhotoModalState(),
 )

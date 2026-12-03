@@ -546,10 +546,6 @@ fun NextStepApp(
                                                 pendingFitnessSubTab = FitnessSubTab.WORKOUT
                                                 navigateToTab(NextStepTab.FITNESS)
                                             }
-                                            RecycleItemType.PHYSIQUE_ENTRY -> {
-                                                pendingFitnessSubTab = FitnessSubTab.PHYSIQUE_VAULT
-                                                navigateToTab(NextStepTab.FITNESS)
-                                            }
                                             RecycleItemType.TROPHY -> {
                                                 navigateToTab(NextStepTab.VAULT_GOALS)
                                             }

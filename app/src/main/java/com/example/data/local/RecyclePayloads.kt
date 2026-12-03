@@ -54,14 +54,6 @@ data class WorkoutSplitRecyclePayload(
 )
 
 @Serializable
-data class PhysiqueEntryRecyclePayload(
-    val dateEpochMs: Long,
-    val weightKg: Float,
-    val notes: String,
-    val photoDataUrl: String,
-)
-
-@Serializable
 data class TrophyRecyclePayload(
     val title: String,
     val category: String,

@@ -73,7 +73,9 @@ class RecycleBinViewModel(
         local: LocalUiState,
         nowMs: Long,
     ): RecycleBinUiState {
-        val activeEntities = entities.filter { it.expiresAtEpochMs > nowMs }
+        val activeEntities = entities.filter {
+            it.expiresAtEpochMs > nowMs && it.itemType != "PHYSIQUE_ENTRY"
+        }
         val expiringThresholdMs = 48L * 60L * 60L * 1000L
         val expiringSoonCount = activeEntities.count { (it.expiresAtEpochMs - nowMs) <= expiringThresholdMs }
 
@@ -113,7 +115,6 @@ class RecycleBinViewModel(
                 deletedAgoLabel = deletedLabel,
                 expiresInLabel = expiresLabel,
                 isExpiringSoon = remainingMs <= expiringThresholdMs,
-                isProtectedPhysique = type == RecycleItemType.PHYSIQUE_ENTRY,
             )
         }
 

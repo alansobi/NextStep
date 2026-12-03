@@ -26,7 +26,6 @@ enum class RecycleItemType(
     COURSE("COURSE", RecycleSourceSection.ACADEMICS),
     WORKOUT_SPLIT("WORKOUT_SPLIT", RecycleSourceSection.FITNESS),
     WORKOUT_EXERCISE("WORKOUT_EXERCISE", RecycleSourceSection.FITNESS),
-    PHYSIQUE_ENTRY("PHYSIQUE_ENTRY", RecycleSourceSection.FITNESS),
     TROPHY("TROPHY", RecycleSourceSection.VAULT),
     WISHLIST_ITEM("WISHLIST_ITEM", RecycleSourceSection.VAULT);
 
