@@ -88,6 +88,7 @@ data class AiContextSnapshot(
     val pendingTasks: List<AiTaskContext> = emptyList(),
     val todayTasks: List<AiTaskContext> = emptyList(),
     val upcomingTasks: List<AiTaskContext> = emptyList(),
+    val isWaterTrackerEnabled: Boolean = false,
     val waterCheckedSlots: Int = 0,
     val waterLitersConsumed: Float = 0f,
     val waterTargetLiters: Float = 3.0f,
@@ -114,8 +115,10 @@ data class AiContextSnapshot(
             appendLine("NOTE:none")
         }
 
-        val waterStr = String.format(Locale.US, "%.1f/%.1fL(%d/6)", waterLitersConsumed, waterTargetLiters, waterCheckedSlots)
-        appendLine("WATER:$waterStr")
+        if (isWaterTrackerEnabled) {
+            val waterStr = String.format(Locale.US, "%.1f/%.1fL(%d/6)", waterLitersConsumed, waterTargetLiters, waterCheckedSlots)
+            appendLine("WATER:$waterStr")
+        }
 
         if (pendingTasks.isNotEmpty()) {
             val pendingStr = pendingTasks.joinToString(";") {

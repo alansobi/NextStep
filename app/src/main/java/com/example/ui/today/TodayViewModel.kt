@@ -54,6 +54,7 @@ class TodayViewModel(
     private data class DraftState(
         val isAddingTask: Boolean = false,
         val newTaskDraft: String = "",
+        val editTaskModal: EditTaskModalState? = null,
         val backupOperation: BackupOperation = BackupOperation.NONE,
         val pendingBackupImport: BackupArchivePreview? = null,
     )
@@ -209,7 +210,7 @@ class TodayViewModel(
                     id = deadline.id,
                     title = deadline.title,
                     category = DeadlineCategory.fromStorage(deadline.category),
-                    courseCode = deadline.courseCode,
+                    courseCode = AcademicFormatters.sanitizeCourseTag(deadline.courseCode),
                     countdownLabel = AcademicFormatters.formatCountdown(deadline.dueAtEpochMs, nowMs),
                     isOverdue = deadline.dueAtEpochMs <= nowMs,
                 )
@@ -269,6 +270,7 @@ class TodayViewModel(
             recycleBinCount = activeRecycleCount,
             activeAlerts = activeAlerts,
             isDeadlineCollapsed = prefs.isDeadlineBannerCollapsed,
+            isWaterTrackerEnabled = prefs.isWaterTrackerEnabled,
             activeSplitSummary = splitSummary,
             sleepSummary = sleepSummary,
             waterCheckedMask = snapshot.waterLog?.checkedMask ?: 0,
@@ -276,6 +278,7 @@ class TodayViewModel(
             todayTasks = todayTasks,
             isAddingTask = draft.isAddingTask,
             newTaskDraft = draft.newTaskDraft,
+            editTaskModal = draft.editTaskModal,
             backupOperation = draft.backupOperation,
             pendingBackupImport = draft.pendingBackupImport,
         )
@@ -335,6 +338,12 @@ class TodayViewModel(
         }
     }
 
+    fun setWaterTrackerEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setWaterTrackerEnabled(enabled)
+        }
+    }
+
     fun toggleTask(task: DailyTaskUi) {
         viewModelScope.launch {
             repository.toggleDailyTask(task.entity)
@@ -362,6 +371,50 @@ class TodayViewModel(
             repository.addDailyTask(
                 title = title,
                 dueDateKey = WeekdaySchedule.todayDateKey(),
+            )
+        }
+    }
+
+    fun openEditTaskModal(task: DailyTaskUi) {
+        draftState.update {
+            it.copy(
+                editTaskModal = EditTaskModalState(
+                    taskId = task.id,
+                    titleDraft = task.title,
+                    dueDateKey = task.entity.dueDateKey,
+                ),
+            )
+        }
+    }
+
+    fun closeEditTaskModal() {
+        draftState.update { it.copy(editTaskModal = null) }
+    }
+
+    fun updateEditTaskTitle(title: String) {
+        draftState.update { state ->
+            val current = state.editTaskModal ?: return@update state
+            state.copy(editTaskModal = current.copy(titleDraft = title))
+        }
+    }
+
+    fun updateEditTaskDateKey(dateKey: String) {
+        draftState.update { state ->
+            val current = state.editTaskModal ?: return@update state
+            state.copy(editTaskModal = current.copy(dueDateKey = dateKey))
+        }
+    }
+
+    fun submitEditTask() {
+        val modal = draftState.value.editTaskModal ?: return
+        val trimmedTitle = modal.titleDraft.trim()
+        if (trimmedTitle.isEmpty()) return
+        draftState.update { it.copy(editTaskModal = null) }
+        viewModelScope.launch {
+            repository.updateDailyTask(
+                id = modal.taskId,
+                title = trimmedTitle,
+                dueDateKey = modal.dueDateKey,
             )
         }
     }

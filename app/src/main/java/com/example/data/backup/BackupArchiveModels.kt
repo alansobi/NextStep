@@ -14,6 +14,7 @@ import com.example.data.local.WishlistCategory
 import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
+import com.example.util.AcademicFormatters
 import com.example.util.WeekdaySchedule
 import java.io.InputStream
 import java.io.OutputStream
@@ -31,6 +32,7 @@ const val CURRENT_BACKUP_SCHEMA_VERSION = 1
 data class BackupPreferencesPayload(
     val activeSplitId: Int = -1,
     val isDeadlineBannerCollapsed: Boolean = true,
+    val isWaterTrackerEnabled: Boolean = false,
     val lastAutoScheduledDateKey: String = "",
 )
 
@@ -335,7 +337,7 @@ object BackupCodec {
                 deadline.copy(
                     title = title,
                     category = DeadlineCategory.fromStorage(deadline.category).storageValue,
-                    courseCode = deadline.courseCode.trim(),
+                    courseCode = AcademicFormatters.sanitizeCourseTag(deadline.courseCode),
                     alertLeadTimeDays = deadline.alertLeadTimeDays.coerceIn(1, 30),
                 )
             },
@@ -496,6 +498,7 @@ object BackupCodec {
             preferences = BackupPreferencesPayload(
                 activeSplitId = safeActiveSplitId,
                 isDeadlineBannerCollapsed = raw.preferences.isDeadlineBannerCollapsed,
+                isWaterTrackerEnabled = raw.preferences.isWaterTrackerEnabled,
                 lastAutoScheduledDateKey = raw.preferences.lastAutoScheduledDateKey.trim(),
             ),
             dailyTasks = cleanTasks,

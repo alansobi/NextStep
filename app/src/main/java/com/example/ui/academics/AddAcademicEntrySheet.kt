@@ -112,10 +112,15 @@ fun AddAcademicEntrySheet(
         ) {
             Text(
                 text = stringResource(
-                    if (activeSegment == AcademicsSegment.STRICT_DEADLINES) {
-                        R.string.modal_add_deadline_title
-                    } else {
-                        R.string.modal_add_course_title
+                    when {
+                        activeSegment == AcademicsSegment.STRICT_DEADLINES && modalState.editingDeadlineId != null ->
+                            R.string.modal_edit_deadline_title
+                        activeSegment == AcademicsSegment.STRICT_DEADLINES ->
+                            R.string.modal_add_deadline_title
+                        modalState.editingCourseId != null ->
+                            R.string.modal_edit_course_title
+                        else ->
+                            R.string.modal_add_course_title
                     },
                 ),
                 style = MaterialTheme.typography.titleLarge,
@@ -352,7 +357,9 @@ private fun DeadlineModalForm(
             .testTag("modal_save_entry_button"),
     ) {
         Text(
-            text = stringResource(R.string.action_save_entry),
+            text = stringResource(
+                if (modalState.editingDeadlineId != null) R.string.action_save_changes else R.string.action_save_entry,
+            ),
             style = MaterialTheme.typography.labelMedium,
         )
     }
@@ -552,7 +559,9 @@ private fun SelfPacedCourseModalForm(
             .testTag("modal_save_entry_button"),
     ) {
         Text(
-            text = stringResource(R.string.action_save_entry),
+            text = stringResource(
+                if (modalState.editingCourseId != null) R.string.action_save_changes else R.string.action_save_entry,
+            ),
             style = MaterialTheme.typography.labelMedium,
         )
     }

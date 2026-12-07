@@ -43,6 +43,9 @@
     <string name="cd_close_home_drawer">Close dashboard menu</string>
     <string name="drawer_brand_subtitle">WORKSPACE &amp; BACKUP</string>
     <string name="drawer_section_workspace">WORKSPACE</string>
+    <string name="drawer_section_preferences">PREFERENCES</string>
+    <string name="drawer_item_water_tracking">Water Tracking</string>
+    <string name="drawer_item_water_tracking_hint">Show 3.0 L hydration card &amp; AI checks</string>
     <string name="drawer_section_backup">LOCAL DEVICE BACKUP</string>
     <string name="drawer_item_saved">Saved</string>
     <string name="drawer_item_bin">Bin</string>
@@ -127,16 +130,25 @@
     <string name="course_graduate_manual">Finish</string>
     <string name="course_hours_logged">%1$s logged</string>
     <string name="academics_stat_active">ACTIVE</string>
+    <string name="academics_stat_total">TOTAL</string>
+    <string name="academics_stat_done">DONE</string>
     <string name="academics_stat_alerts">ALERTS</string>
     <string name="academics_stat_next">NEXT DUE</string>
     <string name="academics_stat_courses">COURSES</string>
     <string name="academics_stat_logged">LOGGED</string>
     <string name="academics_stat_avg">AVG PROGRESS</string>
     <string name="academics_stat_none">—</string>
+    <string name="deadline_filter_all">All</string>
+    <string name="deadline_filter_active">Active</string>
+    <string name="deadline_filter_done">Done</string>
+    <string name="empty_deadlines_active_message">No active deadlines match this filter.</string>
+    <string name="empty_deadlines_done_message">No completed deadlines yet.</string>
 
-    <!-- Slide-up Add Modal -->
+    <!-- Slide-up Add & Edit Modal -->
     <string name="modal_add_deadline_title">New Strict Deadline</string>
+    <string name="modal_edit_deadline_title">Edit Strict Deadline</string>
     <string name="modal_add_course_title">New Self-Paced Course</string>
+    <string name="modal_edit_course_title">Edit Self-Paced Course</string>
     <string name="field_title_deadline">Title</string>
     <string name="placeholder_title_deadline">e.g. Algorithms Final Exam</string>
     <string name="field_course_code">Course Tag (Optional)</string>
@@ -169,8 +181,11 @@
     <string name="fitness_empty_exercises">No exercises in this split yet. Tap + to add one.</string>
     <string name="fitness_empty_splits">No training splits yet. Tap + above to create one.</string>
     <string name="fitness_dialog_new_split">Create Training Split</string>
+    <string name="fitness_dialog_edit_split">Edit Training Split</string>
+    <string name="fitness_field_split_name">Split Name</string>
     <string name="fitness_placeholder_split">e.g. Upper Body, Cardio</string>
     <string name="fitness_dialog_new_exercise">Add Exercise</string>
+    <string name="fitness_dialog_edit_exercise">Edit Exercise</string>
     <string name="fitness_field_exercise_name">Exercise Name</string>
     <string name="fitness_placeholder_exercise">e.g. Barbell Curl</string>
     <string name="fitness_field_sets">Sets</string>
@@ -185,9 +200,12 @@
 
     <!-- Sleep -->
     <string name="sleep_today_title">TONIGHT / TODAY SLEEP</string>
+    <string name="sleep_selected_day_title">%1$s SLEEP</string>
     <string name="sleep_log_button">Log Sleep</string>
+    <string name="sleep_update_button">Update Sleep</string>
     <string name="sleep_logged_badge">Logged</string>
     <string name="sleep_chart_title">7-DAY SLEEP CONSISTENCY</string>
+    <string name="sleep_chart_tap_hint">Tap a day bar to edit</string>
     <string name="sleep_target_label">8h Target</string>
     <string name="sleep_avg_label">7d Avg: %1$s</string>
 
@@ -215,6 +233,7 @@
 
     <!-- Vault & Goals Modals -->
     <string name="modal_log_milestone_title">Log Verified Milestone</string>
+    <string name="modal_edit_milestone_title">Edit Milestone</string>
     <string name="field_milestone_title">Milestone Title</string>
     <string name="placeholder_milestone_title">e.g. Distributed Raft Engine</string>
     <string name="field_completion_date">Completion Date</string>
@@ -223,6 +242,7 @@
     <string name="action_save_milestone">Save Milestone</string>
 
     <string name="modal_add_wishlist_title">Add to Wishlist</string>
+    <string name="modal_edit_wishlist_title">Edit Saved Item</string>
     <string name="field_wishlist_title">Title</string>
     <string name="placeholder_wishlist_title">e.g. Designing Data-Intensive Apps</string>
     <string name="field_wishlist_link">Link / URL (Optional)</string>
@@ -232,6 +252,7 @@
     <string name="field_wishlist_notes">Scope / Notes (Optional)</string>
     <string name="placeholder_wishlist_notes">Why this matters or target modules…</string>
     <string name="action_save_wishlist">Add to Queue</string>
+    <string name="action_save_changes">Save Changes</string>
 
     <string name="modal_promote_youtube_title">Promote to Self-Paced Velocity</string>
     <string name="modal_promote_project_title">Schedule Build Project</string>
@@ -284,12 +305,17 @@
     <string name="fitness_schedule_today_badge">TODAY · %1$s</string>
     <string name="fitness_schedule_rest_today">TODAY · REST DAY</string>
     <string name="fitness_jump_to_today">Today\u0027s Split</string>
-    <string name="fitness_long_press_hint">Long-press a split to delete</string>
+    <string name="fitness_long_press_hint">Long-press any split or exercise to edit</string>
     <string name="fitness_last_split_guard">Keep at least one training split active.</string>
     <string name="fitness_delete_split_recycle_note">This moves the split and its exercises to the Recycle Bin for 7 days.</string>
     <string name="fitness_dialog_schedule_title">Plan Split Days</string>
     <string name="fitness_dialog_schedule_subtitle">Pick a training split or Rest Day for each day of the week.</string>
     <string name="fitness_assign_days_label">Assign Weekdays (Optional)</string>
+    <string name="action_move_to_bin">Move to Bin</string>
+    <string name="today_dialog_edit_task_title">Edit Daily Task</string>
+    <string name="today_field_task_title">Task Title</string>
+    <string name="today_field_task_date">Schedule For</string>
+    <string name="today_task_long_press_hint">Tap to complete · Long-press to edit</string>
 
     <!-- Recycle Bin Tab -->
     <string name="recycle_header_title">Recycle Bin</string>

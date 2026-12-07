@@ -1,5 +1,6 @@
 package com.example.data.ai
 
+import com.example.util.AcademicFormatters
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,14 +26,16 @@ object AiContextPreprocessor {
         }
         appendLine(dateLine)
 
-        val waterText = String.format(
-            Locale.US,
-            "%.1f/%.1f L (%d/6)",
-            snapshot.waterLitersConsumed,
-            snapshot.waterTargetLiters,
-            snapshot.waterCheckedSlots,
-        )
-        appendLine("- Hydration: $waterText")
+        if (snapshot.isWaterTrackerEnabled) {
+            val waterText = String.format(
+                Locale.US,
+                "%.1f/%.1f L (%d/6)",
+                snapshot.waterLitersConsumed,
+                snapshot.waterTargetLiters,
+                snapshot.waterCheckedSlots,
+            )
+            appendLine("- Hydration: $waterText")
+        }
 
         val cleanNote = snapshot.userPreferencesNote.trim()
         if (cleanNote.isNotEmpty()) {
@@ -55,7 +58,7 @@ object AiContextPreprocessor {
                 if (title.isEmpty()) null
                 else deadline.copy(
                     title = title,
-                    courseCode = deadline.courseCode.trim(),
+                    courseCode = AcademicFormatters.sanitizeCourseTag(deadline.courseCode),
                     dueAtLabel = deadline.dueAtLabel.trim(),
                     countdownLabel = deadline.countdownLabel.trim(),
                 )

@@ -86,4 +86,25 @@ object AcademicFormatters {
             String.format(Locale.US, "%02d:%02d", minutes, seconds)
         }
     }
+
+    private val PLACEHOLDER_TAGS = setOf(
+        "null",
+        "none",
+        "nil",
+        "n/a",
+        "na",
+        "-",
+        "--",
+        "undefined",
+    )
+
+    fun sanitizeCourseTag(raw: String?): String {
+        if (raw == null) return ""
+        val cleaned = raw
+            .replace(Regex("[\\u200B-\\u200D\\uFEFF\\u00A0\\u202A-\\u202E\\u2060]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        return if (cleaned.lowercase(Locale.US) in PLACEHOLDER_TAGS) "" else cleaned
+    }
 }

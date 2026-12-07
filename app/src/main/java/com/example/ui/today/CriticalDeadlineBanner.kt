@@ -56,6 +56,7 @@ import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.util.AcademicFormatters
 
 @Composable
 fun CriticalDeadlineBanner(
@@ -173,9 +174,10 @@ private fun AlertBannerRow(
         DeadlineCategory.ASSIGNMENT -> stringResource(R.string.category_assignment)
         DeadlineCategory.CERTIFIED_COURSE -> stringResource(R.string.category_certified_course)
     }
+    val cleanCourseCode = AcademicFormatters.sanitizeCourseTag(alert.courseCode)
     val subLabel = buildString {
-        if (alert.courseCode.isNotBlank()) {
-            append(alert.courseCode)
+        if (cleanCourseCode.isNotEmpty()) {
+            append(cleanCourseCode)
             append(" · ")
         }
         append(categoryLabel)

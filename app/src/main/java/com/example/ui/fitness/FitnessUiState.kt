@@ -25,10 +25,12 @@ data class SleepDayBarUi(
     val dayLabel: String,
     val hours: Float,
     val isToday: Boolean,
+    val isSelected: Boolean = false,
 )
 
 data class AddExerciseModalState(
     val isOpen: Boolean = false,
+    val editingExerciseId: Int? = null,
     val name: String = "",
     val sets: String = "3",
     val reps: String = "10",
@@ -49,11 +51,17 @@ data class FitnessUiState(
     val isAddSplitDialogOpen: Boolean = false,
     val newSplitNameDraft: String = "",
     val newSplitDaysMask: Int = 0,
+    val editingSplitId: Int? = null,
+    val editSplitNameDraft: String = "",
+    val editSplitDaysMask: Int = 0,
     val isPlanDialogOpen: Boolean = false,
     val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
     // Sleep
     val sleepDraftHours: Float = 7.5f,
     val sleepTodayLogged: Boolean = false,
+    val selectedSleepDateKey: String = "",
+    val selectedSleepDateLabel: String? = null,
+    val selectedSleepLogged: Boolean = false,
     val sleepLast7Days: List<SleepDayBarUi> = emptyList(),
     val sleepAverageLabel: String = "0.0h",
 )

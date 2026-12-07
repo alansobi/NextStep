@@ -17,6 +17,7 @@ private val Context.nextStepDataStore: DataStore<Preferences> by preferencesData
 
 data class AppPreferencesSnapshot(
     val isDeadlineBannerCollapsed: Boolean = true,
+    val isWaterTrackerEnabled: Boolean = false,
     val hasSeededDefaults: Boolean = false,
     val hasSeededAcademics: Boolean = false,
     val hasSeededFitness: Boolean = false,
@@ -41,6 +42,7 @@ class AppPreferencesStore(private val context: Context) {
 
     private object Keys {
         val IS_CRITICAL_BANNER_EXPANDED = booleanPreferencesKey("is_critical_banner_expanded")
+        val IS_WATER_TRACKER_ENABLED = booleanPreferencesKey("is_water_tracker_enabled")
         val HAS_SEEDED_DEFAULTS = booleanPreferencesKey("has_seeded_defaults")
         val HAS_SEEDED_ACADEMICS = booleanPreferencesKey("has_seeded_academics")
         val HAS_SEEDED_FITNESS = booleanPreferencesKey("has_seeded_fitness")
@@ -74,6 +76,7 @@ class AppPreferencesStore(private val context: Context) {
         }
         AppPreferencesSnapshot(
             isDeadlineBannerCollapsed = !isExpanded,
+            isWaterTrackerEnabled = prefs[Keys.IS_WATER_TRACKER_ENABLED] ?: false,
             hasSeededDefaults = prefs[Keys.HAS_SEEDED_DEFAULTS] ?: false,
             hasSeededAcademics = prefs[Keys.HAS_SEEDED_ACADEMICS] ?: false,
             hasSeededFitness = prefs[Keys.HAS_SEEDED_FITNESS] ?: false,
@@ -183,14 +186,22 @@ class AppPreferencesStore(private val context: Context) {
         }
     }
 
+    suspend fun setWaterTrackerEnabled(enabled: Boolean) {
+        context.nextStepDataStore.edit { prefs ->
+            prefs[Keys.IS_WATER_TRACKER_ENABLED] = enabled
+        }
+    }
+
     suspend fun restoreNonAiPreferences(
         activeSplitId: Int,
         isDeadlineBannerCollapsed: Boolean,
+        isWaterTrackerEnabled: Boolean,
         lastAutoScheduledDateKey: String,
     ) {
         context.nextStepDataStore.edit { prefs ->
             prefs[Keys.ACTIVE_SPLIT_ID] = activeSplitId
             prefs[Keys.IS_CRITICAL_BANNER_EXPANDED] = !isDeadlineBannerCollapsed
+            prefs[Keys.IS_WATER_TRACKER_ENABLED] = isWaterTrackerEnabled
             prefs[Keys.LAST_AUTO_SCHEDULED_DATE_KEY] = lastAutoScheduledDateKey
             prefs[Keys.HAS_SEEDED_DEFAULTS] = true
             prefs[Keys.HAS_SEEDED_ACADEMICS] = true

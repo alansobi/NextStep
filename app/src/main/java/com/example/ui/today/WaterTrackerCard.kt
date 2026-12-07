@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -46,9 +45,7 @@ import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.ElevatedSurface
 import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.TabularMicroTextStyle
-import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
 import java.util.Locale
 
 @Composable
@@ -165,12 +162,6 @@ fun WaterTrackerCard(
                             checkmarkColor = ObsidianBackground,
                         ),
                         modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.size(3.dp))
-                    Text(
-                        text = stringResource(R.string.water_half_liter_short),
-                        style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = if (isChecked) TextPrimary else TextTertiary,
                     )
                 }
             }

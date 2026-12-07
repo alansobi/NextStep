@@ -105,7 +105,7 @@ fun TodayScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTabletWidth = maxWidth >= 600.dp
         val horizontalPad = if (isTabletWidth) 24.dp else 16.dp
-        val visibleSplitSummary = uiState.activeSplitSummary?.takeUnless { it.isSessionComplete }
+        val visibleSplitSummary = uiState.activeSplitSummary?.takeUnless { it.isSessionComplete || it.isRestDay }
         val showSleepCard = !uiState.sleepSummary.isLogged
         val hasAnyTelemetryCard = visibleSplitSummary != null || showSleepCard
         val density = LocalDensity.current
@@ -212,12 +212,14 @@ fun TodayScreen(
                 }
             }
 
-            item(key = "water_tracker") {
-                WaterTrackerCard(
-                    checkedMask = uiState.waterCheckedMask,
-                    onToggleSlot = viewModel::toggleWaterSlot,
-                    modifier = Modifier.animateItem(),
-                )
+            if (uiState.isWaterTrackerEnabled) {
+                item(key = "water_tracker") {
+                    WaterTrackerCard(
+                        checkedMask = uiState.waterCheckedMask,
+                        onToggleSlot = viewModel::toggleWaterSlot,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
             }
 
             if (isTabletWidth && uiState.activeAlerts.isNotEmpty()) {
@@ -243,6 +245,7 @@ fun TodayScreen(
                                 isAddingTask = uiState.isAddingTask,
                                 newTaskDraft = uiState.newTaskDraft,
                                 onToggleTask = viewModel::toggleTask,
+                                onEditTask = viewModel::openEditTaskModal,
                                 onDeleteTask = viewModel::deleteTask,
                                 onSetAddingTask = viewModel::setAddingTask,
                                 onTaskDraftChanged = viewModel::updateTaskDraft,
@@ -271,6 +274,7 @@ fun TodayScreen(
                         isAddingTask = uiState.isAddingTask,
                         newTaskDraft = uiState.newTaskDraft,
                         onToggleTask = viewModel::toggleTask,
+                        onEditTask = viewModel::openEditTaskModal,
                         onDeleteTask = viewModel::deleteTask,
                         onSetAddingTask = viewModel::setAddingTask,
                         onTaskDraftChanged = viewModel::updateTaskDraft,
@@ -321,6 +325,16 @@ fun TodayScreen(
                 preview = preview,
                 onConfirm = viewModel::confirmPendingBackupImport,
                 onDismiss = viewModel::dismissPendingBackupImport,
+            )
+        }
+
+        uiState.editTaskModal?.let { modal ->
+            EditTaskDialog(
+                modal = modal,
+                onTitleChanged = viewModel::updateEditTaskTitle,
+                onDateKeyChanged = viewModel::updateEditTaskDateKey,
+                onConfirm = viewModel::submitEditTask,
+                onDismiss = viewModel::closeEditTaskModal,
             )
         }
     }

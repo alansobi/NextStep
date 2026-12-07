@@ -302,6 +302,10 @@ class NextStepRepository(
         )
     }
 
+    suspend fun setWaterTrackerEnabled(enabled: Boolean) {
+        preferencesStore.setWaterTrackerEnabled(enabled)
+    }
+
     suspend fun getWaterLogOnce(dateKey: String): WaterLogEntity? = dao.getWaterLog(dateKey)
 
     suspend fun toggleDeadlineBannerCollapsed() {
@@ -322,7 +326,7 @@ class NextStepRepository(
             DeadlineEntity(
                 title = trimmedTitle,
                 category = category.storageValue,
-                courseCode = courseCode.trim(),
+                courseCode = AcademicFormatters.sanitizeCourseTag(courseCode),
                 dueAtEpochMs = dueAtEpochMs,
                 alertLeadTimeDays = alertLeadTimeDays.coerceIn(1, 30),
                 isCompleted = false,
@@ -344,7 +348,7 @@ class NextStepRepository(
             id = deadlineId,
             title = trimmedTitle,
             category = category.storageValue,
-            courseCode = courseCode.trim(),
+            courseCode = AcademicFormatters.sanitizeCourseTag(courseCode),
             dueAtEpochMs = dueAtEpochMs,
             alertLeadTimeDays = alertLeadTimeDays.coerceIn(1, 30),
         )
@@ -365,8 +369,9 @@ class NextStepRepository(
             if (DeadlineCategory.fromStorage(deadline.category) == DeadlineCategory.CERTIFIED_COURSE) {
                 val sourceRef = "deadline_$deadlineId"
                 if (dao.getTrophyBySourceRef(sourceRef) == null) {
-                    val note = if (deadline.courseCode.isNotBlank()) {
-                        "Certified course completed · ${deadline.courseCode}"
+                    val cleanTag = AcademicFormatters.sanitizeCourseTag(deadline.courseCode)
+                    val note = if (cleanTag.isNotEmpty()) {
+                        "Certified course completed · $cleanTag"
                     } else {
                         "Certified course completed"
                     }
@@ -394,8 +399,9 @@ class NextStepRepository(
             DeadlineCategory.ASSIGNMENT -> "Assignment"
             DeadlineCategory.CERTIFIED_COURSE -> "Certified Course"
         }
-        val subtitle = if (deadline.courseCode.isNotBlank()) {
-            "$categoryLabel · ${deadline.courseCode}"
+        val cleanTag = AcademicFormatters.sanitizeCourseTag(deadline.courseCode)
+        val subtitle = if (cleanTag.isNotEmpty()) {
+            "$categoryLabel · $cleanTag"
         } else {
             categoryLabel
         }
@@ -471,18 +477,32 @@ class NextStepRepository(
         source: String,
         totalModules: Int,
         completedModules: Int,
+        hoursLogged: Double? = null,
     ) {
         val trimmedTitle = title.trim()
         if (trimmedTitle.isEmpty()) return
         val safeTotal = totalModules.coerceIn(1, 999)
         val safeCompleted = completedModules.coerceIn(0, safeTotal)
-        dao.updateSelfPacedCourse(
-            id = courseId,
-            title = trimmedTitle,
-            source = source.trim().ifEmpty { "YouTube" },
-            totalModules = safeTotal,
-            completedModules = safeCompleted,
-        )
+        val cleanSource = source.trim().ifEmpty { "YouTube" }
+        if (hoursLogged != null) {
+            val safeSeconds = (hoursLogged.coerceAtLeast(0.0) * 3600.0).toLong()
+            dao.updateSelfPacedCourseWithHours(
+                id = courseId,
+                title = trimmedTitle,
+                source = cleanSource,
+                totalModules = safeTotal,
+                completedModules = safeCompleted,
+                totalLoggedSeconds = safeSeconds,
+            )
+        } else {
+            dao.updateSelfPacedCourse(
+                id = courseId,
+                title = trimmedTitle,
+                source = cleanSource,
+                totalModules = safeTotal,
+                completedModules = safeCompleted,
+            )
+        }
     }
 
     suspend fun getAllSelfPacedCoursesOnce(): List<SelfPacedCourseEntity> = dao.getAllSelfPacedCoursesOnce()
@@ -1220,12 +1240,11 @@ class NextStepRepository(
     }
 
     fun observeAiContextSnapshot(): Flow<AiContextSnapshot> {
-        val todayKey = WeekdaySchedule.todayDateKey()
         return combine(
             listOf(
                 preferences,
                 dailyTasks,
-                observeWaterLog(todayKey),
+                dao.observeAllWaterLogs(),
                 activeDeadlines,
                 activeSelfPacedCourses,
                 workoutSplits,
@@ -1238,7 +1257,8 @@ class NextStepRepository(
             val prefs = values[0] as AppPreferencesSnapshot
             @Suppress("UNCHECKED_CAST")
             val tasks = values[1] as List<DailyTaskEntity>
-            val waterLog = values[2] as WaterLogEntity?
+            @Suppress("UNCHECKED_CAST")
+            val waterLogs = values[2] as List<WaterLogEntity>
             @Suppress("UNCHECKED_CAST")
             val deadlines = values[3] as List<DeadlineEntity>
             @Suppress("UNCHECKED_CAST")
@@ -1258,6 +1278,7 @@ class NextStepRepository(
             val currentDateKey = WeekdaySchedule.todayDateKey(nowMs)
             val todayWeekdayIdx = WeekdaySchedule.todayWeekdayIndex(nowMs)
             val weekdayName = WeekdaySchedule.fullName(todayWeekdayIdx)
+            val waterLog = waterLogs.firstOrNull { it.dateKey == currentDateKey }
 
             val pendingTasks = tasks
                 .filter { !it.isCompleted && it.dueDateKey < currentDateKey }
@@ -1304,7 +1325,7 @@ class NextStepRepository(
                     id = d.id,
                     title = d.title,
                     category = DeadlineCategory.fromStorage(d.category),
-                    courseCode = d.courseCode,
+                    courseCode = AcademicFormatters.sanitizeCourseTag(d.courseCode),
                     dueAtEpochMs = d.dueAtEpochMs,
                     dueAtLabel = AcademicFormatters.formatDueDateTime(d.dueAtEpochMs),
                     countdownLabel = AcademicFormatters.formatCountdown(d.dueAtEpochMs, nowMs),
@@ -1423,6 +1444,7 @@ class NextStepRepository(
                 pendingTasks = pendingTasks,
                 todayTasks = todayTasks,
                 upcomingTasks = upcomingTasks,
+                isWaterTrackerEnabled = prefs.isWaterTrackerEnabled,
                 waterCheckedSlots = waterCheckedSlots,
                 waterLitersConsumed = waterLiters,
                 waterTargetLiters = 3.0f,
@@ -1465,6 +1487,7 @@ class NextStepRepository(
             preferences = BackupPreferencesPayload(
                 activeSplitId = prefs.activeSplitId,
                 isDeadlineBannerCollapsed = prefs.isDeadlineBannerCollapsed,
+                isWaterTrackerEnabled = prefs.isWaterTrackerEnabled,
                 lastAutoScheduledDateKey = prefs.lastAutoScheduledDateKey,
             ),
             dailyTasks = dao.getAllDailyTasksOnce().map { it.toBackup() },
@@ -1498,6 +1521,7 @@ class NextStepRepository(
         preferencesStore.restoreNonAiPreferences(
             activeSplitId = normalized.preferences.activeSplitId,
             isDeadlineBannerCollapsed = normalized.preferences.isDeadlineBannerCollapsed,
+            isWaterTrackerEnabled = normalized.preferences.isWaterTrackerEnabled,
             lastAutoScheduledDateKey = normalized.preferences.lastAutoScheduledDateKey,
         )
         syncTodayScheduledSplitInternal(forceSelectToday = false)

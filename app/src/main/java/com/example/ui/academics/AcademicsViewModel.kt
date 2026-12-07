@@ -31,21 +31,34 @@ class AcademicsViewModel(
 ) : ViewModel() {
 
     private val selectedSegment = MutableStateFlow(AcademicsSegment.STRICT_DEADLINES)
+    private val selectedDeadlineFilter = MutableStateFlow(DeadlineFilter.ALL)
     private val addModalState = MutableStateFlow(AddEntryModalState())
     private val tickerNowMs = MutableStateFlow(System.currentTimeMillis())
     private val _feedbackEvents = MutableSharedFlow<AcademicFeedbackEvent>(extraBufferCapacity = 4)
     val feedbackEvents: SharedFlow<AcademicFeedbackEvent> = _feedbackEvents.asSharedFlow()
 
     val uiState: StateFlow<AcademicsUiState> = combine(
-        selectedSegment,
-        repository.allDeadlines,
-        repository.activeSelfPacedCourses,
-        addModalState,
-        tickerNowMs,
-    ) { segment, deadlines, courses, modal, nowMs ->
+        listOf(
+            selectedSegment,
+            selectedDeadlineFilter,
+            repository.allDeadlines,
+            repository.activeSelfPacedCourses,
+            addModalState,
+            tickerNowMs,
+        ),
+    ) { args ->
+        val segment = args[0] as AcademicsSegment
+        val filter = args[1] as DeadlineFilter
+        @Suppress("UNCHECKED_CAST")
+        val deadlines = args[2] as List<DeadlineEntity>
+        @Suppress("UNCHECKED_CAST")
+        val courses = args[3] as List<SelfPacedCourseEntity>
+        val modal = args[4] as AddEntryModalState
+        val nowMs = args[5] as Long
         val hasRunningTimer = courses.any { it.activeStudyStartedEpochMs != null }
         AcademicsUiState(
             selectedSegment = segment,
+            deadlineFilter = filter,
             deadlines = deadlines
                 .sortedWith(compareBy<DeadlineEntity> { it.isCompleted }.thenBy { it.dueAtEpochMs })
                 .map { mapDeadline(it, nowMs) },
@@ -77,7 +90,8 @@ class AcademicsViewModel(
             id = entity.id,
             title = entity.title,
             category = DeadlineCategory.fromStorage(entity.category),
-            courseCode = entity.courseCode,
+            courseCode = AcademicFormatters.sanitizeCourseTag(entity.courseCode),
+            dueAtEpochMs = entity.dueAtEpochMs,
             dueDateTimeLabel = AcademicFormatters.formatDueDateTime(entity.dueAtEpochMs),
             countdownLabel = AcademicFormatters.formatCountdown(entity.dueAtEpochMs, nowMs),
             alertLeadTimeDays = entity.alertLeadTimeDays,
@@ -108,6 +122,7 @@ class AcademicsViewModel(
             source = entity.source,
             totalModules = entity.totalModules,
             completedModules = entity.completedModules,
+            totalLoggedSeconds = totalSeconds,
             progressFraction = fraction,
             ratioLabel = "${entity.completedModules}/${entity.totalModules}",
             hoursLoggedLabel = AcademicFormatters.formatHoursLogged(totalSeconds),
@@ -119,6 +134,10 @@ class AcademicsViewModel(
 
     fun selectSegment(segment: AcademicsSegment) {
         selectedSegment.value = segment
+    }
+
+    fun selectDeadlineFilter(filter: DeadlineFilter) {
+        selectedDeadlineFilter.value = filter
     }
 
     fun toggleDeadlineCompleted(deadlineId: Int, currentlyCompleted: Boolean) {
@@ -186,8 +205,42 @@ class AcademicsViewModel(
         )
     }
 
+    fun openEditDeadlineModal(deadline: StrictDeadlineUi) {
+        selectedSegment.value = AcademicsSegment.STRICT_DEADLINES
+        addModalState.value = AddEntryModalState(
+            isOpen = true,
+            editingDeadlineId = deadline.id,
+            deadlineTitle = deadline.title,
+            deadlineCourseCode = deadline.courseCode,
+            deadlineCategory = deadline.category,
+            deadlineDueAtEpochMs = deadline.dueAtEpochMs,
+            deadlineLeadDays = deadline.alertLeadTimeDays,
+        )
+    }
+
+    fun openEditCourseModal(course: SelfPacedCourseUi) {
+        selectedSegment.value = AcademicsSegment.SELF_PACED_VELOCITY
+        val hoursValue = course.totalLoggedSeconds.coerceAtLeast(0L).toDouble() / 3600.0
+        val hoursText = String.format(java.util.Locale.US, "%.1f", hoursValue)
+        addModalState.value = AddEntryModalState(
+            isOpen = true,
+            editingCourseId = course.id,
+            courseTitle = course.title,
+            courseSource = course.source,
+            courseTotalModules = course.totalModules.toString(),
+            courseCompletedModules = course.completedModules.toString(),
+            courseHoursLogged = hoursText,
+        )
+    }
+
     fun closeAddModal() {
-        addModalState.update { it.copy(isOpen = false) }
+        addModalState.update {
+            it.copy(
+                isOpen = false,
+                editingDeadlineId = null,
+                editingCourseId = null,
+            )
+        }
     }
 
     fun updateDeadlineTitle(value: String) {
@@ -268,15 +321,27 @@ class AcademicsViewModel(
         if (segment == AcademicsSegment.STRICT_DEADLINES) {
             val title = modal.deadlineTitle.trim()
             if (title.isEmpty()) return
-            addModalState.update { it.copy(isOpen = false) }
+            val editingId = modal.editingDeadlineId
+            addModalState.update { it.copy(isOpen = false, editingDeadlineId = null) }
             viewModelScope.launch {
-                repository.addDeadline(
-                    title = title,
-                    category = modal.deadlineCategory,
-                    courseCode = modal.deadlineCourseCode,
-                    dueAtEpochMs = modal.deadlineDueAtEpochMs,
-                    alertLeadTimeDays = modal.deadlineLeadDays,
-                )
+                if (editingId != null) {
+                    repository.updateDeadline(
+                        deadlineId = editingId,
+                        title = title,
+                        category = modal.deadlineCategory,
+                        courseCode = modal.deadlineCourseCode,
+                        dueAtEpochMs = modal.deadlineDueAtEpochMs,
+                        alertLeadTimeDays = modal.deadlineLeadDays,
+                    )
+                } else {
+                    repository.addDeadline(
+                        title = title,
+                        category = modal.deadlineCategory,
+                        courseCode = modal.deadlineCourseCode,
+                        dueAtEpochMs = modal.deadlineDueAtEpochMs,
+                        alertLeadTimeDays = modal.deadlineLeadDays,
+                    )
+                }
             }
         } else {
             val title = modal.courseTitle.trim()
@@ -284,15 +349,27 @@ class AcademicsViewModel(
             if (title.isEmpty() || total <= 0) return
             val completed = (modal.courseCompletedModules.toIntOrNull() ?: 0).coerceIn(0, total)
             val hours = modal.courseHoursLogged.toDoubleOrNull() ?: 0.0
-            addModalState.update { it.copy(isOpen = false) }
+            val editingId = modal.editingCourseId
+            addModalState.update { it.copy(isOpen = false, editingCourseId = null) }
             viewModelScope.launch {
-                repository.addSelfPacedCourse(
-                    title = title,
-                    source = modal.courseSource,
-                    totalModules = total,
-                    completedModules = completed,
-                    initialHoursLogged = hours,
-                )
+                if (editingId != null) {
+                    repository.updateSelfPacedCourse(
+                        courseId = editingId,
+                        title = title,
+                        source = modal.courseSource,
+                        totalModules = total,
+                        completedModules = completed,
+                        hoursLogged = hours,
+                    )
+                } else {
+                    repository.addSelfPacedCourse(
+                        title = title,
+                        source = modal.courseSource,
+                        totalModules = total,
+                        completedModules = completed,
+                        initialHoursLogged = hours,
+                    )
+                }
             }
         }
     }

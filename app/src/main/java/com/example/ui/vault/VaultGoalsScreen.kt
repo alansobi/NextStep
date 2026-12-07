@@ -151,6 +151,7 @@ fun VaultGoalsScreen(
                 trophies = uiState.trophies,
                 isTabletWidth = isTabletWidth,
                 horizontalPad = horizontalPad,
+                onEditTrophy = viewModel::openEditMilestoneModal,
                 onDeleteTrophy = viewModel::deleteTrophy,
                 modifier = Modifier.weight(1f),
             )

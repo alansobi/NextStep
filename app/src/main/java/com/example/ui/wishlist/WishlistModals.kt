@@ -83,6 +83,7 @@ fun AddWishlistItemSheet(
     onSubmit: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isEditing = modalState.editingItemId != null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -101,7 +102,9 @@ fun AddWishlistItemSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.modal_add_wishlist_title),
+                text = stringResource(
+                    if (isEditing) R.string.modal_edit_wishlist_title else R.string.modal_add_wishlist_title,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -194,7 +197,11 @@ fun AddWishlistItemSheet(
                     .heightIn(min = 48.dp)
                     .testTag("modal_save_wishlist_button"),
             ) {
-                Text(stringResource(R.string.action_save_wishlist))
+                Text(
+                    text = stringResource(
+                        if (isEditing) R.string.action_save_changes else R.string.action_save_wishlist,
+                    ),
+                )
             }
         }
     }

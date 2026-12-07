@@ -210,5 +210,30 @@ class BackupSystemTest {
         assertEquals(1, preview.taskCount)
         assertEquals(1, preview.recycleBinCount)
         assertEquals("Keep Bin Task", preview.archive.recycleBinItems.single().title)
+        assertEquals(false, preview.archive.preferences.isWaterTrackerEnabled)
+    }
+
+    @Test
+    fun `water tracker preference round-trips when enabled and deadline placeholder tags sanitize cleanly`() {
+        val nowMs = 1_700_000_000_000L
+        val raw = BackupArchiveV1.create(
+            exportedAtEpochMs = nowMs,
+            preferences = BackupPreferencesPayload(
+                activeSplitId = 1,
+                isDeadlineBannerCollapsed = true,
+                isWaterTrackerEnabled = true,
+            ),
+            deadlines = listOf(
+                BackupDeadline(id = 1, title = "Zero Width Tag", category = "EXAM", courseCode = "\u200B\u00A0 ", dueAtEpochMs = nowMs + 86_400_000L, alertLeadTimeDays = 3, isCompleted = false),
+                BackupDeadline(id = 2, title = "Placeholder Tag", category = "ASSIGNMENT", courseCode = " N/A ", dueAtEpochMs = nowMs + 86_400_000L, alertLeadTimeDays = 3, isCompleted = false),
+                BackupDeadline(id = 3, title = "Valid Tag", category = "ASSIGNMENT", courseCode = "  CS   301  ", dueAtEpochMs = nowMs + 86_400_000L, alertLeadTimeDays = 3, isCompleted = false),
+            ),
+        )
+
+        val preview = BackupCodec.decodeAndValidate(BackupCodec.encode(raw), nowMs = nowMs)
+        assertEquals(true, preview.archive.preferences.isWaterTrackerEnabled)
+        assertEquals("", preview.archive.deadlines[0].courseCode)
+        assertEquals("", preview.archive.deadlines[1].courseCode)
+        assertEquals("CS 301", preview.archive.deadlines[2].courseCode)
     }
 }

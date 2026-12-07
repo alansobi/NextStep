@@ -46,6 +46,7 @@ class VaultGoalsViewModel(
                 id = entity.id,
                 title = entity.title,
                 category = TrophyCategory.fromStorage(entity.category),
+                completedAtEpochMs = entity.completedAtEpochMs,
                 completedDateLabel = dateFmt.format(Date(entity.completedAtEpochMs)),
                 takeawayNotes = entity.takeawayNotes,
                 isAutomated = !entity.sourceRef.isNullOrBlank(),
@@ -73,9 +74,24 @@ class VaultGoalsViewModel(
         }
     }
 
+    fun openEditMilestoneModal(trophy: TrophyUi) {
+        localState.update {
+            it.copy(
+                addMilestoneModal = AddMilestoneModalState(
+                    isOpen = true,
+                    editingTrophyId = trophy.id,
+                    title = trophy.title,
+                    category = trophy.category,
+                    completedAtEpochMs = trophy.completedAtEpochMs,
+                    takeawayNotes = trophy.takeawayNotes,
+                ),
+            )
+        }
+    }
+
     fun closeAddMilestoneModal() {
         localState.update {
-            it.copy(addMilestoneModal = it.addMilestoneModal.copy(isOpen = false))
+            it.copy(addMilestoneModal = AddMilestoneModalState(isOpen = false))
         }
     }
 
@@ -111,14 +127,25 @@ class VaultGoalsViewModel(
         val modal = localState.value.addMilestoneModal
         val title = modal.title.trim()
         if (title.isEmpty()) return
+        val editingId = modal.editingTrophyId
         localState.update { it.copy(addMilestoneModal = AddMilestoneModalState(isOpen = false)) }
         viewModelScope.launch {
-            repository.addTrophy(
-                title = title,
-                category = modal.category,
-                completedAtEpochMs = modal.completedAtEpochMs,
-                takeawayNotes = modal.takeawayNotes,
-            )
+            if (editingId != null) {
+                repository.updateTrophy(
+                    id = editingId,
+                    title = title,
+                    category = modal.category,
+                    completedAtEpochMs = modal.completedAtEpochMs,
+                    takeawayNotes = modal.takeawayNotes,
+                )
+            } else {
+                repository.addTrophy(
+                    title = title,
+                    category = modal.category,
+                    completedAtEpochMs = modal.completedAtEpochMs,
+                    takeawayNotes = modal.takeawayNotes,
+                )
+            }
         }
     }
 

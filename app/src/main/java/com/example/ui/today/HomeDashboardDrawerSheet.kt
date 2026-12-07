@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +42,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -79,10 +82,12 @@ import java.util.Locale
 fun HomeDashboardDrawerSheet(
     wishlistCount: Int,
     recycleBinCount: Int,
+    isWaterTrackerEnabled: Boolean,
     backupOperation: BackupOperation,
     onCloseDrawer: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenBin: () -> Unit,
+    onToggleWaterTracker: (Boolean) -> Unit,
     onBackupExport: () -> Unit,
     onBackupImport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -182,6 +187,27 @@ fun HomeDashboardDrawerSheet(
                 showSpinner = false,
                 onClick = onOpenBin,
                 testTag = "drawer_bin_button",
+            )
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = BorderHairline,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+
+            Text(
+                text = stringResource(R.string.drawer_section_preferences),
+                style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                color = TextTertiary,
+            )
+
+            DrawerToggleTile(
+                icon = Icons.Outlined.WaterDrop,
+                title = stringResource(R.string.drawer_item_water_tracking),
+                subtitle = stringResource(R.string.drawer_item_water_tracking_hint),
+                checked = isWaterTrackerEnabled,
+                onCheckedChange = onToggleWaterTracker,
+                testTag = "drawer_water_tracker_switch",
             )
 
             HorizontalDivider(
@@ -305,6 +331,74 @@ private fun DrawerActionTile(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerToggleTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(ObsidianBackground)
+            .border(1.dp, BorderHairline, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = { onCheckedChange(!checked) },
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = if (checked) AccentIndigoLight else TextPrimary,
+            modifier = Modifier.size(20.dp),
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+        }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = TextPrimary,
+                checkedTrackColor = AccentIndigo,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = ElevatedSurface,
+                uncheckedBorderColor = BorderStrong,
+            ),
+        )
     }
 }
 

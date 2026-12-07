@@ -8,11 +8,18 @@ enum class AcademicsSegment {
     SELF_PACED_VELOCITY,
 }
 
+enum class DeadlineFilter {
+    ALL,
+    ACTIVE,
+    DONE,
+}
+
 data class StrictDeadlineUi(
     val id: Int,
     val title: String,
     val category: DeadlineCategory,
     val courseCode: String,
+    val dueAtEpochMs: Long,
     val dueDateTimeLabel: String,
     val countdownLabel: String,
     val alertLeadTimeDays: Int,
@@ -26,6 +33,7 @@ data class SelfPacedCourseUi(
     val source: String,
     val totalModules: Int,
     val completedModules: Int,
+    val totalLoggedSeconds: Long,
     val progressFraction: Float,
     val ratioLabel: String,
     val hoursLoggedLabel: String,
@@ -36,6 +44,8 @@ data class SelfPacedCourseUi(
 
 data class AddEntryModalState(
     val isOpen: Boolean = false,
+    val editingDeadlineId: Int? = null,
+    val editingCourseId: Int? = null,
     val deadlineTitle: String = "",
     val deadlineCourseCode: String = "",
     val deadlineCategory: DeadlineCategory = DeadlineCategory.EXAM,
@@ -46,11 +56,22 @@ data class AddEntryModalState(
     val courseTotalModules: String = "12",
     val courseCompletedModules: String = "0",
     val courseHoursLogged: String = "0",
-)
+) {
+    val isEditing: Boolean
+        get() = editingDeadlineId != null || editingCourseId != null
+}
 
 data class AcademicsUiState(
     val selectedSegment: AcademicsSegment = AcademicsSegment.STRICT_DEADLINES,
+    val deadlineFilter: DeadlineFilter = DeadlineFilter.ALL,
     val deadlines: List<StrictDeadlineUi> = emptyList(),
     val courses: List<SelfPacedCourseUi> = emptyList(),
     val addModal: AddEntryModalState = AddEntryModalState(),
-)
+) {
+    val filteredDeadlines: List<StrictDeadlineUi>
+        get() = when (deadlineFilter) {
+            DeadlineFilter.ALL -> deadlines
+            DeadlineFilter.ACTIVE -> deadlines.filter { !it.isCompleted }
+            DeadlineFilter.DONE -> deadlines.filter { it.isCompleted }
+        }
+}

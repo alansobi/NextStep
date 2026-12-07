@@ -1,7 +1,10 @@
 package com.example.ui.vault
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +30,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +68,7 @@ fun TrophyRoomSection(
     trophies: List<TrophyUi>,
     isTabletWidth: Boolean,
     horizontalPad: Dp,
+    onEditTrophy: (TrophyUi) -> Unit,
     onDeleteTrophy: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +99,7 @@ fun TrophyRoomSection(
             ) { trophy ->
                 TrophyMilestoneCard(
                     trophy = trophy,
+                    onEdit = { onEditTrophy(trophy) },
                     onDelete = { onDeleteTrophy(trophy.id) },
                     modifier = Modifier.animateItem(),
                 )
@@ -99,12 +108,15 @@ fun TrophyRoomSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrophyMilestoneCard(
     trophy: TrophyUi,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val cardShape = RoundedCornerShape(14.dp)
     val accentColor = when (trophy.category) {
         TrophyCategory.COURSE -> AccentIndigoLight
@@ -131,6 +143,15 @@ private fun TrophyMilestoneCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, accentColor.copy(alpha = 0.35f), cardShape)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onEdit()
+                },
+            )
             .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)
             .testTag("trophy_card_${trophy.id}"),
     ) {

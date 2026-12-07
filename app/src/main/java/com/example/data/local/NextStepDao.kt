@@ -45,6 +45,9 @@ interface NextStepDao {
     suspend fun getWaterLog(dateKey: String): WaterLogEntity?
 
     @Query("SELECT * FROM water_logs ORDER BY dateKey ASC")
+    fun observeAllWaterLogs(): Flow<List<WaterLogEntity>>
+
+    @Query("SELECT * FROM water_logs ORDER BY dateKey ASC")
     suspend fun getAllWaterLogsOnce(): List<WaterLogEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -132,6 +135,20 @@ interface NextStepDao {
         source: String,
         totalModules: Int,
         completedModules: Int,
+    )
+
+    @Query(
+        "UPDATE self_paced_courses SET title = :title, source = :source, " +
+            "totalModules = :totalModules, completedModules = :completedModules, " +
+            "totalLoggedSeconds = :totalLoggedSeconds, activeStudyStartedEpochMs = NULL WHERE id = :id",
+    )
+    suspend fun updateSelfPacedCourseWithHours(
+        id: Int,
+        title: String,
+        source: String,
+        totalModules: Int,
+        completedModules: Int,
+        totalLoggedSeconds: Long,
     )
 
     @Query(

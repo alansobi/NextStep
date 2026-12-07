@@ -225,6 +225,7 @@ fun WishlistScreen(
                         }
                     }
                 },
+                onEditItem = viewModel::openEditWishlistModal,
                 onPromoteItem = viewModel::onPromoteWishlistItemClicked,
                 onDeleteItem = viewModel::deleteWishlistItem,
                 modifier = Modifier.weight(1f),

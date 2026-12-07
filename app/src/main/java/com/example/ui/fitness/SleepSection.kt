@@ -6,9 +6,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +48,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,11 +82,13 @@ import kotlin.math.abs
 @Composable
 fun SleepSection(
     draftHours: Float,
-    todayLogged: Boolean,
+    selectedDateLabel: String?,
+    selectedDayLogged: Boolean,
     last7Days: List<SleepDayBarUi>,
     averageLabel: String,
     isTabletWidth: Boolean,
     horizontalPad: Dp,
+    onSelectSleepDate: (String) -> Unit,
     onStepHours: (Float) -> Unit,
     onSelectPresetHours: (Float) -> Unit,
     onSaveSleep: () -> Unit,
@@ -102,7 +110,8 @@ fun SleepSection(
             ) {
                 SleepInputCard(
                     draftHours = draftHours,
-                    todayLogged = todayLogged,
+                    selectedDateLabel = selectedDateLabel,
+                    selectedDayLogged = selectedDayLogged,
                     onStepHours = onStepHours,
                     onSelectPresetHours = onSelectPresetHours,
                     onSaveSleep = onSaveSleep,
@@ -111,13 +120,15 @@ fun SleepSection(
                 SleepConsistencyChartCard(
                     last7Days = last7Days,
                     averageLabel = averageLabel,
+                    onSelectSleepDate = onSelectSleepDate,
                     modifier = Modifier.weight(1.35f),
                 )
             }
         } else {
             SleepInputCard(
                 draftHours = draftHours,
-                todayLogged = todayLogged,
+                selectedDateLabel = selectedDateLabel,
+                selectedDayLogged = selectedDayLogged,
                 onStepHours = onStepHours,
                 onSelectPresetHours = onSelectPresetHours,
                 onSaveSleep = onSaveSleep,
@@ -125,6 +136,7 @@ fun SleepSection(
             SleepConsistencyChartCard(
                 last7Days = last7Days,
                 averageLabel = averageLabel,
+                onSelectSleepDate = onSelectSleepDate,
             )
         }
     }
@@ -133,7 +145,8 @@ fun SleepSection(
 @Composable
 private fun SleepInputCard(
     draftHours: Float,
-    todayLogged: Boolean,
+    selectedDateLabel: String?,
+    selectedDayLogged: Boolean,
     onStepHours: (Float) -> Unit,
     onSelectPresetHours: (Float) -> Unit,
     onSaveSleep: () -> Unit,
@@ -181,9 +194,13 @@ private fun SleepInputCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.sleep_today_title),
+                text = if (selectedDateLabel == null) {
+                    stringResource(R.string.sleep_today_title)
+                } else {
+                    stringResource(R.string.sleep_selected_day_title, selectedDateLabel)
+                },
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                color = if (selectedDateLabel == null) TextSecondary else AccentIndigoLight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -208,7 +225,7 @@ private fun SleepInputCard(
                         softWrap = false,
                     )
                 }
-                if (todayLogged) {
+                if (selectedDayLogged) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -342,19 +359,24 @@ private fun SleepInputCard(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.sleep_log_button),
+                text = stringResource(
+                    if (selectedDayLogged) R.string.sleep_update_button else R.string.sleep_log_button,
+                ),
                 style = MaterialTheme.typography.labelMedium,
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SleepConsistencyChartCard(
     last7Days: List<SleepDayBarUi>,
     averageLabel: String,
+    onSelectSleepDate: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val cardShape = RoundedCornerShape(14.dp)
 
     val animatedBarHours = last7Days.map { day ->
@@ -399,19 +421,31 @@ private fun SleepConsistencyChartCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(AccentIndigoMuted)
-                .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 7.dp, vertical = 2.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(AccentIndigoMuted)
+                    .border(1.dp, AccentIndigo.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.sleep_target_label),
+                    style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                    color = AccentIndigoLight,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
             Text(
-                text = stringResource(R.string.sleep_target_label),
-                style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                color = AccentIndigoLight,
+                text = stringResource(R.string.sleep_chart_tap_hint),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = TextTertiary,
                 maxLines = 1,
-                softWrap = false,
             )
         }
 
@@ -474,6 +508,36 @@ private fun SleepConsistencyChartCard(
                             cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                         )
                     }
+
+                    if (bar.isSelected) {
+                        drawRoundRect(
+                            color = AccentIndigoLight,
+                            topLeft = Offset(left, 0f),
+                            size = Size(barWidth, chartHeight),
+                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                            style = Stroke(width = 1.5.dp.toPx()),
+                        )
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                last7Days.forEach { day ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = { onSelectSleepDate(day.dateKey) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSelectSleepDate(day.dateKey)
+                                },
+                            )
+                            .testTag("sleep_bar_${day.dateKey}"),
+                    )
                 }
             }
 
@@ -499,7 +563,31 @@ private fun SleepConsistencyChartCard(
             last7Days.forEach { day ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (day.isSelected) {
+                                Modifier
+                                    .background(AccentIndigoMuted)
+                                    .border(1.dp, AccentIndigo.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(bounded = true, color = AccentIndigo),
+                            onClick = { onSelectSleepDate(day.dateKey) },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSelectSleepDate(day.dateKey)
+                            },
+                        )
+                        .padding(vertical = 4.dp)
+                        .testTag("sleep_day_${day.dateKey}"),
                 ) {
                     Text(
                         text = if (day.hours > 0f) String.format(Locale.US, "%.1f", day.hours) else "—",
@@ -510,16 +598,20 @@ private fun SleepConsistencyChartCard(
                     Text(
                         text = day.dayLabel,
                         style = TabularMicroTextStyle.copy(fontSize = 10.sp),
-                        color = if (day.isToday) AccentIndigoLight else TextSecondary,
+                        color = when {
+                            day.isSelected -> TextPrimary
+                            day.isToday -> AccentIndigoLight
+                            else -> TextSecondary
+                        },
                     )
-                    if (day.isToday) {
+                    if (day.isToday || day.isSelected) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Box(
                             modifier = Modifier
                                 .width(14.dp)
                                 .height(2.dp)
                                 .clip(RoundedCornerShape(1.dp))
-                                .background(AccentIndigoLight),
+                                .background(if (day.isSelected) AccentIndigoLight else AccentIndigo.copy(alpha = 0.55f)),
                         )
                     }
                 }

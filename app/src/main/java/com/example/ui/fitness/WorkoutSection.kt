@@ -116,17 +116,16 @@ fun WorkoutSection(
     isTabletWidth: Boolean,
     horizontalPad: Dp,
     onSelectSplit: (Int) -> Unit,
+    onEditSplit: (WorkoutSplitEntity) -> Unit,
     onOpenAddSplit: () -> Unit,
-    onDeleteSplit: (Int) -> Unit,
-    onCannotDeleteLastSplit: () -> Unit,
     onOpenAddExercise: () -> Unit,
+    onEditExercise: (WorkoutExerciseUi) -> Unit,
     onResetSets: () -> Unit,
     onToggleSet: (Int, Int) -> Unit,
     onDeleteExercise: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val columns = if (isTabletWidth) 2 else 1
-    var splitToDelete by remember { mutableStateOf<WorkoutSplitEntity?>(null) }
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -176,11 +175,7 @@ fun WorkoutSection(
                                 onClick = { onSelectSplit(split.id) },
                                 onLongClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (splits.size <= 1) {
-                                        onCannotDeleteLastSplit()
-                                    } else {
-                                        splitToDelete = split
-                                    }
+                                    onEditSplit(split)
                                 },
                             )
                             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -247,11 +242,18 @@ fun WorkoutSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(R.string.workout_section_exercises),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.workout_section_exercises),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+                Text(
+                    text = stringResource(R.string.fitness_long_press_hint),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = TextTertiary,
+                )
+            }
 
             if (splits.isNotEmpty()) {
                 Row(
@@ -352,54 +354,13 @@ fun WorkoutSection(
                     ExerciseCard(
                         exercise = exercise,
                         onToggleSet = { setIdx -> onToggleSet(exercise.id, setIdx) },
+                        onEdit = { onEditExercise(exercise) },
                         onDelete = { onDeleteExercise(exercise.id) },
                         modifier = Modifier.animateItem(),
                     )
                 }
             }
         }
-    }
-
-    splitToDelete?.let { pendingSplit ->
-        AlertDialog(
-            onDismissRequest = { splitToDelete = null },
-            containerColor = ElevatedSurface,
-            title = {
-                Text(
-                    text = stringResource(R.string.fitness_delete_split_title, pendingSplit.name),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.fitness_delete_split_recycle_note),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                )
-            },
-            confirmButton = {
-                OutlinedButton(
-                    onClick = {
-                        onDeleteSplit(pendingSplit.id)
-                        splitToDelete = null
-                    },
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = ObsidianBackground,
-                        contentColor = AccentRose,
-                    ),
-                ) {
-                    Text(stringResource(R.string.action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { splitToDelete = null }) {
-                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
-                }
-            },
-        )
     }
 }
 
@@ -676,14 +637,16 @@ private fun WorkoutStatCell(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ExerciseCard(
     exercise: WorkoutExerciseUi,
     onToggleSet: (Int) -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val cardShape = RoundedCornerShape(14.dp)
     val borderColor by animateColorAsState(
         targetValue = if (exercise.isAllSetsDone) AccentEmerald.copy(alpha = 0.55f) else BorderHairline,
@@ -697,6 +660,15 @@ private fun ExerciseCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, borderColor, cardShape)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onEdit()
+                },
+            )
             .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 14.dp)
             .testTag("exercise_card_${exercise.id}"),
     ) {
@@ -926,6 +898,124 @@ fun AddSplitDialog(
     )
 }
 
+@Composable
+fun EditSplitDialog(
+    nameDraft: String,
+    selectedDaysMask: Int,
+    onNameChange: (String) -> Unit,
+    onToggleDay: (Int) -> Unit,
+    onRequestDelete: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ElevatedSurface,
+        title = {
+            Text(
+                text = stringResource(R.string.fitness_dialog_edit_split),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = onNameChange,
+                    label = { Text(stringResource(R.string.fitness_field_split_name)) },
+                    placeholder = { Text(stringResource(R.string.fitness_placeholder_split), color = TextTertiary) },
+                    singleLine = true,
+                    colors = modalFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_split_name_input"),
+                )
+
+                Text(
+                    text = stringResource(R.string.fitness_assign_days_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (dayIdx in 0 until WeekdaySchedule.ALL_DAYS_COUNT) {
+                        val isSelected = WeekdaySchedule.isDayAssigned(selectedDaysMask, dayIdx)
+                        val interaction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) AccentIndigoMuted else ObsidianBackground)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) AccentIndigo else BorderHairline,
+                                    RoundedCornerShape(8.dp),
+                                )
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = ripple(bounded = true, color = AccentIndigo),
+                                    onClick = { onToggleDay(dayIdx) },
+                                )
+                                .testTag("edit_split_day_$dayIdx"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = WeekdaySchedule.singleCharLabel(dayIdx),
+                                style = TabularMicroTextStyle.copy(fontSize = 11.sp),
+                                color = if (isSelected) AccentIndigoLight else TextSecondary,
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onRequestDelete,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = AccentRose,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("edit_split_delete_button"),
+                ) {
+                    Text(stringResource(R.string.action_move_to_bin))
+                }
+            }
+        },
+        confirmButton = {
+            val enabled = nameDraft.trim().isNotEmpty()
+            OutlinedButton(
+                onClick = onConfirm,
+                enabled = enabled,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, if (enabled) AccentIndigo else BorderHairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (enabled) AccentIndigoMuted else ObsidianBackground,
+                    contentColor = TextPrimary,
+                    disabledContainerColor = ObsidianBackground,
+                    disabledContentColor = TextTertiary,
+                ),
+                modifier = Modifier.testTag("save_edit_split_button"),
+            ) {
+                Text(stringResource(R.string.action_save_changes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), color = TextSecondary)
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExerciseSheet(
@@ -941,6 +1031,7 @@ fun AddExerciseSheet(
     val setsInt = modalState.sets.toIntOrNull() ?: 0
     val repsInt = modalState.reps.toIntOrNull() ?: 0
     val isValid = modalState.name.trim().isNotEmpty() && setsInt > 0 && repsInt > 0
+    val isEditing = modalState.editingExerciseId != null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -958,7 +1049,9 @@ fun AddExerciseSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.fitness_dialog_new_exercise),
+                text = stringResource(
+                    if (isEditing) R.string.fitness_dialog_edit_exercise else R.string.fitness_dialog_new_exercise,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -1026,7 +1119,11 @@ fun AddExerciseSheet(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
             ) {
-                Text(stringResource(R.string.action_save_entry))
+                Text(
+                    text = stringResource(
+                        if (isEditing) R.string.action_save_changes else R.string.action_save_entry,
+                    ),
+                )
             }
         }
     }

@@ -47,11 +47,18 @@ enum class BackupOperation {
     IMPORTING,
 }
 
+data class EditTaskModalState(
+    val taskId: Int,
+    val titleDraft: String,
+    val dueDateKey: String,
+)
+
 data class TodayUiState(
     val wishlistCount: Int = 0,
     val recycleBinCount: Int = 0,
     val activeAlerts: List<CriticalDeadlineAlertUi> = emptyList(),
     val isDeadlineCollapsed: Boolean = true,
+    val isWaterTrackerEnabled: Boolean = false,
     val activeSplitSummary: ActiveSplitSummaryUi? = null,
     val sleepSummary: TodaySleepSummaryUi = TodaySleepSummaryUi(
         hoursLabel = null,
@@ -63,6 +70,7 @@ data class TodayUiState(
     val todayTasks: List<DailyTaskUi> = emptyList(),
     val isAddingTask: Boolean = false,
     val newTaskDraft: String = "",
+    val editTaskModal: EditTaskModalState? = null,
     val backupOperation: BackupOperation = BackupOperation.NONE,
     val pendingBackupImport: BackupArchivePreview? = null,
 ) {

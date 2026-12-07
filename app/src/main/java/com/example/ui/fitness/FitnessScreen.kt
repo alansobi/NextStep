@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +47,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,11 +62,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.local.WorkoutSplitEntity
 import com.example.ui.theme.AccentEmerald
 import com.example.ui.theme.AccentEmeraldMuted
 import com.example.ui.theme.AccentIndigo
 import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentRose
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
@@ -83,6 +88,7 @@ fun FitnessScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    var splitToDelete by remember { mutableStateOf<WorkoutSplitEntity?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
@@ -230,12 +236,10 @@ fun FitnessScreen(
                             isTabletWidth = isTabletWidth,
                             horizontalPad = horizontalPad,
                             onSelectSplit = viewModel::selectSplit,
+                            onEditSplit = viewModel::openEditSplitDialog,
                             onOpenAddSplit = viewModel::openAddSplitDialog,
-                            onDeleteSplit = viewModel::deleteSplit,
-                            onCannotDeleteLastSplit = {
-                                viewModel.deleteSplit(uiState.activeSplitId)
-                            },
                             onOpenAddExercise = viewModel::openAddExerciseModal,
+                            onEditExercise = viewModel::openEditExerciseModal,
                             onResetSets = viewModel::resetActiveSplitSets,
                             onToggleSet = viewModel::toggleExerciseSet,
                             onDeleteExercise = viewModel::deleteExercise,
@@ -246,11 +250,13 @@ fun FitnessScreen(
                     FitnessSubTab.SLEEP -> {
                         SleepSection(
                             draftHours = uiState.sleepDraftHours,
-                            todayLogged = uiState.sleepTodayLogged,
+                            selectedDateLabel = uiState.selectedSleepDateLabel,
+                            selectedDayLogged = uiState.selectedSleepLogged,
                             last7Days = uiState.sleepLast7Days,
                             averageLabel = uiState.sleepAverageLabel,
                             isTabletWidth = isTabletWidth,
                             horizontalPad = horizontalPad,
+                            onSelectSleepDate = viewModel::selectSleepDate,
                             onStepHours = viewModel::stepSleepHours,
                             onSelectPresetHours = viewModel::setSleepHours,
                             onSaveSleep = viewModel::saveTodaySleep,
@@ -301,6 +307,70 @@ fun FitnessScreen(
             onToggleDay = viewModel::toggleNewSplitDay,
             onDismiss = viewModel::closeAddSplitDialog,
             onConfirm = viewModel::submitNewSplit,
+        )
+    }
+
+    uiState.editingSplitId?.let { editingId ->
+        val targetSplit = uiState.splits.firstOrNull { it.id == editingId }
+        if (targetSplit != null) {
+            EditSplitDialog(
+                nameDraft = uiState.editSplitNameDraft,
+                selectedDaysMask = uiState.editSplitDaysMask,
+                onNameChange = viewModel::updateEditSplitName,
+                onToggleDay = viewModel::toggleEditSplitDay,
+                onRequestDelete = {
+                    if (uiState.splits.size <= 1) {
+                        viewModel.deleteSplit(targetSplit.id)
+                    } else {
+                        viewModel.closeEditSplitDialog()
+                        splitToDelete = targetSplit
+                    }
+                },
+                onDismiss = viewModel::closeEditSplitDialog,
+                onConfirm = viewModel::submitEditSplit,
+            )
+        }
+    }
+
+    splitToDelete?.let { pendingSplit ->
+        AlertDialog(
+            onDismissRequest = { splitToDelete = null },
+            containerColor = ElevatedSurface,
+            title = {
+                Text(
+                    text = stringResource(R.string.fitness_delete_split_title, pendingSplit.name),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.fitness_delete_split_recycle_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            },
+            confirmButton = {
+                OutlinedButton(
+                    onClick = {
+                        viewModel.deleteSplit(pendingSplit.id)
+                        splitToDelete = null
+                    },
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentRose.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ObsidianBackground,
+                        contentColor = AccentRose,
+                    ),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { splitToDelete = null }) {
+                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
+                }
+            },
         )
     }
 

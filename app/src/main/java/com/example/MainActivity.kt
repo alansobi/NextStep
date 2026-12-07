@@ -289,6 +289,7 @@ fun NextStepApp(
                     HomeDashboardDrawerSheet(
                         wishlistCount = todayUiState.wishlistCount,
                         recycleBinCount = todayUiState.recycleBinCount,
+                        isWaterTrackerEnabled = todayUiState.isWaterTrackerEnabled,
                         backupOperation = todayUiState.backupOperation,
                         onCloseDrawer = {
                             drawerScope.launch { drawerState.close() }
@@ -307,6 +308,7 @@ fun NextStepApp(
                                 openRecycleBin()
                             }
                         },
+                        onToggleWaterTracker = todayViewModel::setWaterTrackerEnabled,
                         onBackupExport = {
                             if (!todayUiState.isBackupBusy && !isLaunchingBackupPicker) {
                                 isLaunchingBackupPicker = true

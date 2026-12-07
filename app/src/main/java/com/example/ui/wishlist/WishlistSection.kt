@@ -4,9 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +83,7 @@ fun WishlistSection(
     horizontalPad: Dp,
     onSelectFilter: (WishlistCategory?) -> Unit,
     onOpenLink: (String) -> Unit,
+    onEditItem: (WishlistItemUi) -> Unit,
     onPromoteItem: (WishlistItemUi) -> Unit,
     onDeleteItem: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -143,6 +148,7 @@ fun WishlistSection(
                     WishlistItemCard(
                         item = item,
                         onOpenLink = { onOpenLink(item.linkUrl) },
+                        onEdit = { onEditItem(item) },
                         onPromote = { onPromoteItem(item) },
                         onDelete = { onDeleteItem(item.id) },
                         modifier = Modifier.animateItem(),
@@ -194,14 +200,17 @@ private fun WishlistFilterChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WishlistItemCard(
     item: WishlistItemUi,
     onOpenLink: () -> Unit,
+    onEdit: () -> Unit,
     onPromote: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val cardShape = RoundedCornerShape(14.dp)
     val categoryColor = when (item.category) {
         WishlistCategory.BOOK -> AccentSky
@@ -225,6 +234,15 @@ private fun WishlistItemCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, BorderHairline, cardShape)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onEdit()
+                },
+            )
             .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 14.dp)
             .testTag("wishlist_card_${item.id}"),
     ) {

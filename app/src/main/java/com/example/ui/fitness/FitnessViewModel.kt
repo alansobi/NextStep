@@ -42,8 +42,12 @@ class FitnessViewModel(
         val isAddSplitDialogOpen: Boolean = false,
         val newSplitNameDraft: String = "",
         val newSplitDaysMask: Int = 0,
+        val editingSplitId: Int? = null,
+        val editSplitNameDraft: String = "",
+        val editSplitDaysMask: Int = 0,
         val isPlanDialogOpen: Boolean = false,
         val addExerciseModal: AddExerciseModalState = AddExerciseModalState(),
+        val selectedSleepDateKey: String? = null,
         val sleepDraftHours: Float? = null,
     )
 
@@ -112,19 +116,35 @@ class FitnessViewModel(
         // Sleep 7-day window
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dayLabelFmt = SimpleDateFormat("EEE", Locale.US)
+        val selectedTitleFmt = SimpleDateFormat("EEE, MMM dd", Locale.US)
         val todayKey = keyFmt.format(Date())
         val logsByKey = db.sleepLogs.associateBy { it.dateKey }
         val todayLoggedEntry = logsByKey[todayKey]
 
-        val bars = (6 downTo 0).map { daysAgo ->
+        val rawDays = (6 downTo 0).map { daysAgo ->
             val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -daysAgo) }
             val key = keyFmt.format(cal.time)
             val label = dayLabelFmt.format(cal.time).uppercase(Locale.US)
+            Triple(key, label, cal.time)
+        }
+        val validKeys = rawDays.map { it.first }.toSet()
+        val effectiveSelectedKey = local.selectedSleepDateKey?.takeIf { it in validKeys } ?: todayKey
+        val selectedEntry = logsByKey[effectiveSelectedKey]
+        val selectedDayMeta = rawDays.firstOrNull { it.first == effectiveSelectedKey }
+        val selectedDateLabel = if (effectiveSelectedKey == todayKey) {
+            null
+        } else {
+            selectedDayMeta?.third?.let { selectedTitleFmt.format(it).uppercase(Locale.US) }
+                ?: effectiveSelectedKey
+        }
+
+        val bars = rawDays.map { (key, label, _) ->
             SleepDayBarUi(
                 dateKey = key,
                 dayLabel = label,
                 hours = logsByKey[key]?.hours ?: 0f,
                 isToday = key == todayKey,
+                isSelected = key == effectiveSelectedKey,
             )
         }
         val loggedBars = bars.filter { it.hours > 0f }
@@ -134,7 +154,7 @@ class FitnessViewModel(
             0.0
         }
         val avgLabel = String.format(Locale.US, "%.1fh", avgHours)
-        val sleepDraft = local.sleepDraftHours ?: todayLoggedEntry?.hours ?: 7.5f
+        val sleepDraft = local.sleepDraftHours ?: selectedEntry?.hours ?: 7.5f
 
         return FitnessUiState(
             activeSubTab = local.activeSubTab,
@@ -149,10 +169,16 @@ class FitnessViewModel(
             isAddSplitDialogOpen = local.isAddSplitDialogOpen,
             newSplitNameDraft = local.newSplitNameDraft,
             newSplitDaysMask = local.newSplitDaysMask,
+            editingSplitId = local.editingSplitId,
+            editSplitNameDraft = local.editSplitNameDraft,
+            editSplitDaysMask = local.editSplitDaysMask,
             isPlanDialogOpen = local.isPlanDialogOpen,
             addExerciseModal = local.addExerciseModal,
             sleepDraftHours = sleepDraft,
             sleepTodayLogged = todayLoggedEntry != null,
+            selectedSleepDateKey = effectiveSelectedKey,
+            selectedSleepDateLabel = selectedDateLabel,
+            selectedSleepLogged = selectedEntry != null,
             sleepLast7Days = bars,
             sleepAverageLabel = avgLabel,
         )
@@ -221,6 +247,54 @@ class FitnessViewModel(
         }
     }
 
+    fun openEditSplitDialog(split: WorkoutSplitEntity) {
+        localState.update {
+            it.copy(
+                editingSplitId = split.id,
+                editSplitNameDraft = split.name,
+                editSplitDaysMask = split.assignedDaysMask,
+            )
+        }
+    }
+
+    fun closeEditSplitDialog() {
+        localState.update {
+            it.copy(
+                editingSplitId = null,
+                editSplitNameDraft = "",
+                editSplitDaysMask = 0,
+            )
+        }
+    }
+
+    fun updateEditSplitName(name: String) {
+        localState.update { it.copy(editSplitNameDraft = name) }
+    }
+
+    fun toggleEditSplitDay(dayIndex: Int) {
+        localState.update {
+            it.copy(editSplitDaysMask = WeekdaySchedule.toggleDayBit(it.editSplitDaysMask, dayIndex))
+        }
+    }
+
+    fun submitEditSplit() {
+        val splitId = localState.value.editingSplitId ?: return
+        val name = localState.value.editSplitNameDraft.trim()
+        val mask = localState.value.editSplitDaysMask
+        if (name.isEmpty()) return
+        localState.update {
+            it.copy(
+                editingSplitId = null,
+                editSplitNameDraft = "",
+                editSplitDaysMask = 0,
+            )
+        }
+        viewModelScope.launch {
+            repository.renameWorkoutSplit(splitId = splitId, newName = name)
+            repository.updateSplitSchedule(splitId = splitId, newDaysMask = mask)
+        }
+    }
+
     fun openPlanDialog() {
         localState.update { it.copy(isPlanDialogOpen = true) }
     }
@@ -239,6 +313,9 @@ class FitnessViewModel(
         if (uiState.value.splits.size <= 1) {
             _feedbackEvents.tryEmit(FitnessFeedbackEvent.CannotDeleteLastSplit)
             return
+        }
+        if (localState.value.editingSplitId == splitId) {
+            closeEditSplitDialog()
         }
         viewModelScope.launch {
             val deletedName = repository.deleteWorkoutSplit(splitId)
@@ -260,9 +337,24 @@ class FitnessViewModel(
         }
     }
 
+    fun openEditExerciseModal(exercise: WorkoutExerciseUi) {
+        localState.update {
+            it.copy(
+                addExerciseModal = AddExerciseModalState(
+                    isOpen = true,
+                    editingExerciseId = exercise.id,
+                    name = exercise.name,
+                    sets = exercise.sets.toString(),
+                    reps = exercise.reps.toString(),
+                    targetWeight = exercise.targetWeight,
+                ),
+            )
+        }
+    }
+
     fun closeAddExerciseModal() {
         localState.update {
-            it.copy(addExerciseModal = it.addExerciseModal.copy(isOpen = false))
+            it.copy(addExerciseModal = AddExerciseModalState(isOpen = false))
         }
     }
 
@@ -292,17 +384,29 @@ class FitnessViewModel(
         val name = modal.name.trim()
         val sets = modal.sets.toIntOrNull() ?: 0
         val reps = modal.reps.toIntOrNull() ?: 0
-        if (splitId <= 0 || name.isEmpty() || sets <= 0 || reps <= 0) return
+        if (name.isEmpty() || sets <= 0 || reps <= 0) return
+        val editingId = modal.editingExerciseId
+        if (editingId == null && splitId <= 0) return
 
         localState.update { it.copy(addExerciseModal = AddExerciseModalState(isOpen = false)) }
         viewModelScope.launch {
-            repository.addExercise(
-                splitId = splitId,
-                name = name,
-                sets = sets,
-                reps = reps,
-                targetWeight = modal.targetWeight,
-            )
+            if (editingId != null) {
+                repository.updateWorkoutExercise(
+                    exerciseId = editingId,
+                    name = name,
+                    sets = sets,
+                    reps = reps,
+                    targetWeight = modal.targetWeight,
+                )
+            } else {
+                repository.addExercise(
+                    splitId = splitId,
+                    name = name,
+                    sets = sets,
+                    reps = reps,
+                    targetWeight = modal.targetWeight,
+                )
+            }
         }
     }
 
@@ -331,6 +435,19 @@ class FitnessViewModel(
     }
 
     // Sleep Telemetry
+    fun selectSleepDate(dateKey: String) {
+        val existingHours = uiState.value.sleepLast7Days
+            .firstOrNull { it.dateKey == dateKey }
+            ?.hours
+            ?.takeIf { it > 0f }
+        localState.update {
+            it.copy(
+                selectedSleepDateKey = dateKey,
+                sleepDraftHours = existingHours ?: 7.5f,
+            )
+        }
+    }
+
     fun stepSleepHours(delta: Float) {
         val current = uiState.value.sleepDraftHours
         val stepped = ((current + delta) * 2f).roundToInt() / 2f
@@ -344,9 +461,9 @@ class FitnessViewModel(
     fun saveTodaySleep() {
         val hours = uiState.value.sleepDraftHours
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val todayKey = keyFmt.format(Date())
+        val targetDateKey = uiState.value.selectedSleepDateKey.ifBlank { keyFmt.format(Date()) }
         viewModelScope.launch {
-            repository.upsertSleepLog(dateKey = todayKey, hours = hours)
+            repository.upsertSleepLog(dateKey = targetDateKey, hours = hours)
             val label = String.format(Locale.US, "%.1fh", hours)
             _feedbackEvents.tryEmit(FitnessFeedbackEvent.SleepLogged(label))
         }

@@ -230,18 +230,40 @@ fun AcademicsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (segment == AcademicsSegment.STRICT_DEADLINES) {
-                        if (uiState.deadlines.isEmpty()) {
+                        if (uiState.deadlines.isNotEmpty()) {
+                            item(
+                                key = "deadline_filter_bar",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                DeadlineFilterBar(
+                                    selectedFilter = uiState.deadlineFilter,
+                                    totalCount = uiState.deadlines.size,
+                                    activeCount = uiState.deadlines.count { !it.isCompleted },
+                                    doneCount = uiState.deadlines.count { it.isCompleted },
+                                    onSelectFilter = viewModel::selectDeadlineFilter,
+                                )
+                            }
+                        }
+
+                        val displayedDeadlines = uiState.filteredDeadlines
+                        if (displayedDeadlines.isEmpty()) {
                             item(
                                 key = "empty_deadlines",
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
+                                val emptyRes = when {
+                                    uiState.deadlines.isEmpty() -> R.string.empty_deadlines_message
+                                    uiState.deadlineFilter == DeadlineFilter.DONE -> R.string.empty_deadlines_done_message
+                                    uiState.deadlineFilter == DeadlineFilter.ACTIVE -> R.string.empty_deadlines_active_message
+                                    else -> R.string.empty_deadlines_message
+                                }
                                 AcademicsEmptyCard(
-                                    message = stringResource(R.string.empty_deadlines_message),
+                                    message = stringResource(emptyRes),
                                 )
                             }
                         } else {
                             items(
-                                items = uiState.deadlines,
+                                items = displayedDeadlines,
                                 key = { "deadline_${it.id}" },
                             ) { deadline ->
                                 StrictDeadlineCard(
@@ -252,6 +274,7 @@ fun AcademicsScreen(
                                             currentlyCompleted = deadline.isCompleted,
                                         )
                                     },
+                                    onLongClick = { viewModel.openEditDeadlineModal(deadline) },
                                     onDelete = { viewModel.deleteDeadline(deadline.id) },
                                     modifier = Modifier.animateItem(),
                                 )
@@ -277,6 +300,7 @@ fun AcademicsScreen(
                                     onIncrementModule = { viewModel.incrementCourseModule(course.id) },
                                     onDecrementModule = { viewModel.decrementCourseModule(course.id) },
                                     onGraduate = { viewModel.graduateCourse(course.id) },
+                                    onLongClick = { viewModel.openEditCourseModal(course) },
                                     onDelete = { viewModel.deleteCourse(course.id) },
                                     modifier = Modifier.animateItem(),
                                 )
@@ -365,6 +389,8 @@ private fun AcademicsSummaryStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (uiState.selectedSegment == AcademicsSegment.STRICT_DEADLINES) {
+            val totalCount = uiState.deadlines.size
+            val doneCount = uiState.deadlines.count { it.isCompleted }
             val activeItems = uiState.deadlines.filter { !it.isCompleted }
             val alertCount = activeItems.count { it.urgency == DeadlineUrgency.CRITICAL_WARNING }
             val nextLabel = activeItems.firstOrNull()?.countdownLabel ?: noneText
@@ -375,9 +401,14 @@ private fun AcademicsSummaryStrip(
                 null -> TextTertiary
             }
             SummaryStatPill(
-                label = stringResource(R.string.academics_stat_active),
-                value = activeItems.size.toString(),
-                valueColor = AccentSky,
+                label = stringResource(R.string.academics_stat_total),
+                value = totalCount.toString(),
+                valueColor = TextPrimary,
+            )
+            SummaryStatPill(
+                label = stringResource(R.string.academics_stat_done),
+                value = doneCount.toString(),
+                valueColor = AccentEmerald,
             )
             SummaryStatPill(
                 label = stringResource(R.string.academics_stat_alerts),
@@ -542,6 +573,83 @@ private fun AcademicsEmptyCard(message: String) {
             style = MaterialTheme.typography.bodySmall,
             color = TextTertiary,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun DeadlineFilterBar(
+    selectedFilter: DeadlineFilter,
+    totalCount: Int,
+    activeCount: Int,
+    doneCount: Int,
+    onSelectFilter: (DeadlineFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("deadline_filter_bar"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DeadlineFilterChip(
+            label = "${stringResource(R.string.deadline_filter_all)} ($totalCount)",
+            selected = selectedFilter == DeadlineFilter.ALL,
+            onClick = { onSelectFilter(DeadlineFilter.ALL) },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("deadline_filter_all"),
+        )
+        DeadlineFilterChip(
+            label = "${stringResource(R.string.deadline_filter_active)} ($activeCount)",
+            selected = selectedFilter == DeadlineFilter.ACTIVE,
+            onClick = { onSelectFilter(DeadlineFilter.ACTIVE) },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("deadline_filter_active"),
+        )
+        DeadlineFilterChip(
+            label = "${stringResource(R.string.deadline_filter_done)} ($doneCount)",
+            selected = selectedFilter == DeadlineFilter.DONE,
+            onClick = { onSelectFilter(DeadlineFilter.DONE) },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("deadline_filter_done"),
+        )
+    }
+}
+
+@Composable
+private fun DeadlineFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = if (selected) AccentIndigoMuted else ElevatedSurface
+    val borderColor = if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline
+    val textColor = if (selected) AccentIndigoLight else TextSecondary
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+            color = textColor,
+            maxLines = 1,
         )
     }
 }

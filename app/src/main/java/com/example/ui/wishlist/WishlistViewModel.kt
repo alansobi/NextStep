@@ -89,9 +89,24 @@ class WishlistViewModel(
         }
     }
 
+    fun openEditWishlistModal(item: WishlistItemUi) {
+        localState.update {
+            it.copy(
+                addWishlistModal = AddWishlistModalState(
+                    isOpen = true,
+                    editingItemId = item.id,
+                    title = item.title,
+                    category = item.category,
+                    linkUrl = item.linkUrl,
+                    notes = item.notes,
+                ),
+            )
+        }
+    }
+
     fun closeAddWishlistModal() {
         localState.update {
-            it.copy(addWishlistModal = it.addWishlistModal.copy(isOpen = false))
+            it.copy(addWishlistModal = AddWishlistModalState(isOpen = false))
         }
     }
 
@@ -123,14 +138,25 @@ class WishlistViewModel(
         val modal = localState.value.addWishlistModal
         val title = modal.title.trim()
         if (title.isEmpty()) return
+        val editingId = modal.editingItemId
         localState.update { it.copy(addWishlistModal = AddWishlistModalState(isOpen = false)) }
         viewModelScope.launch {
-            repository.addWishlistItem(
-                title = title,
-                category = modal.category,
-                notes = modal.notes,
-                linkUrl = modal.linkUrl,
-            )
+            if (editingId != null) {
+                repository.updateWishlistItem(
+                    id = editingId,
+                    title = title,
+                    category = modal.category,
+                    notes = modal.notes,
+                    linkUrl = modal.linkUrl,
+                )
+            } else {
+                repository.addWishlistItem(
+                    title = title,
+                    category = modal.category,
+                    notes = modal.notes,
+                    linkUrl = modal.linkUrl,
+                )
+            }
         }
     }
 

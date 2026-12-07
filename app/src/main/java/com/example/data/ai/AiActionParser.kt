@@ -3,6 +3,7 @@ package com.example.data.ai
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.TrophyCategory
 import com.example.data.local.WishlistCategory
+import com.example.util.AcademicFormatters
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -144,7 +145,7 @@ object AiActionParser {
                 if (title.isEmpty()) null else AiActionCommand.AddDeadline(
                     title = title,
                     category = parseDeadlineCategory(obj.optString("category")) ?: DeadlineCategory.ASSIGNMENT,
-                    courseCode = obj.optString("course_code")?.trim().orEmpty(),
+                    courseCode = AcademicFormatters.sanitizeCourseTag(obj.optString("course_code")),
                     dueAt = obj.optString("due_at") ?: obj.optString("due_date") ?: obj.optString("date"),
                     alertDays = (obj.optInt("alert_days") ?: 3).coerceIn(1, 30),
                 )
@@ -155,7 +156,11 @@ object AiActionParser {
                 targetTitle = obj.optString("target_title") ?: obj.optString("old_title"),
                 newTitle = obj.optString("title") ?: obj.optString("new_title"),
                 category = parseDeadlineCategory(obj.optString("category")),
-                courseCode = obj.optString("course_code"),
+                courseCode = if (obj.containsKey("course_code")) {
+                    AcademicFormatters.sanitizeCourseTag(obj.optString("course_code"))
+                } else {
+                    null
+                },
                 dueAt = obj.optString("due_at") ?: obj.optString("due_date") ?: obj.optString("date"),
                 alertDays = obj.optInt("alert_days"),
             )

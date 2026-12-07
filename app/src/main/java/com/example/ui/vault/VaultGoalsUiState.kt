@@ -6,6 +6,7 @@ data class TrophyUi(
     val id: Int,
     val title: String,
     val category: TrophyCategory,
+    val completedAtEpochMs: Long,
     val completedDateLabel: String,
     val takeawayNotes: String,
     val isAutomated: Boolean,
@@ -13,6 +14,7 @@ data class TrophyUi(
 
 data class AddMilestoneModalState(
     val isOpen: Boolean = false,
+    val editingTrophyId: Int? = null,
     val title: String = "",
     val category: TrophyCategory = TrophyCategory.ACADEMIC_PROJECT,
     val completedAtEpochMs: Long = System.currentTimeMillis(),

@@ -76,6 +76,7 @@ fun AddMilestoneSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDatePicker by remember { mutableStateOf(false) }
+    val isEditing = modalState.editingTrophyId != null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -94,7 +95,9 @@ fun AddMilestoneSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.modal_log_milestone_title),
+                text = stringResource(
+                    if (isEditing) R.string.modal_edit_milestone_title else R.string.modal_log_milestone_title,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -201,7 +204,11 @@ fun AddMilestoneSheet(
                     .heightIn(min = 48.dp)
                     .testTag("modal_save_milestone_button"),
             ) {
-                Text(stringResource(R.string.action_save_milestone))
+                Text(
+                    text = stringResource(
+                        if (isEditing) R.string.action_save_changes else R.string.action_save_milestone,
+                    ),
+                )
             }
         }
     }

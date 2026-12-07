@@ -1,7 +1,10 @@
 package com.example.ui.academics
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +27,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -57,17 +63,22 @@ import com.example.ui.theme.TabularMicroTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
+import com.example.util.AcademicFormatters
 import com.example.util.DeadlineUrgency
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StrictDeadlineCard(
     item: StrictDeadlineUi,
     onToggleComplete: () -> Unit,
+    onLongClick: () -> Unit = {},
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isChecked = item.isCompleted
     val cardShape = RoundedCornerShape(14.dp)
+    val haptics = LocalHapticFeedback.current
+    val cardInteraction = remember { MutableInteractionSource() }
 
     val categoryColor = when (item.category) {
         DeadlineCategory.EXAM -> AccentIndigoLight
@@ -119,6 +130,15 @@ fun StrictDeadlineCard(
             .clip(cardShape)
             .background(ElevatedSurface)
             .border(1.dp, borderColor, cardShape)
+            .combinedClickable(
+                interactionSource = cardInteraction,
+                indication = null,
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            )
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp)
             .testTag("deadline_card_${item.id}"),
     ) {
@@ -158,7 +178,8 @@ fun StrictDeadlineCard(
                     )
                 }
 
-                if (item.courseCode.isNotBlank()) {
+                val cleanTag = AcademicFormatters.sanitizeCourseTag(item.courseCode)
+                if (cleanTag.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -167,7 +188,7 @@ fun StrictDeadlineCard(
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = item.courseCode,
+                            text = cleanTag,
                             style = TabularMicroTextStyle.copy(fontSize = 10.sp),
                             color = AccentIndigoLight,
                             maxLines = 1,

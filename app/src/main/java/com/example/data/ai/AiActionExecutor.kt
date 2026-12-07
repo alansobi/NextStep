@@ -9,6 +9,7 @@ import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
 import com.example.data.repository.NextStepRepository
+import com.example.util.AcademicFormatters
 import com.example.util.WeekdaySchedule
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
@@ -74,6 +75,9 @@ class AiActionExecutor(
                         else -> null
                     }
                     if (targetSlots != null) {
+                        if (!repository.preferences.first().isWaterTrackerEnabled) {
+                            repository.setWaterTrackerEnabled(true)
+                        }
                         repository.setWaterSlots(todayKey, targetSlots)
                         val litersText = String.format(Locale.US, "%.1f", targetSlots * 0.5f)
                         applied.add("Water set to $litersText L")
@@ -82,6 +86,9 @@ class AiActionExecutor(
 
                 is AiActionCommand.AddWater -> {
                     val todayKey = WeekdaySchedule.todayDateKey()
+                    if (!repository.preferences.first().isWaterTrackerEnabled) {
+                        repository.setWaterTrackerEnabled(true)
+                    }
                     val currentMask = repository.getWaterLogOnce(todayKey)?.checkedMask ?: 0
                     val currentSlots = (0 until 6).count { idx -> (currentMask and (1 shl idx)) != 0 }
                     val deltaSlots = when {
@@ -112,7 +119,8 @@ class AiActionExecutor(
                     if (existing != null) {
                         val updatedTitle = action.newTitle?.trim()?.takeIf { it.isNotEmpty() } ?: existing.title
                         val updatedCategory = action.category ?: com.example.data.local.DeadlineCategory.fromStorage(existing.category)
-                        val updatedCode = action.courseCode?.trim() ?: existing.courseCode
+                        val updatedCode = action.courseCode?.let { AcademicFormatters.sanitizeCourseTag(it) }
+                            ?: AcademicFormatters.sanitizeCourseTag(existing.courseCode)
                         val updatedDue = action.dueAt?.let { parseDueDateTimeMs(it) } ?: existing.dueAtEpochMs
                         val updatedAlert = action.alertDays?.coerceIn(1, 30) ?: existing.alertLeadTimeDays
                         repository.updateDeadline(
