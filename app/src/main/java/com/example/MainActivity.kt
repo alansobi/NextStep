@@ -56,6 +56,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.backup.LocalBackupStorage
+import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.NextStepDatabase
 import com.example.data.local.RecycleItemType
@@ -74,10 +75,13 @@ import com.example.ui.navigation.AcademicsRoute
 import com.example.ui.navigation.AiRoute
 import com.example.ui.navigation.FitnessRoute
 import com.example.ui.navigation.NextStepTab
+import com.example.ui.navigation.PrivacyPolicyRoute
 import com.example.ui.navigation.RecycleBinRoute
 import com.example.ui.navigation.TodayRoute
 import com.example.ui.navigation.VaultGoalsRoute
 import com.example.ui.navigation.WishlistRoute
+import com.example.ui.privacy.PrivacyPolicyGateScreen
+import com.example.ui.privacy.PrivacyPolicyScreen
 import com.example.ui.recycle.RecycleBinScreen
 import com.example.ui.recycle.RecycleBinViewModel
 import com.example.ui.theme.NextStepTheme
@@ -92,6 +96,7 @@ import com.example.ui.wishlist.WishlistViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -175,18 +180,23 @@ fun NextStepApp(
 ) {
     val rootStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
     var loadedRepository by remember { mutableStateOf<NextStepRepository?>(null) }
+    var initialPrefs by remember { mutableStateOf<AppPreferencesSnapshot?>(null) }
     var isShellMounted by rememberSaveable { mutableStateOf(false) }
+    var wasDataJustErased by rememberSaveable { mutableStateOf(false) }
 
     var pendingFitnessSubTab by remember { mutableStateOf<FitnessSubTab?>(null) }
     var pendingAcademicsSegment by remember { mutableStateOf<AcademicsSegment?>(null) }
+    val appScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        val resolved = withContext(Dispatchers.IO) {
+        val (resolvedRepo, resolvedPrefs) = withContext(Dispatchers.IO) {
             val repo = repositoryProvider()
             repo.ensureSeededDefaults()
-            repo
+            val prefs = repo.preferences.first()
+            repo to prefs
         }
-        loadedRepository = resolved
+        loadedRepository = resolvedRepo
+        initialPrefs = resolvedPrefs
         isShellMounted = true
     }
 
@@ -197,8 +207,24 @@ fun NextStepApp(
     ) {
         val useNavigationRail = maxWidth >= 600.dp
         val activeRepository = loadedRepository
+        val resolvedInitialPrefs = initialPrefs
 
-        if (isShellMounted && activeRepository != null) {
+        if (isShellMounted && activeRepository != null && resolvedInitialPrefs != null) {
+            val prefsSnapshot by activeRepository.preferences.collectAsStateWithLifecycle(
+                initialValue = resolvedInitialPrefs,
+            )
+
+            if (!prefsSnapshot.hasAcceptedPrivacyPolicy) {
+                PrivacyPolicyGateScreen(
+                    wasDataJustErased = wasDataJustErased,
+                    onAgreeAndContinue = {
+                        wasDataJustErased = false
+                        appScope.launch {
+                            activeRepository.acceptPrivacyPolicy()
+                        }
+                    },
+                )
+            } else {
             val navController = rememberNavController()
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentDestination = backStackEntry?.destination
@@ -220,6 +246,9 @@ fun NextStepApp(
                 if (navController.currentDestination?.hasRoute<RecycleBinRoute>() == true) {
                     navController.popBackStack(RecycleBinRoute, inclusive = true)
                 }
+                if (navController.currentDestination?.hasRoute<PrivacyPolicyRoute>() == true) {
+                    navController.popBackStack(PrivacyPolicyRoute, inclusive = true)
+                }
             }
 
             val navigateToTab: (NextStepTab) -> Unit = { tab ->
@@ -236,6 +265,9 @@ fun NextStepApp(
             val openRecycleBin: () -> Unit = {
                 if (navController.currentDestination?.hasRoute<WishlistRoute>() == true) {
                     navController.popBackStack(WishlistRoute, inclusive = true)
+                }
+                if (navController.currentDestination?.hasRoute<PrivacyPolicyRoute>() == true) {
+                    navController.popBackStack(PrivacyPolicyRoute, inclusive = true)
                 }
                 navController.navigate(RecycleBinRoute) {
                     launchSingleTop = true
@@ -338,6 +370,14 @@ fun NextStepApp(
                                     } finally {
                                         if (!launched) isLaunchingBackupPicker = false
                                     }
+                                }
+                            }
+                        },
+                        onOpenPrivacyPolicy = {
+                            drawerScope.launch {
+                                drawerState.close()
+                                navController.navigate(PrivacyPolicyRoute) {
+                                    launchSingleTop = true
                                 }
                             }
                         },
@@ -561,9 +601,31 @@ fun NextStepApp(
                                     },
                                 )
                             }
+                            composable<PrivacyPolicyRoute> {
+                                val savedKeyCount = prefsSnapshot.providerApiKeys.values.count { it.isNotBlank() }
+                                PrivacyPolicyScreen(
+                                    contentPadding = innerPadding,
+                                    savedApiKeyCount = savedKeyCount,
+                                    onBack = { navController.popBackStack() },
+                                    onClearSavedApiKeys = {
+                                        appScope.launch {
+                                            activeRepository.clearSavedApiKeys()
+                                        }
+                                    },
+                                    onEraseAllLocalData = {
+                                        appScope.launch {
+                                            activeRepository.eraseAllLocalData()
+                                            pendingFitnessSubTab = null
+                                            pendingAcademicsSegment = null
+                                            wasDataJustErased = true
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
+            }
             }
             }
         }

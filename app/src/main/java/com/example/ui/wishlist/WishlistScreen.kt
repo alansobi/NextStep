@@ -49,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import com.example.R
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentIndigo
@@ -62,6 +61,7 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.TabularMetricTextStyle
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextTertiary
+import kotlinx.coroutines.launch
 
 @Composable
 fun WishlistScreen(
@@ -82,14 +82,14 @@ fun WishlistScreen(
     LaunchedEffect(viewModel) {
         viewModel.feedbackEvents.collect { event ->
             val (msg, actionLabel) = when (event) {
-                is WishlistFeedbackEvent.BookPromoted ->
-                    context.getString(R.string.feedback_promoted_book, event.title) to
+                is WishlistFeedbackEvent.PromotedToToday ->
+                    context.getString(R.string.feedback_promoted_today, event.title) to
                         context.getString(R.string.action_open)
-                is WishlistFeedbackEvent.YouTubePromoted ->
-                    context.getString(R.string.feedback_promoted_youtube, event.title) to
+                is WishlistFeedbackEvent.PromotedToCourse ->
+                    context.getString(R.string.feedback_promoted_course, event.title) to
                         context.getString(R.string.action_open)
-                is WishlistFeedbackEvent.ProjectPromoted ->
-                    context.getString(R.string.feedback_promoted_project, event.title) to
+                is WishlistFeedbackEvent.PromotedToDeadline ->
+                    context.getString(R.string.feedback_promoted_deadline, event.title) to
                         context.getString(R.string.action_open)
                 is WishlistFeedbackEvent.ItemMovedToBin ->
                     context.getString(R.string.feedback_moved_to_bin, event.title) to
@@ -102,9 +102,9 @@ fun WishlistScreen(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 when (event) {
-                    is WishlistFeedbackEvent.BookPromoted -> onOpenToday()
-                    is WishlistFeedbackEvent.YouTubePromoted -> onOpenAcademicsVelocity()
-                    is WishlistFeedbackEvent.ProjectPromoted -> onOpenAcademicsDeadlines()
+                    is WishlistFeedbackEvent.PromotedToToday -> onOpenToday()
+                    is WishlistFeedbackEvent.PromotedToCourse -> onOpenAcademicsVelocity()
+                    is WishlistFeedbackEvent.PromotedToDeadline -> onOpenAcademicsDeadlines()
                     is WishlistFeedbackEvent.ItemMovedToBin -> onOpenRecycleBin()
                 }
             }
@@ -201,10 +201,13 @@ fun WishlistScreen(
 
             WishlistSection(
                 items = uiState.wishlistItems,
+                availableTags = uiState.availableTags,
                 activeFilter = uiState.wishlistFilter,
                 isTabletWidth = isTabletWidth,
                 horizontalPad = horizontalPad,
                 onSelectFilter = viewModel::selectWishlistFilter,
+                onOpenAddTag = viewModel::openAddTagDialog,
+                onRequestDeleteTag = viewModel::requestDeleteTag,
                 onOpenLink = { rawUrl ->
                     val trimmed = rawUrl.trim()
                     if (trimmed.isEmpty()) return@WishlistSection
@@ -267,8 +270,13 @@ fun WishlistScreen(
     if (uiState.addWishlistModal.isOpen) {
         AddWishlistItemSheet(
             modalState = uiState.addWishlistModal,
+            availableTags = uiState.availableTags,
             onTitleChange = viewModel::updateWishlistTitle,
-            onCategoryChange = viewModel::updateWishlistCategory,
+            onSelectTag = viewModel::selectWishlistModalTag,
+            onToggleInlineAddTag = viewModel::toggleInlineAddTag,
+            onInlineTagDraftChange = viewModel::updateInlineTagDraft,
+            onSubmitInlineTag = viewModel::submitInlineTag,
+            onRequestDeleteTag = viewModel::requestDeleteTag,
             onLinkUrlChange = viewModel::updateWishlistLinkUrl,
             onNotesChange = viewModel::updateWishlistNotes,
             onDismiss = viewModel::closeAddWishlistModal,
@@ -276,25 +284,52 @@ fun WishlistScreen(
         )
     }
 
-    if (uiState.promoteYouTubeModal.isOpen) {
-        PromoteYouTubeSheet(
-            modalState = uiState.promoteYouTubeModal,
-            onModulesChange = viewModel::updatePromoteYouTubeModules,
-            onHoursChange = viewModel::updatePromoteYouTubeHours,
-            onDismiss = viewModel::closePromoteYouTubeModal,
-            onSubmit = viewModel::submitPromoteYouTube,
+    if (uiState.addTagDialog.isOpen) {
+        AddWishlistTagDialog(
+            dialogState = uiState.addTagDialog,
+            onTagNameChange = viewModel::updateNewTagName,
+            onDismiss = viewModel::closeAddTagDialog,
+            onConfirm = viewModel::submitNewTag,
         )
     }
 
-    if (uiState.promoteProjectModal.isOpen) {
-        PromoteProjectSheet(
-            modalState = uiState.promoteProjectModal,
-            onQuickOffsetDays = viewModel::applyPromoteProjectOffsetDays,
-            onDateSelected = viewModel::updatePromoteProjectDateMillis,
-            onTimeSelected = viewModel::updatePromoteProjectTime,
-            onLeadDaysChange = viewModel::updatePromoteProjectLeadDays,
-            onDismiss = viewModel::closePromoteProjectModal,
-            onSubmit = viewModel::submitPromoteProject,
+    uiState.tagToDelete?.let { tag ->
+        RemoveWishlistTagDialog(
+            tagName = tag,
+            onDismiss = viewModel::dismissDeleteTagDialog,
+            onConfirm = viewModel::confirmDeleteTag,
+        )
+    }
+
+    uiState.promoteChooserItem?.let { item ->
+        PromoteDestinationSheet(
+            item = item,
+            onPromoteToToday = viewModel::promoteChooserToToday,
+            onPromoteToCourse = viewModel::promoteChooserToCourse,
+            onPromoteToDeadline = viewModel::promoteChooserToDeadline,
+            onDismiss = viewModel::dismissPromoteChooser,
+        )
+    }
+
+    if (uiState.promoteCourseModal.isOpen) {
+        PromoteCourseSheet(
+            modalState = uiState.promoteCourseModal,
+            onModulesChange = viewModel::updatePromoteCourseModules,
+            onHoursChange = viewModel::updatePromoteCourseHours,
+            onDismiss = viewModel::closePromoteCourseModal,
+            onSubmit = viewModel::submitPromoteCourse,
+        )
+    }
+
+    if (uiState.promoteDeadlineModal.isOpen) {
+        PromoteDeadlineSheet(
+            modalState = uiState.promoteDeadlineModal,
+            onQuickOffsetDays = viewModel::applyPromoteDeadlineOffsetDays,
+            onDateSelected = viewModel::updatePromoteDeadlineDateMillis,
+            onTimeSelected = viewModel::updatePromoteDeadlineTime,
+            onLeadDaysChange = viewModel::updatePromoteDeadlineLeadDays,
+            onDismiss = viewModel::closePromoteDeadlineModal,
+            onSubmit = viewModel::submitPromoteDeadline,
         )
     }
 }
@@ -326,13 +361,13 @@ private fun WishlistSummaryStrip(
             valueColor = AccentIndigoLight,
         )
         WishlistStatCell(
-            label = stringResource(R.string.vault_stat_books),
-            value = uiState.wishlistBooksCount.toString(),
+            label = stringResource(R.string.vault_stat_tagged),
+            value = uiState.taggedCount.toString(),
             valueColor = AccentSky,
         )
         WishlistStatCell(
-            label = stringResource(R.string.vault_stat_courses_projects),
-            value = uiState.wishlistBuildAndCourseCount.toString(),
+            label = stringResource(R.string.vault_stat_tags),
+            value = uiState.tagCount.toString(),
             valueColor = AccentAmber,
         )
     }

@@ -335,6 +335,9 @@ interface NextStepDao {
     @Query("DELETE FROM wishlist_items WHERE id = :id")
     suspend fun deleteWishlistItemById(id: Int)
 
+    @Query("UPDATE wishlist_items SET category = '' WHERE LOWER(category) = LOWER(:tag)")
+    suspend fun clearWishlistTag(tag: String)
+
     // Recycle Bin (7-day recoverable archive)
     @Query("SELECT * FROM recycle_bin_items ORDER BY deletedAtEpochMs DESC, id DESC")
     fun observeRecycleBinItems(): Flow<List<RecycleBinEntity>>
@@ -421,5 +424,19 @@ interface NextStepDao {
         if (trophies.isNotEmpty()) insertTrophies(trophies)
         if (wishlistItems.isNotEmpty()) insertWishlistItems(wishlistItems)
         if (recycleBinItems.isNotEmpty()) insertRecycleBinItems(recycleBinItems)
+    }
+
+    @Transaction
+    suspend fun clearAllTables() {
+        clearAllDailyTasks()
+        clearAllWaterLogs()
+        clearAllDeadlines()
+        clearAllSelfPacedCourses()
+        clearAllWorkoutSplits()
+        clearAllWorkoutExercises()
+        clearAllSleepLogs()
+        clearAllTrophies()
+        clearAllWishlistItems()
+        emptyRecycleBin()
     }
 }

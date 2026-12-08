@@ -19,7 +19,7 @@ import com.example.data.local.TrophyCategory
 import com.example.data.local.TrophyEntity
 import com.example.data.local.TrophyRecyclePayload
 import com.example.data.local.WaterLogEntity
-import com.example.data.local.WishlistCategory
+import com.example.data.local.LEGACY_PREBUILT_WISHLIST_TAGS
 import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WishlistItemRecyclePayload
 import com.example.data.local.WorkoutExerciseEntity
@@ -93,6 +93,7 @@ class NextStepRepository(
         if (defaultsInitialized) return
         seedMutex.withLock {
             if (defaultsInitialized) return@withLock
+            preferencesStore.migrateLegacyApiKeysIfNeeded()
             val snapshot = preferencesStore.snapshot.first()
             dao.purgeExpiredRecycleBinItems(System.currentTimeMillis())
 
@@ -101,8 +102,27 @@ class NextStepRepository(
                 preferencesStore.markTestDataPurged()
             }
 
+            if (!snapshot.hasClearedPrebuiltWishlistTags) {
+                clearPrebuiltWishlistTagsOnce()
+                preferencesStore.markPrebuiltWishlistTagsCleared()
+            }
+
             syncTodayScheduledSplitInternal(forceSelectToday = false)
             defaultsInitialized = true
+        }
+    }
+
+    private suspend fun clearPrebuiltWishlistTagsOnce() {
+        dao.getAllWishlistItemsOnce().forEach { item ->
+            if (item.category in LEGACY_PREBUILT_WISHLIST_TAGS) {
+                dao.updateWishlistItem(
+                    id = item.id,
+                    title = item.title,
+                    category = "",
+                    notes = item.notes,
+                    linkUrl = item.linkUrl,
+                )
+            }
         }
     }
 
@@ -949,18 +969,35 @@ class NextStepRepository(
     suspend fun getAllTrophiesOnce(): List<TrophyEntity> = dao.getAllTrophiesOnce()
 
     // Wishlist & Promotion Pipelines
+    suspend fun addWishlistTag(rawTag: String): String {
+        return preferencesStore.addWishlistTag(rawTag)
+    }
+
+    suspend fun removeWishlistTag(tag: String) {
+        val clean = AcademicFormatters.sanitizeWishlistTag(tag)
+        if (clean.isEmpty()) return
+        preferencesStore.removeWishlistTag(clean)
+        dao.clearWishlistTag(clean)
+    }
+
     suspend fun addWishlistItem(
         title: String,
-        category: WishlistCategory,
-        notes: String,
+        tag: String = "",
+        notes: String = "",
         linkUrl: String = "",
     ) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
+        val cleanTag = AcademicFormatters.sanitizeWishlistTag(tag)
+        val storedTag = if (cleanTag.isNotEmpty()) {
+            preferencesStore.addWishlistTag(cleanTag)
+        } else {
+            ""
+        }
         dao.insertWishlistItem(
             WishlistItemEntity(
                 title = trimmed,
-                category = category.storageValue,
+                category = storedTag,
                 notes = notes.trim(),
                 linkUrl = linkUrl.trim(),
                 createdAtEpochMs = System.currentTimeMillis(),
@@ -971,16 +1008,22 @@ class NextStepRepository(
     suspend fun updateWishlistItem(
         id: Int,
         title: String,
-        category: WishlistCategory,
+        tag: String,
         notes: String,
         linkUrl: String,
     ) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
+        val cleanTag = AcademicFormatters.sanitizeWishlistTag(tag)
+        val storedTag = if (cleanTag.isNotEmpty()) {
+            preferencesStore.addWishlistTag(cleanTag)
+        } else {
+            ""
+        }
         dao.updateWishlistItem(
             id = id,
             title = trimmed,
-            category = category.storageValue,
+            category = storedTag,
             notes = notes.trim(),
             linkUrl = linkUrl.trim(),
         )
@@ -991,21 +1034,18 @@ class NextStepRepository(
     suspend fun deleteWishlistItem(id: Int) {
         val item = dao.getWishlistItemById(id) ?: return
         val nowMs = System.currentTimeMillis()
-        val catLabel = when (WishlistCategory.fromStorage(item.category)) {
-            WishlistCategory.BOOK -> "Book"
-            WishlistCategory.YOUTUBE_COURSE -> "YouTube Course"
-            WishlistCategory.BUILD_PROJECT -> "Build Project"
-        }
+        val cleanTag = AcademicFormatters.sanitizeWishlistTag(item.category)
+        val subtitle = if (cleanTag.isNotEmpty()) "Wishlist · $cleanTag" else "Wishlist"
         dao.insertRecycleBinItem(
             RecycleBinEntity(
                 itemType = RecycleItemType.WISHLIST_ITEM.storageValue,
                 sourceSection = RecycleItemType.WISHLIST_ITEM.section.storageValue,
                 title = item.title,
-                subtitle = "Wishlist · $catLabel",
+                subtitle = subtitle,
                 payloadJson = json.encodeToString(
                     WishlistItemRecyclePayload(
                         title = item.title,
-                        category = item.category,
+                        category = cleanTag,
                         notes = item.notes,
                         linkUrl = item.linkUrl,
                         createdAtEpochMs = item.createdAtEpochMs,
@@ -1018,12 +1058,11 @@ class NextStepRepository(
         dao.deleteWishlistItemById(id)
     }
 
-    suspend fun promoteBookWishlistItem(itemId: Int): String? {
+    suspend fun promoteWishlistItemToTask(itemId: Int): String? {
         val item = dao.getWishlistItemById(itemId) ?: return null
-        val taskTitle = "Read: ${item.title}"
         dao.insertDailyTask(
             DailyTaskEntity(
-                title = taskTitle,
+                title = item.title,
                 dueDateKey = WeekdaySchedule.todayDateKey(),
                 isCompleted = false,
             ),
@@ -1032,7 +1071,7 @@ class NextStepRepository(
         return item.title
     }
 
-    suspend fun promoteYouTubeWishlistItem(
+    suspend fun promoteWishlistItemToCourse(
         itemId: Int,
         totalModules: Int,
         initialHoursLogged: Double,
@@ -1053,17 +1092,18 @@ class NextStepRepository(
         return item.title
     }
 
-    suspend fun promoteBuildProjectWishlistItem(
+    suspend fun promoteWishlistItemToDeadline(
         itemId: Int,
         dueAtEpochMs: Long,
         alertLeadTimeDays: Int,
     ): String? {
         val item = dao.getWishlistItemById(itemId) ?: return null
+        val cleanTag = AcademicFormatters.sanitizeWishlistTag(item.category)
         dao.insertDeadline(
             DeadlineEntity(
                 title = item.title,
                 category = DeadlineCategory.ASSIGNMENT.storageValue,
-                courseCode = "Project",
+                courseCode = cleanTag,
                 dueAtEpochMs = dueAtEpochMs,
                 alertLeadTimeDays = alertLeadTimeDays.coerceIn(1, 30),
                 isCompleted = false,
@@ -1197,10 +1237,18 @@ class NextStepRepository(
 
             RecycleItemType.WISHLIST_ITEM -> {
                 val payload = json.decodeFromString<WishlistItemRecyclePayload>(item.payloadJson)
+                val cleanTag = AcademicFormatters.sanitizeWishlistTag(payload.category)
+                val currentTags = preferencesStore.snapshot.first().wishlistTags
+                val restoredTag = when {
+                    cleanTag.isEmpty() -> ""
+                    cleanTag in LEGACY_PREBUILT_WISHLIST_TAGS &&
+                        currentTags.none { it.equals(cleanTag, ignoreCase = true) } -> ""
+                    else -> preferencesStore.addWishlistTag(cleanTag)
+                }
                 dao.insertWishlistItem(
                     WishlistItemEntity(
                         title = payload.title,
-                        category = payload.category,
+                        category = restoredTag,
                         notes = payload.notes,
                         linkUrl = payload.linkUrl,
                         createdAtEpochMs = payload.createdAtEpochMs,
@@ -1430,7 +1478,7 @@ class NextStepRepository(
                 AiWishlistContext(
                     id = w.id,
                     title = w.title,
-                    category = WishlistCategory.fromStorage(w.category),
+                    tag = AcademicFormatters.sanitizeWishlistTag(w.category),
                     notes = w.notes,
                     linkUrl = w.linkUrl,
                 )
@@ -1489,6 +1537,7 @@ class NextStepRepository(
                 isDeadlineBannerCollapsed = prefs.isDeadlineBannerCollapsed,
                 isWaterTrackerEnabled = prefs.isWaterTrackerEnabled,
                 lastAutoScheduledDateKey = prefs.lastAutoScheduledDateKey,
+                wishlistTags = prefs.wishlistTags,
             ),
             dailyTasks = dao.getAllDailyTasksOnce().map { it.toBackup() },
             waterLogs = dao.getAllWaterLogsOnce().map { it.toBackup() },
@@ -1523,9 +1572,31 @@ class NextStepRepository(
             isDeadlineBannerCollapsed = normalized.preferences.isDeadlineBannerCollapsed,
             isWaterTrackerEnabled = normalized.preferences.isWaterTrackerEnabled,
             lastAutoScheduledDateKey = normalized.preferences.lastAutoScheduledDateKey,
+            wishlistTags = normalized.preferences.wishlistTags,
         )
         syncTodayScheduledSplitInternal(forceSelectToday = false)
         defaultsInitialized = true
         normalized.totalRecords
+    }
+
+    // Privacy Policy Consent, AI Disclosure Consent & Local Data Deletion
+    suspend fun acceptPrivacyPolicy() {
+        preferencesStore.acceptPrivacyPolicy()
+    }
+
+    suspend fun acceptAiDataDisclosure() {
+        preferencesStore.acceptAiDataDisclosure()
+    }
+
+    suspend fun clearSavedApiKeys() {
+        preferencesStore.clearAllApiKeys()
+    }
+
+    suspend fun eraseAllLocalData() = backupMutex.withLock {
+        seedMutex.withLock {
+            dao.clearAllTables()
+            preferencesStore.eraseAllLocalData()
+            defaultsInitialized = false
+        }
     }
 }

@@ -37,6 +37,9 @@ data object RecycleBinRoute
 @Serializable
 data object WishlistRoute
 
+@Serializable
+data object PrivacyPolicyRoute
+
 enum class NextStepTab(
     val route: Any,
     @StringRes val labelRes: Int,

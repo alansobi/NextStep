@@ -2,7 +2,6 @@ package com.example.data.ai
 
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.TrophyCategory
-import com.example.data.local.WishlistCategory
 import java.util.Locale
 
 data class AiTaskContext(
@@ -75,9 +74,9 @@ data class AiTrophyContext(
 data class AiWishlistContext(
     val id: Int = 0,
     val title: String,
-    val category: WishlistCategory,
-    val notes: String,
-    val linkUrl: String,
+    val tag: String = "",
+    val notes: String = "",
+    val linkUrl: String = "",
 )
 
 data class AiContextSnapshot(
@@ -194,8 +193,9 @@ data class AiContextSnapshot(
         }
         if (wishlistItems.isNotEmpty()) {
             val wlStr = wishlistItems.joinToString(";") { w ->
+                val tagPart = if (w.tag.isNotBlank()) "[${w.tag}]" else ""
                 val n = if (w.notes.isNotBlank()) "(${w.notes})" else ""
-                "${w.title}[${w.category.name}]$n"
+                "${w.title}$tagPart$n"
             }
             appendLine("WISHLIST:$wlStr")
         }

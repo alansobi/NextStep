@@ -10,7 +10,7 @@ import com.example.data.local.SleepLogEntity
 import com.example.data.local.TrophyCategory
 import com.example.data.local.TrophyEntity
 import com.example.data.local.WaterLogEntity
-import com.example.data.local.WishlistCategory
+import com.example.data.local.LEGACY_PREBUILT_WISHLIST_TAGS
 import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
@@ -18,6 +18,7 @@ import com.example.util.AcademicFormatters
 import com.example.util.WeekdaySchedule
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.Locale
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -34,6 +35,7 @@ data class BackupPreferencesPayload(
     val isDeadlineBannerCollapsed: Boolean = true,
     val isWaterTrackerEnabled: Boolean = false,
     val lastAutoScheduledDateKey: String = "",
+    val wishlistTags: List<String> = emptyList(),
 )
 
 @Serializable
@@ -449,13 +451,38 @@ object BackupCodec {
             setId = { item, id -> item.copy(id = id) },
         )
 
+        val cleanTags = mutableListOf<String>()
+        val seenTagsLower = HashSet<String>()
+        raw.preferences.wishlistTags.forEach { rawTag ->
+            val cleanTag = AcademicFormatters.sanitizeWishlistTag(rawTag)
+            if (cleanTag.isNotEmpty() && seenTagsLower.add(cleanTag.lowercase(Locale.US))) {
+                cleanTags.add(cleanTag)
+            }
+        }
+        val hasExplicitTagCatalog = raw.preferences.wishlistTags.isNotEmpty()
+
         val cleanWishlistItems = reassignUniquePositiveIds(
             items = raw.wishlistItems.mapNotNull { item ->
                 val title = item.title.trim()
                 if (title.isEmpty()) return@mapNotNull null
+                val sanitizedTag = AcademicFormatters.sanitizeWishlistTag(item.category)
+                val resolvedTag = when {
+                    sanitizedTag.isEmpty() -> ""
+                    !hasExplicitTagCatalog && sanitizedTag in LEGACY_PREBUILT_WISHLIST_TAGS -> ""
+                    else -> {
+                        val existing = cleanTags.firstOrNull { it.equals(sanitizedTag, ignoreCase = true) }
+                        if (existing != null) {
+                            existing
+                        } else {
+                            seenTagsLower.add(sanitizedTag.lowercase(Locale.US))
+                            cleanTags.add(sanitizedTag)
+                            sanitizedTag
+                        }
+                    }
+                }
                 item.copy(
                     title = title,
-                    category = WishlistCategory.fromStorage(item.category).storageValue,
+                    category = resolvedTag,
                     notes = item.notes.trim(),
                     linkUrl = item.linkUrl.trim(),
                     createdAtEpochMs = item.createdAtEpochMs.takeIf { it > 0L } ?: nowMs,
@@ -500,6 +527,7 @@ object BackupCodec {
                 isDeadlineBannerCollapsed = raw.preferences.isDeadlineBannerCollapsed,
                 isWaterTrackerEnabled = raw.preferences.isWaterTrackerEnabled,
                 lastAutoScheduledDateKey = raw.preferences.lastAutoScheduledDateKey.trim(),
+                wishlistTags = cleanTags,
             ),
             dailyTasks = cleanTasks,
             waterLogs = cleanWaterLogs,

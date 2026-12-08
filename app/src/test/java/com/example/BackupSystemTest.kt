@@ -236,4 +236,34 @@ class BackupSystemTest {
         assertEquals("", preview.archive.deadlines[1].courseCode)
         assertEquals("CS 301", preview.archive.deadlines[2].courseCode)
     }
+
+    @Test
+    fun `wishlist custom tags preserve cleanly while legacy prebuilt categories are stripped`() {
+        val nowMs = 1_700_000_000_000L
+        val legacyRaw = BackupArchiveV1.create(
+            exportedAtEpochMs = nowMs,
+            preferences = BackupPreferencesPayload(),
+            wishlistItems = listOf(
+                BackupWishlistItem(id = 1, title = "Legacy Book", category = "BOOK", notes = "", createdAtEpochMs = nowMs),
+                BackupWishlistItem(id = 2, title = "Custom Hardware", category = "Hardware", notes = "", createdAtEpochMs = nowMs),
+            ),
+        )
+        val legacyPreview = BackupCodec.decodeAndValidate(BackupCodec.encode(legacyRaw), nowMs = nowMs)
+        assertEquals("", legacyPreview.archive.wishlistItems[0].category)
+        assertEquals("Hardware", legacyPreview.archive.wishlistItems[1].category)
+        assertEquals(listOf("Hardware"), legacyPreview.archive.preferences.wishlistTags)
+
+        val customRaw = BackupArchiveV1.create(
+            exportedAtEpochMs = nowMs,
+            preferences = BackupPreferencesPayload(wishlistTags = listOf("Reading", "Systems")),
+            wishlistItems = listOf(
+                BackupWishlistItem(id = 1, title = "DDIA", category = "reading", notes = "", createdAtEpochMs = nowMs),
+                BackupWishlistItem(id = 2, title = "Untagged Idea", category = "", notes = "", createdAtEpochMs = nowMs),
+            ),
+        )
+        val customPreview = BackupCodec.decodeAndValidate(BackupCodec.encode(customRaw), nowMs = nowMs)
+        assertEquals(listOf("Reading", "Systems"), customPreview.archive.preferences.wishlistTags)
+        assertEquals("Reading", customPreview.archive.wishlistItems[0].category)
+        assertEquals("", customPreview.archive.wishlistItems[1].category)
+    }
 }

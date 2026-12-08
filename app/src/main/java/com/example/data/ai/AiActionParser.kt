@@ -2,7 +2,6 @@ package com.example.data.ai
 
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.TrophyCategory
-import com.example.data.local.WishlistCategory
 import com.example.util.AcademicFormatters
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -286,25 +285,34 @@ object AiActionParser {
                 val title = obj.optString("title")?.trim().orEmpty()
                 if (title.isEmpty()) null else AiActionCommand.AddWishlistItem(
                     title = title,
-                    category = parseWishlistCategory(obj.optString("category")) ?: WishlistCategory.BOOK,
+                    tag = AcademicFormatters.sanitizeWishlistTag(obj.optString("tag") ?: obj.optString("category")),
                     notes = obj.optString("notes")?.trim().orEmpty(),
                     linkUrl = obj.optString("link_url")?.trim().orEmpty(),
                 )
             }
 
-            "edit_wishlist_item", "edit_wishlist", "update_wishlist_item" -> AiActionCommand.EditWishlistItem(
-                id = obj.optInt("id"),
-                targetTitle = obj.optString("target_title") ?: obj.optString("old_title"),
-                newTitle = obj.optString("title") ?: obj.optString("new_title"),
-                category = parseWishlistCategory(obj.optString("category")),
-                notes = obj.optString("notes"),
-                linkUrl = obj.optString("link_url"),
-            )
+            "edit_wishlist_item", "edit_wishlist", "update_wishlist_item" -> {
+                val hasTagField = obj.containsKey("tag") || obj.containsKey("category")
+                val parsedTag = if (hasTagField) {
+                    AcademicFormatters.sanitizeWishlistTag(obj.optString("tag") ?: obj.optString("category"))
+                } else {
+                    null
+                }
+                AiActionCommand.EditWishlistItem(
+                    id = obj.optInt("id"),
+                    targetTitle = obj.optString("target_title") ?: obj.optString("old_title"),
+                    newTitle = obj.optString("title") ?: obj.optString("new_title"),
+                    tag = parsedTag,
+                    notes = obj.optString("notes"),
+                    linkUrl = obj.optString("link_url"),
+                )
+            }
 
             "promote_wishlist_item", "promote_wishlist" -> AiActionCommand.PromoteWishlistItem(
                 id = obj.optInt("id"),
                 title = obj.optString("title") ?: obj.optString("target_title"),
-                totalModules = (obj.optInt("total_modules") ?: 10).coerceIn(1, 999),
+                target = obj.optString("target"),
+                totalModules = obj.optInt("total_modules")?.coerceIn(1, 999),
                 dueAt = obj.optString("due_at") ?: obj.optString("due_date"),
                 alertDays = (obj.optInt("alert_days") ?: 3).coerceIn(1, 30),
             )
@@ -348,16 +356,6 @@ object AiActionParser {
             "EXAM" -> DeadlineCategory.EXAM
             "ASSIGNMENT", "PROJECT", "HOMEWORK" -> DeadlineCategory.ASSIGNMENT
             "CERTIFIED_COURSE", "COURSE" -> DeadlineCategory.CERTIFIED_COURSE
-            else -> null
-        }
-    }
-
-    private fun parseWishlistCategory(raw: String?): WishlistCategory? {
-        val clean = raw?.trim()?.uppercase(Locale.US)?.replace(' ', '_')?.replace('-', '_') ?: return null
-        return when (clean) {
-            "BOOK" -> WishlistCategory.BOOK
-            "YOUTUBE_COURSE", "YOUTUBE", "COURSE", "VIDEO" -> WishlistCategory.YOUTUBE_COURSE
-            "BUILD_PROJECT", "PROJECT", "BUILD" -> WishlistCategory.BUILD_PROJECT
             else -> null
         }
     }

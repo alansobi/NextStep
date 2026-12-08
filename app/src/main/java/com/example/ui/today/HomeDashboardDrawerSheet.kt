@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -90,6 +91,7 @@ fun HomeDashboardDrawerSheet(
     onToggleWaterTracker: (Boolean) -> Unit,
     onBackupExport: () -> Unit,
     onBackupImport: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isBackupBusy = backupOperation != BackupOperation.NONE
@@ -246,6 +248,31 @@ fun HomeDashboardDrawerSheet(
                 showSpinner = backupOperation == BackupOperation.IMPORTING,
                 onClick = onBackupImport,
                 testTag = "drawer_backup_import_button",
+            )
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = BorderHairline,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+
+            Text(
+                text = stringResource(R.string.drawer_section_legal),
+                style = TabularMicroTextStyle.copy(fontSize = 10.sp),
+                color = TextTertiary,
+            )
+
+            DrawerActionTile(
+                icon = Icons.Outlined.Policy,
+                title = stringResource(R.string.drawer_item_privacy_policy),
+                subtitle = stringResource(R.string.drawer_item_privacy_policy_hint),
+                badgeCount = 0,
+                badgeBgColor = Color.Transparent,
+                badgeTextColor = TextSecondary,
+                enabled = true,
+                showSpinner = false,
+                onClick = onOpenPrivacyPolicy,
+                testTag = "drawer_privacy_policy_button",
             )
         }
     }

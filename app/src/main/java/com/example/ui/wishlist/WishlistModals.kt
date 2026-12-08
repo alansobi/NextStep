@@ -1,15 +1,16 @@
 package com.example.ui.wishlist
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -50,15 +50,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.WishlistCategory
 import com.example.ui.theme.AccentIndigo
+import com.example.ui.theme.AccentIndigoLight
 import com.example.ui.theme.AccentIndigoMuted
+import com.example.ui.theme.AccentRose
 import com.example.ui.theme.BorderHairline
 import com.example.ui.theme.BorderStrong
 import com.example.ui.theme.ElevatedSurface
@@ -70,13 +73,19 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 import com.example.util.AcademicFormatters
 import java.util.Calendar
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AddWishlistItemSheet(
     modalState: AddWishlistModalState,
+    availableTags: List<String>,
     onTitleChange: (String) -> Unit,
-    onCategoryChange: (WishlistCategory) -> Unit,
+    onSelectTag: (String) -> Unit,
+    onToggleInlineAddTag: (Boolean) -> Unit,
+    onInlineTagDraftChange: (String) -> Unit,
+    onSubmitInlineTag: () -> Unit,
+    onRequestDeleteTag: (String) -> Unit,
     onLinkUrlChange: (String) -> Unit,
     onNotesChange: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -84,6 +93,7 @@ fun AddWishlistItemSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isEditing = modalState.editingItemId != null
+    val haptics = LocalHapticFeedback.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -125,7 +135,7 @@ fun AddWishlistItemSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = stringResource(R.string.field_category),
+                text = stringResource(R.string.wishlist_field_tag),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
             )
@@ -136,18 +146,92 @@ fun AddWishlistItemSheet(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                WishlistCategory.entries.forEach { category ->
-                    val labelRes = when (category) {
-                        WishlistCategory.BOOK -> R.string.wishlist_cat_book
-                        WishlistCategory.YOUTUBE_COURSE -> R.string.wishlist_cat_youtube
-                        WishlistCategory.BUILD_PROJECT -> R.string.wishlist_cat_project
+                WishlistModalChip(
+                    label = stringResource(R.string.wishlist_no_tag),
+                    selected = modalState.tag.isBlank(),
+                    onClick = { onSelectTag("") },
+                    modifier = Modifier.testTag("modal_wishlist_tag_none"),
+                )
+                availableTags.forEach { tag ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val selected = modalState.tag.equals(tag, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) AccentIndigoMuted else ObsidianBackground)
+                            .border(
+                                1.dp,
+                                if (selected) AccentIndigo.copy(alpha = 0.7f) else BorderHairline,
+                                RoundedCornerShape(8.dp),
+                            )
+                            .combinedClickable(
+                                interactionSource = interaction,
+                                indication = ripple(bounded = true, color = AccentIndigo),
+                                onClick = { onSelectTag(tag) },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onRequestDeleteTag(tag)
+                                },
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("modal_wishlist_tag_${tag.lowercase(Locale.US)}"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = tag,
+                            style = TabularMicroTextStyle.copy(fontSize = 12.sp),
+                            color = if (selected) TextPrimary else TextSecondary,
+                            maxLines = 1,
+                        )
                     }
-                    WishlistModalChip(
-                        label = stringResource(labelRes),
-                        selected = modalState.category == category,
-                        onClick = { onCategoryChange(category) },
+                }
+                WishlistModalChip(
+                    label = stringResource(R.string.wishlist_add_tag),
+                    selected = modalState.isAddingInlineTag,
+                    onClick = { onToggleInlineAddTag(!modalState.isAddingInlineTag) },
+                    modifier = Modifier.testTag("modal_wishlist_add_tag_chip"),
+                )
+            }
+
+            if (modalState.isAddingInlineTag) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = modalState.inlineTagDraft,
+                        onValueChange = onInlineTagDraftChange,
+                        label = { Text(stringResource(R.string.wishlist_field_tag_name)) },
+                        placeholder = { Text(stringResource(R.string.wishlist_placeholder_tag), color = TextTertiary) },
+                        singleLine = true,
+                        colors = wishlistFieldColors(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("modal_wishlist_inline_tag_input"),
                     )
+                    val canCreateTag = AcademicFormatters.sanitizeWishlistTag(modalState.inlineTagDraft).isNotEmpty()
+                    OutlinedButton(
+                        onClick = onSubmitInlineTag,
+                        enabled = canCreateTag,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (canCreateTag) AccentIndigo else BorderHairline),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (canCreateTag) AccentIndigoMuted else ObsidianBackground,
+                            contentColor = TextPrimary,
+                            disabledContainerColor = ObsidianBackground,
+                            disabledContentColor = TextTertiary,
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("modal_wishlist_inline_tag_save"),
+                    ) {
+                        Text(stringResource(R.string.action_save))
+                    }
                 }
             }
 
@@ -207,10 +291,203 @@ fun AddWishlistItemSheet(
     }
 }
 
+@Composable
+fun AddWishlistTagDialog(
+    dialogState: AddWishlistTagDialogState,
+    onTagNameChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val canCreate = AcademicFormatters.sanitizeWishlistTag(dialogState.tagName).isNotEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ElevatedSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextSecondary,
+        title = {
+            Text(
+                text = stringResource(R.string.wishlist_dialog_add_tag_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = dialogState.tagName,
+                onValueChange = onTagNameChange,
+                label = { Text(stringResource(R.string.wishlist_field_tag_name)) },
+                placeholder = { Text(stringResource(R.string.wishlist_placeholder_tag), color = TextTertiary) },
+                singleLine = true,
+                colors = wishlistFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dialog_add_wishlist_tag_input"),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = canCreate,
+                modifier = Modifier.testTag("dialog_add_wishlist_tag_confirm"),
+            ) {
+                Text(
+                    text = stringResource(R.string.wishlist_action_create_tag),
+                    color = if (canCreate) AccentIndigoLight else TextTertiary,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), color = TextSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+fun RemoveWishlistTagDialog(
+    tagName: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ElevatedSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextSecondary,
+        title = {
+            Text(
+                text = stringResource(R.string.wishlist_dialog_remove_tag_title, tagName),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.wishlist_dialog_remove_tag_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.testTag("dialog_remove_wishlist_tag_confirm"),
+            ) {
+                Text(stringResource(R.string.wishlist_action_remove_tag), color = AccentRose)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), color = TextSecondary)
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PromoteYouTubeSheet(
-    modalState: PromoteYouTubeModalState,
+fun PromoteDestinationSheet(
+    item: WishlistItemUi,
+    onPromoteToToday: () -> Unit,
+    onPromoteToCourse: () -> Unit,
+    onPromoteToDeadline: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = 560.dp,
+        containerColor = ElevatedSurface,
+        contentColor = TextPrimary,
+        scrimColor = Color.Black.copy(alpha = 0.72f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.modal_promote_choose_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+            )
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+            Text(
+                text = stringResource(R.string.modal_promote_choose_subtitle),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextTertiary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+
+            PromoteDestinationOptionCard(
+                title = stringResource(R.string.promote_target_today_title),
+                subtitle = stringResource(R.string.promote_target_today_hint),
+                onClick = onPromoteToToday,
+                modifier = Modifier.testTag("promote_choice_today"),
+            )
+            PromoteDestinationOptionCard(
+                title = stringResource(R.string.promote_target_velocity_title),
+                subtitle = stringResource(R.string.promote_target_velocity_hint),
+                onClick = onPromoteToCourse,
+                modifier = Modifier.testTag("promote_choice_course"),
+            )
+            PromoteDestinationOptionCard(
+                title = stringResource(R.string.promote_target_deadline_title),
+                subtitle = stringResource(R.string.promote_target_deadline_hint),
+                onClick = onPromoteToDeadline,
+                modifier = Modifier.testTag("promote_choice_deadline"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PromoteDestinationOptionCard(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(ObsidianBackground)
+            .border(1.dp, BorderHairline, RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = AccentIndigo),
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = TextPrimary,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextTertiary,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PromoteCourseSheet(
+    modalState: PromoteCourseModalState,
     onModulesChange: (String) -> Unit,
     onHoursChange: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -235,7 +512,7 @@ fun PromoteYouTubeSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.modal_promote_youtube_title),
+                text = stringResource(R.string.modal_promote_course_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -260,7 +537,7 @@ fun PromoteYouTubeSheet(
                     colors = wishlistFieldColors(),
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("promote_youtube_modules_input"),
+                        .testTag("promote_course_modules_input"),
                 )
                 OutlinedTextField(
                     value = modalState.initialHours,
@@ -290,7 +567,7 @@ fun PromoteYouTubeSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("confirm_promote_youtube_button"),
+                    .testTag("confirm_promote_course_button"),
             ) {
                 Text(stringResource(R.string.action_promote_course))
             }
@@ -300,8 +577,8 @@ fun PromoteYouTubeSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PromoteProjectSheet(
-    modalState: PromoteProjectModalState,
+fun PromoteDeadlineSheet(
+    modalState: PromoteDeadlineModalState,
     onQuickOffsetDays: (Long) -> Unit,
     onDateSelected: (Long) -> Unit,
     onTimeSelected: (Int, Int) -> Unit,
@@ -330,7 +607,7 @@ fun PromoteProjectSheet(
                 .padding(bottom = 24.dp),
         ) {
             Text(
-                text = stringResource(R.string.modal_promote_project_title),
+                text = stringResource(R.string.modal_promote_deadline_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
@@ -452,9 +729,9 @@ fun PromoteProjectSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("confirm_promote_project_button"),
+                    .testTag("confirm_promote_deadline_button"),
             ) {
-                Text(stringResource(R.string.action_promote_project))
+                Text(stringResource(R.string.action_promote_deadline))
             }
         }
     }

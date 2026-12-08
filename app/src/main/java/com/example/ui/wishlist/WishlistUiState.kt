@@ -1,11 +1,9 @@
 package com.example.ui.wishlist
 
-import com.example.data.local.WishlistCategory
-
 data class WishlistItemUi(
     val id: Int,
     val title: String,
-    val category: WishlistCategory,
+    val tag: String,
     val notes: String,
     val linkUrl: String = "",
 )
@@ -14,12 +12,19 @@ data class AddWishlistModalState(
     val isOpen: Boolean = false,
     val editingItemId: Int? = null,
     val title: String = "",
-    val category: WishlistCategory = WishlistCategory.BOOK,
+    val tag: String = "",
+    val isAddingInlineTag: Boolean = false,
+    val inlineTagDraft: String = "",
     val linkUrl: String = "",
     val notes: String = "",
 )
 
-data class PromoteYouTubeModalState(
+data class AddWishlistTagDialogState(
+    val isOpen: Boolean = false,
+    val tagName: String = "",
+)
+
+data class PromoteCourseModalState(
     val itemId: Int = -1,
     val title: String = "",
     val totalModules: String = "12",
@@ -29,7 +34,7 @@ data class PromoteYouTubeModalState(
         get() = itemId > 0
 }
 
-data class PromoteProjectModalState(
+data class PromoteDeadlineModalState(
     val itemId: Int = -1,
     val title: String = "",
     val dueAtEpochMs: Long = System.currentTimeMillis() + 7L * 86_400_000L,
@@ -40,12 +45,16 @@ data class PromoteProjectModalState(
 }
 
 data class WishlistUiState(
-    val wishlistFilter: WishlistCategory? = null,
+    val wishlistFilter: String? = null,
+    val availableTags: List<String> = emptyList(),
     val wishlistItems: List<WishlistItemUi> = emptyList(),
     val totalWishlistCount: Int = 0,
-    val wishlistBooksCount: Int = 0,
-    val wishlistBuildAndCourseCount: Int = 0,
+    val taggedCount: Int = 0,
+    val tagCount: Int = 0,
     val addWishlistModal: AddWishlistModalState = AddWishlistModalState(),
-    val promoteYouTubeModal: PromoteYouTubeModalState = PromoteYouTubeModalState(),
-    val promoteProjectModal: PromoteProjectModalState = PromoteProjectModalState(),
+    val addTagDialog: AddWishlistTagDialogState = AddWishlistTagDialogState(),
+    val tagToDelete: String? = null,
+    val promoteChooserItem: WishlistItemUi? = null,
+    val promoteCourseModal: PromoteCourseModalState = PromoteCourseModalState(),
+    val promoteDeadlineModal: PromoteDeadlineModalState = PromoteDeadlineModalState(),
 )

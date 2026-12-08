@@ -1,8 +1,11 @@
 package com.example
 
+import com.example.data.ai.AiActionCommand
+import com.example.data.ai.AiActionParser
 import com.example.data.ai.AiContextPreprocessor
 import com.example.data.ai.AiContextSnapshot
 import com.example.data.ai.AiDeadlineContext
+import com.example.data.ai.AiWishlistContext
 import com.example.data.local.AppPreferencesSnapshot
 import com.example.data.local.DeadlineCategory
 import com.example.ui.academics.AcademicsUiState
@@ -117,5 +120,48 @@ class NextStepUpdateFeaturesTest {
         assertEquals(2, allState.filteredDeadlines.size)
         assertEquals(listOf(1), activeState.filteredDeadlines.map { it.id })
         assertEquals(listOf(2), doneState.filteredDeadlines.map { it.id })
+    }
+
+    @Test
+    fun `wishlist starts with no prebuilt tags and AI formats tagged and untagged items cleanly`() {
+        val snapshotPrefs = AppPreferencesSnapshot()
+        assertTrue(snapshotPrefs.wishlistTags.isEmpty())
+        assertEquals("", AcademicFormatters.sanitizeWishlistTag(" \u200B none "))
+        assertEquals("Systems", AcademicFormatters.sanitizeWishlistTag("  Systems  "))
+
+        val aiSnapshot = AiContextSnapshot(
+            todayDateKey = "2026-12-07",
+            todayWeekdayName = "Monday",
+            wishlistItems = listOf(
+                AiWishlistContext(id = 1, title = "Build Compiler", tag = "Systems", notes = "LLVM"),
+                AiWishlistContext(id = 2, title = "Sketch UI", tag = "", notes = ""),
+            ),
+        )
+        val md = AiContextPreprocessor.toSortedMarkdown(aiSnapshot)
+        val compact = aiSnapshot.toCompactPromptPayload()
+        assertTrue(md.contains("- [id:1] [Wishlist · Systems] Build Compiler — LLVM"))
+        assertTrue(md.contains("- [id:2] [Wishlist] Sketch UI"))
+        assertTrue(compact.contains("Build Compiler[Systems](LLVM)"))
+        assertTrue(compact.contains("Sketch UI"))
+
+        val parsed = AiActionParser.parseFullResponse(
+            """
+            Done.
+            <<<NEXTSTEP_ACTIONS>>>
+            [
+              {"action":"add_wishlist_item","title":"Read Paper","tag":"Research"},
+              {"action":"add_wishlist_item","title":"Untagged Idea"},
+              {"action":"promote_wishlist_item","id":2,"target":"deadline","due_at":"2026-12-10 18:00"}
+            ]
+            <<<END_NEXTSTEP_ACTIONS>>>
+            """.trimIndent(),
+        )
+        assertEquals(3, parsed.actions.size)
+        val first = parsed.actions[0] as AiActionCommand.AddWishlistItem
+        val second = parsed.actions[1] as AiActionCommand.AddWishlistItem
+        val third = parsed.actions[2] as AiActionCommand.PromoteWishlistItem
+        assertEquals("Research", first.tag)
+        assertEquals("", second.tag)
+        assertEquals("deadline", third.target)
     }
 }

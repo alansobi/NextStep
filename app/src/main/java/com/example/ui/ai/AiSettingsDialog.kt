@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Close
@@ -340,6 +341,42 @@ fun AiSettingsDialog(
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                             color = TextTertiary,
                         )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ObsidianBackground)
+                                .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .testTag("ai_settings_cost_notice_card"),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Payments,
+                                    contentDescription = null,
+                                    tint = AccentAmber,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.ai_settings_cost_notice_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary,
+                                )
+                            }
+                            Text(
+                                text = stringResource(
+                                    R.string.ai_settings_cost_notice_body,
+                                    selectedProviderDraft.displayName,
+                                ),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                                color = TextSecondary,
+                            )
+                        }
                     }
 
                     // 2. Model Mode section (mapped dynamically to active provider)

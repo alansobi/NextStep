@@ -30,7 +30,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -91,9 +94,9 @@ CORE BEHAVIOR:
   - {"action":"delete_exercise","id":N,"name":"...","split_name":"..."}
   - {"action":"log_sleep","hours":7.5,"date":"YYYY-MM-DD | today | yesterday"}
   Wishlist & Trophies:
-  - {"action":"add_wishlist_item","title":"...","category":"BOOK|YOUTUBE_COURSE|BUILD_PROJECT","notes":"...","link_url":"..."}
-  - {"action":"edit_wishlist_item","id":N,"target_title":"...","title":"...","category":"...","notes":"...","link_url":"..."}
-  - {"action":"promote_wishlist_item","id":N,"title":"...","total_modules":10,"due_at":"YYYY-MM-DD HH:mm","alert_days":3}
+  - {"action":"add_wishlist_item","title":"...","tag":"optional custom tag or empty","notes":"...","link_url":"..."}
+  - {"action":"edit_wishlist_item","id":N,"target_title":"...","title":"...","tag":"...","notes":"...","link_url":"..."}
+  - {"action":"promote_wishlist_item","id":N,"title":"...","target":"task|course|deadline","total_modules":10,"due_at":"YYYY-MM-DD HH:mm","alert_days":3}
   - {"action":"delete_wishlist_item","id":N,"title":"..."}
   - {"action":"add_trophy","title":"...","category":"COURSE|ACADEMIC_PROJECT|PHYSIQUE|SKILL","date":"YYYY-MM-DD | today","notes":"..."}
   - {"action":"edit_trophy","id":N,"target_title":"...","title":"...","category":"...","date":"YYYY-MM-DD","notes":"..."}
@@ -136,6 +139,7 @@ data class AiUiState(
     val detectedProviderHint: AiProvider? = null,
     val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
+    val isAiDisclosureDialogOpen: Boolean = false,
 ) {
     val currentApiKeyDraft: String
         get() = providerKeyDrafts[selectedProviderDraft].orEmpty()
@@ -158,6 +162,8 @@ private data class AiChatSessionState(
     val detectedProviderHint: AiProvider? = null,
     val modelTierDraft: AiModelTier = AiModelTier.FAST,
     val noteDraft: String = "",
+    val pendingDisclosurePrompt: String? = null,
+    val pendingDisclosureFromRetry: Boolean = false,
 )
 
 class AiViewModel(
@@ -172,6 +178,22 @@ class AiViewModel(
     private val sessionState = MutableStateFlow(AiChatSessionState())
     private val _feedbackEvents = MutableSharedFlow<AiFeedbackEvent>(extraBufferCapacity = 4)
     val feedbackEvents: SharedFlow<AiFeedbackEvent> = _feedbackEvents.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.preferences
+                .map { it.hasAcceptedPrivacyPolicy }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { accepted ->
+                    if (!accepted) {
+                        activeGenerationJob?.cancel()
+                        activeGenerationJob = null
+                        sessionState.value = AiChatSessionState()
+                    }
+                }
+        }
+    }
 
     val uiState: StateFlow<AiUiState> = combine(
         repository.observeAiContextSnapshot(),
@@ -195,6 +217,7 @@ class AiViewModel(
             detectedProviderHint = chat.detectedProviderHint,
             modelTierDraft = chat.modelTierDraft,
             noteDraft = chat.noteDraft,
+            isAiDisclosureDialogOpen = chat.pendingDisclosurePrompt != null,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -209,20 +232,81 @@ class AiViewModel(
     fun sendMessage() {
         val rawPrompt = sessionState.value.promptDraft.trim()
         if (rawPrompt.isEmpty() || sessionState.value.isGenerating) return
-        dispatchPrompt(userPrompt = rawPrompt, clearDraft = true, appendUserBubble = true)
+        viewModelScope.launch {
+            val prefs = repository.preferences.first()
+            if (!prefs.hasAcceptedAiDataDisclosure) {
+                sessionState.update {
+                    it.copy(
+                        pendingDisclosurePrompt = rawPrompt,
+                        pendingDisclosureFromRetry = false,
+                    )
+                }
+            } else {
+                dispatchPrompt(userPrompt = rawPrompt, clearDraft = true, appendUserBubble = true)
+            }
+        }
     }
 
     fun retryLastFailedMessage() {
         val retryText = sessionState.value.retryPrompt?.trim().orEmpty()
         if (retryText.isEmpty() || sessionState.value.isGenerating) return
-        val lastIsSameUserPrompt = sessionState.value.messages.lastOrNull()?.let {
-            it.role == ChatRole.USER && it.text == retryText
-        } == true
-        dispatchPrompt(
-            userPrompt = retryText,
-            clearDraft = false,
-            appendUserBubble = !lastIsSameUserPrompt,
-        )
+        viewModelScope.launch {
+            val prefs = repository.preferences.first()
+            if (!prefs.hasAcceptedAiDataDisclosure) {
+                sessionState.update {
+                    it.copy(
+                        pendingDisclosurePrompt = retryText,
+                        pendingDisclosureFromRetry = true,
+                    )
+                }
+            } else {
+                val lastIsSameUserPrompt = sessionState.value.messages.lastOrNull()?.let {
+                    it.role == ChatRole.USER && it.text == retryText
+                } == true
+                dispatchPrompt(
+                    userPrompt = retryText,
+                    clearDraft = false,
+                    appendUserBubble = !lastIsSameUserPrompt,
+                )
+            }
+        }
+    }
+
+    fun confirmAiDisclosureAndSend() {
+        val pending = sessionState.value.pendingDisclosurePrompt?.trim().orEmpty()
+        val fromRetry = sessionState.value.pendingDisclosureFromRetry
+        sessionState.update {
+            it.copy(
+                pendingDisclosurePrompt = null,
+                pendingDisclosureFromRetry = false,
+            )
+        }
+        viewModelScope.launch {
+            repository.acceptAiDataDisclosure()
+            if (pending.isNotEmpty() && !sessionState.value.isGenerating) {
+                if (fromRetry) {
+                    val lastIsSameUserPrompt = sessionState.value.messages.lastOrNull()?.let {
+                        it.role == ChatRole.USER && it.text == pending
+                    } == true
+                    dispatchPrompt(
+                        userPrompt = pending,
+                        clearDraft = false,
+                        appendUserBubble = !lastIsSameUserPrompt,
+                    )
+                } else {
+                    dispatchPrompt(userPrompt = pending, clearDraft = true, appendUserBubble = true)
+                }
+            }
+        }
+    }
+
+    fun dismissAiDisclosureDialog() {
+        sessionState.update {
+            it.copy(
+                pendingDisclosurePrompt = null,
+                pendingDisclosureFromRetry = false,
+            )
+        }
     }
 
     fun dismissError() {

@@ -107,4 +107,8 @@ object AcademicFormatters {
         if (cleaned.isEmpty()) return ""
         return if (cleaned.lowercase(Locale.US) in PLACEHOLDER_TAGS) "" else cleaned
     }
+
+    fun sanitizeWishlistTag(raw: String?): String {
+        return sanitizeCourseTag(raw).take(32).trim()
+    }
 }

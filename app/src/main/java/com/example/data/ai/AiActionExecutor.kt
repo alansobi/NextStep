@@ -4,7 +4,6 @@ import com.example.data.local.DailyTaskEntity
 import com.example.data.local.DeadlineEntity
 import com.example.data.local.SelfPacedCourseEntity
 import com.example.data.local.TrophyEntity
-import com.example.data.local.WishlistCategory
 import com.example.data.local.WishlistItemEntity
 import com.example.data.local.WorkoutExerciseEntity
 import com.example.data.local.WorkoutSplitEntity
@@ -314,7 +313,7 @@ class AiActionExecutor(
                 is AiActionCommand.AddWishlistItem -> {
                     repository.addWishlistItem(
                         title = action.title,
-                        category = action.category,
+                        tag = action.tag,
                         notes = action.notes,
                         linkUrl = action.linkUrl,
                     )
@@ -325,10 +324,10 @@ class AiActionExecutor(
                     val existing = resolveWishlistItem(id = action.id, title = action.targetTitle ?: action.newTitle)
                     if (existing != null) {
                         val title = action.newTitle?.trim()?.takeIf { it.isNotEmpty() } ?: existing.title
-                        val cat = action.category ?: WishlistCategory.fromStorage(existing.category)
+                        val tag = action.tag ?: existing.category
                         val notes = action.notes?.trim() ?: existing.notes
                         val link = action.linkUrl?.trim() ?: existing.linkUrl
-                        repository.updateWishlistItem(existing.id, title, cat, notes, link)
+                        repository.updateWishlistItem(existing.id, title, tag, notes, link)
                         applied.add("Updated Wishlist item: $title")
                     } else {
                         warnings.add("Wishlist item not found: ${action.targetTitle ?: action.newTitle ?: "#${action.id}"}")
@@ -338,29 +337,32 @@ class AiActionExecutor(
                 is AiActionCommand.PromoteWishlistItem -> {
                     val existing = resolveWishlistItem(id = action.id, title = action.title)
                     if (existing != null) {
-                        when (WishlistCategory.fromStorage(existing.category)) {
-                            WishlistCategory.BOOK -> {
-                                repository.promoteBookWishlistItem(existing.id)
-                                applied.add("Promoted book to Today's Tasks: ${existing.title}")
-                            }
-
-                            WishlistCategory.YOUTUBE_COURSE -> {
-                                repository.promoteYouTubeWishlistItem(
+                        val targetNorm = action.target?.trim()?.lowercase(Locale.US)
+                        when {
+                            targetNorm in setOf("course", "velocity", "youtube", "self_paced") ||
+                                (targetNorm == null && action.totalModules != null) -> {
+                                repository.promoteWishlistItemToCourse(
                                     itemId = existing.id,
-                                    totalModules = action.totalModules,
+                                    totalModules = action.totalModules ?: 10,
                                     initialHoursLogged = 0.0,
                                 )
-                                applied.add("Promoted course to Academics: ${existing.title}")
+                                applied.add("Promoted to Self-Paced Velocity: ${existing.title}")
                             }
 
-                            WishlistCategory.BUILD_PROJECT -> {
+                            targetNorm in setOf("deadline", "strict_deadline", "deadlines", "project") ||
+                                (targetNorm == null && !action.dueAt.isNullOrBlank()) -> {
                                 val dueMs = parseDueDateTimeMs(action.dueAt) ?: defaultDeadlineDueMs(daysAhead = 14)
-                                repository.promoteBuildProjectWishlistItem(
+                                repository.promoteWishlistItemToDeadline(
                                     itemId = existing.id,
                                     dueAtEpochMs = dueMs,
                                     alertLeadTimeDays = action.alertDays,
                                 )
-                                applied.add("Promoted project to Deadlines: ${existing.title}")
+                                applied.add("Scheduled in Strict Deadlines: ${existing.title}")
+                            }
+
+                            else -> {
+                                repository.promoteWishlistItemToTask(existing.id)
+                                applied.add("Promoted to Today's Tasks: ${existing.title}")
                             }
                         }
                     } else {

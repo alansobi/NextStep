@@ -40,12 +40,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -53,6 +56,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -392,6 +396,14 @@ fun AiScreen(
             onClearNote = viewModel::clearNoteDraft,
             onDismiss = viewModel::closeSettingsDialog,
             onSave = viewModel::saveSettings,
+        )
+    }
+
+    if (uiState.isAiDisclosureDialogOpen) {
+        AiDataDisclosureDialog(
+            providerName = uiState.activeProvider.displayName,
+            onConfirm = viewModel::confirmAiDisclosureAndSend,
+            onDismiss = viewModel::dismissAiDisclosureDialog,
         )
     }
 }
@@ -1170,4 +1182,85 @@ private fun AiChatComposer(
             )
         }
     }
+}
+
+@Composable
+private fun AiDataDisclosureDialog(
+    providerName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ElevatedSurface,
+        titleContentColor = TextPrimary,
+        textContentColor = TextSecondary,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.testTag("ai_disclosure_dialog"),
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = AccentIndigoLight,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.ai_disclosure_dialog_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_disclosure_dialog_provider, providerName),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AccentAmber,
+                )
+                Text(
+                    text = stringResource(R.string.ai_disclosure_dialog_body, providerName),
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                    color = TextSecondary,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("ai_disclosure_cancel_button"),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_disclosure_dialog_cancel),
+                    color = TextSecondary,
+                )
+            }
+        },
+        confirmButton = {
+            OutlinedButton(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, AccentIndigo),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = AccentIndigoMuted,
+                    contentColor = TextPrimary,
+                ),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("ai_disclosure_confirm_button"),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_disclosure_dialog_confirm),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+    )
 }

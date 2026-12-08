@@ -217,16 +217,25 @@
     <string name="cd_log_milestone">Log milestone</string>
     <string name="cd_add_wishlist">Add wishlist item</string>
     <string name="vault_empty_trophies">No milestones archived yet. Graduate a course in Academics or tap + above.</string>
-    <string name="vault_empty_wishlist">Your backlog queue is empty. Tap + above to queue a book, course, or build project.</string>
+    <string name="vault_empty_wishlist">Your backlog queue is empty. Tap + above to save an idea, resource, or goal.</string>
     <string name="trophy_cat_course">Course</string>
     <string name="trophy_cat_project">Academic Project</string>
     <string name="trophy_cat_physique">Physique</string>
     <string name="trophy_cat_skill">Skill</string>
     <string name="trophy_verified_badge">VERIFIED</string>
     <string name="wishlist_filter_all">All</string>
-    <string name="wishlist_cat_book">Book</string>
-    <string name="wishlist_cat_youtube">YouTube Course</string>
-    <string name="wishlist_cat_project">Build Project</string>
+    <string name="wishlist_add_tag">+ Tag</string>
+    <string name="wishlist_no_tag">No Tag</string>
+    <string name="wishlist_field_tag">Tag (Optional)</string>
+    <string name="wishlist_dialog_add_tag_title">New Wishlist Tag</string>
+    <string name="wishlist_field_tag_name">Tag Name</string>
+    <string name="wishlist_placeholder_tag">e.g. Reading, Hardware, Skill</string>
+    <string name="wishlist_action_create_tag">Add Tag</string>
+    <string name="wishlist_dialog_remove_tag_title">Remove \"%1$s\" Tag?</string>
+    <string name="wishlist_dialog_remove_tag_message">Items using this tag will remain in your Wishlist as untagged.</string>
+    <string name="wishlist_action_remove_tag">Remove</string>
+    <string name="cd_add_wishlist_tag">Add wishlist tag</string>
+    <string name="cd_remove_wishlist_tag">Remove %1$s tag</string>
     <string name="wishlist_promote_button">Promote to Active</string>
     <string name="cd_delete_trophy">Delete milestone</string>
     <string name="cd_delete_wishlist">Delete wishlist item</string>
@@ -254,16 +263,24 @@
     <string name="action_save_wishlist">Add to Queue</string>
     <string name="action_save_changes">Save Changes</string>
 
-    <string name="modal_promote_youtube_title">Promote to Self-Paced Velocity</string>
-    <string name="modal_promote_project_title">Schedule Build Project</string>
+    <string name="modal_promote_choose_title">Promote to Active</string>
+    <string name="modal_promote_choose_subtitle">Choose where to move this item:</string>
+    <string name="promote_target_today_title">Today\u0027s Tasks</string>
+    <string name="promote_target_today_hint">Add directly to today\u0027s checklist</string>
+    <string name="promote_target_velocity_title">Self-Paced Velocity</string>
+    <string name="promote_target_velocity_hint">Track modules and study hours</string>
+    <string name="promote_target_deadline_title">Strict Deadlines</string>
+    <string name="promote_target_deadline_hint">Schedule a target date and alert</string>
+    <string name="modal_promote_course_title">Promote to Self-Paced Velocity</string>
+    <string name="modal_promote_deadline_title">Schedule Strict Deadline</string>
     <string name="promote_target_due">Target Completion Date &amp; Time</string>
     <string name="preset_14d">+14d</string>
     <string name="action_promote_course">Move to Velocity</string>
-    <string name="action_promote_project">Add to Strict Deadlines</string>
+    <string name="action_promote_deadline">Add to Strict Deadlines</string>
 
-    <string name="feedback_promoted_book">Added \"Read: %1$s\" to Today\u0027s Tasks</string>
-    <string name="feedback_promoted_youtube">Moved \"%1$s\" to Self-Paced Velocity</string>
-    <string name="feedback_promoted_project">Scheduled \"%1$s\" in Strict Deadlines</string>
+    <string name="feedback_promoted_today">Added \"%1$s\" to Today\u0027s Tasks</string>
+    <string name="feedback_promoted_course">Moved \"%1$s\" to Self-Paced Velocity</string>
+    <string name="feedback_promoted_deadline">Scheduled \"%1$s\" in Strict Deadlines</string>
     <string name="feedback_archived_trophy">Archived \"%1$s\" to Trophy Room</string>
     <string name="feedback_sleep_logged">Logged %1$s sleep</string>
     <string name="feedback_split_deleted">Deleted \"%1$s\" split</string>
@@ -294,8 +311,8 @@
     <string name="vault_stat_automated">AUTO-LOGGED</string>
     <string name="vault_stat_manual">MANUAL</string>
     <string name="vault_stat_queued">QUEUED</string>
-    <string name="vault_stat_courses_projects">BUILD &amp; VIDEO</string>
-    <string name="vault_stat_books">BOOKS</string>
+    <string name="vault_stat_tagged">TAGGED</string>
+    <string name="vault_stat_tags">TAGS</string>
 
     <!-- Fitness Split Weekday Allocation & Long-Press Delete -->
     <string name="fitness_schedule_title">WEEKLY SPLIT ALLOCATION</string>
@@ -348,4 +365,68 @@
     <string name="recycle_stat_expiring">EXPIRING &lt;48H</string>
     <string name="recycle_stat_window">RETENTION</string>
     <string name="recycle_stat_window_value">7 Days</string>
+
+    <!-- Legal, Privacy Policy & Cookie / BYOK Disclosures -->
+    <string name="drawer_section_legal">LEGAL &amp; PRIVACY</string>
+    <string name="drawer_item_privacy_policy">Privacy &amp; Policy</string>
+    <string name="drawer_item_privacy_policy_hint">No cookies · BYOK terms &amp; data controls</string>
+
+    <string name="privacy_gate_badge">WELCOME · PRIVACY &amp; TERMS</string>
+    <string name="privacy_gate_title">Privacy &amp; Data Safety</string>
+    <string name="privacy_gate_subtitle">Review how NextStep keeps your workspace private on this device before continuing.</string>
+    <string name="privacy_gate_footer_note">By tapping Agree &amp; Continue, you confirm local-only storage, zero-cookie handling, and BYOK AI provider terms.</string>
+    <string name="privacy_gate_agree_action">Agree &amp; Continue</string>
+    <string name="privacy_gate_erased_notice">All local data and saved API keys have been permanently erased.</string>
+
+    <string name="privacy_screen_title">Privacy &amp; Policy</string>
+    <string name="privacy_screen_subtitle">DATA SAFETY · IDEAL_KNIGHT</string>
+    <string name="privacy_meta_creator_label">DEVELOPER</string>
+    <string name="privacy_meta_creator_value">Ideal_Knight</string>
+    <string name="privacy_meta_contact_label">CONTACT</string>
+    <string name="privacy_meta_contact_value">idealknight.dev@gmail.com</string>
+    <string name="privacy_meta_version_label">POLICY</string>
+    <string name="privacy_meta_version_value">v1.0 · Android Only</string>
+    <string name="privacy_copy_email">Copy Email</string>
+    <string name="feedback_email_copied">Copied idealknight.dev@gmail.com</string>
+
+    <string name="privacy_sec_local_title">1. Local-Only Storage &amp; No Account Login</string>
+    <string name="privacy_sec_local_body">NextStep is an Android-only, offline-first personal productivity app with no iOS counterpart and no user account or sign-in system. Your tasks, deadlines, courses, workouts, sleep logs, optional water logs, trophies, wishlist items, and Recycle Bin records stay locally on your device. Developer Ideal_Knight does not operate user databases, cloud sync servers, or remote backups of your data.</string>
+
+    <string name="privacy_sec_cookies_title">2. Cookies, Analytics &amp; Tracking</string>
+    <string name="privacy_sec_cookies_body">NextStep uses zero HTTP cookies, zero embedded WebViews, zero advertising SDKs, and zero third-party analytics or behavioral tracking tools. Outgoing network requests explicitly block cookies (NO_COOKIES). Only essential on-device storage (local database and app preferences) is used to remember your settings and workspace state.</string>
+
+    <string name="privacy_sec_ai_cost_title">3. Optional BYOK AI &amp; Provider Costs</string>
+    <string name="privacy_sec_ai_cost_body">AI chat is optional and Bring-Your-Own-Key (BYOK). You provide your own API key for a supported provider (Gemini, OpenAI, OpenRouter, Groq, or Anthropic). NextStep never charges AI fees, but requests sent using your key run on your chosen provider account and may incur token or usage charges under that provider\u0027s pricing and billing terms.</string>
+
+    <string name="privacy_sec_ai_data_title">4. Data Sent During AI Requests</string>
+    <string name="privacy_sec_ai_data_body">No data leaves your device until you actively send an AI message. Each AI request sends your prompt, recent in-session chat turns, your optional Preferences Note, and active workspace items (tasks, deadlines, courses, workouts, sleep, trophies, wishlist, plus hydration only when Water Tracking is toggled on) over encrypted HTTPS directly to your selected provider. Recycle Bin items are never transmitted. Provider privacy and retention policies govern how your provider handles API traffic.</string>
+
+    <string name="privacy_sec_security_title">5. API Key Protection &amp; Backups</string>
+    <string name="privacy_sec_security_body">Saved AI provider keys are encrypted on-device via Android Keystore (AES-GCM), excluded from Android OS cloud auto-backup and device transfer, and omitted from manual local JSON Backup Export files. You remain in complete control of local backups and can clear keys or erase all app data at any time below.</string>
+
+    <string name="privacy_sec_contact_title">6. Contact &amp; Support</string>
+    <string name="privacy_sec_contact_body">For privacy questions, Play Store compliance inquiries, or support, contact developer Ideal_Knight at idealknight.dev@gmail.com.</string>
+
+    <string name="privacy_controls_section">DATA &amp; KEY CONTROLS</string>
+    <string name="privacy_clear_keys_title">Clear Saved API Keys</string>
+    <string name="privacy_clear_keys_active">%1$d provider key(s) stored encrypted on device</string>
+    <string name="privacy_clear_keys_empty">No AI provider keys currently saved</string>
+    <string name="privacy_clear_keys_action">Clear Keys</string>
+    <string name="feedback_api_keys_cleared">Saved API keys cleared</string>
+
+    <string name="privacy_erase_all_title">Erase All Local Data</string>
+    <string name="privacy_erase_all_hint">Permanently deletes all local tasks, academics, workouts, sleep/water logs, saved items, trophies, bin items, preferences, and API keys.</string>
+    <string name="privacy_erase_all_action">Erase Everything</string>
+    <string name="privacy_erase_dialog_title">Erase All Local Data?</string>
+    <string name="privacy_erase_dialog_message">This permanently deletes every local record, Recycle Bin item, preference, consent record, and saved AI API key from this device. Export a local JSON backup first if you want to keep your workspace.</string>
+    <string name="privacy_erase_dialog_confirm">Erase Everything</string>
+
+    <!-- AI Cost & First-Chat Disclosure -->
+    <string name="ai_settings_cost_notice_title">BYOK Cost &amp; Data Handling</string>
+    <string name="ai_settings_cost_notice_body">Requests go directly over HTTPS to %1$s using your own API key with zero cookies. Usage charges, rate limits, and retention depend on your %1$s account plan. Active workspace items (excluding Recycle Bin; hydration only if enabled) are sent as context.</string>
+    <string name="ai_disclosure_dialog_title">Before Sending Your First AI Chat</string>
+    <string name="ai_disclosure_dialog_provider">Provider: %1$s · Direct HTTPS (No Cookies)</string>
+    <string name="ai_disclosure_dialog_body">NextStep uses your own API key to send this prompt, recent chat turns, your optional Preferences Note, and active workspace context (tasks, deadlines, courses, workouts, sleep, trophies, wishlist, plus hydration only if enabled; Recycle Bin is excluded) directly to your selected AI provider.\n\nProvider token fees, billing, and data handling are governed by your %1$s account terms.</string>
+    <string name="ai_disclosure_dialog_confirm">Understand &amp; Send</string>
+    <string name="ai_disclosure_dialog_cancel">Cancel</string>
 </resources>

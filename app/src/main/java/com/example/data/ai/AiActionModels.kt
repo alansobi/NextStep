@@ -2,7 +2,6 @@ package com.example.data.ai
 
 import com.example.data.local.DeadlineCategory
 import com.example.data.local.TrophyCategory
-import com.example.data.local.WishlistCategory
 
 const val ACTION_BLOCK_START = "<<<NEXTSTEP_ACTIONS>>>"
 const val ACTION_BLOCK_END = "<<<END_NEXTSTEP_ACTIONS>>>"
@@ -153,7 +152,7 @@ sealed interface AiActionCommand {
     // Vault & Goals: Wishlist
     data class AddWishlistItem(
         val title: String,
-        val category: WishlistCategory = WishlistCategory.BOOK,
+        val tag: String = "",
         val notes: String = "",
         val linkUrl: String = "",
     ) : AiActionCommand
@@ -162,7 +161,7 @@ sealed interface AiActionCommand {
         val id: Int? = null,
         val targetTitle: String? = null,
         val newTitle: String? = null,
-        val category: WishlistCategory? = null,
+        val tag: String? = null,
         val notes: String? = null,
         val linkUrl: String? = null,
     ) : AiActionCommand
@@ -170,7 +169,8 @@ sealed interface AiActionCommand {
     data class PromoteWishlistItem(
         val id: Int? = null,
         val title: String? = null,
-        val totalModules: Int = 10,
+        val target: String? = null,
+        val totalModules: Int? = null,
         val dueAt: String? = null,
         val alertDays: Int = 3,
     ) : AiActionCommand

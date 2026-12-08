@@ -232,10 +232,14 @@ object AiContextPreprocessor {
             .mapNotNull { item ->
                 val title = item.title.trim()
                 if (title.isEmpty()) null
-                else item.copy(title = title, notes = item.notes.trim())
+                else item.copy(
+                    title = title,
+                    tag = item.tag.trim(),
+                    notes = item.notes.trim(),
+                )
             }
             .distinctBy { it.id }
-            .sortedWith(compareBy<AiWishlistContext> { it.category.name }.thenBy { it.title.lowercase(Locale.US) })
+            .sortedWith(compareBy<AiWishlistContext> { it.tag.lowercase(Locale.US) }.thenBy { it.title.lowercase(Locale.US) })
 
         val cleanedTrophies = snapshot.trophies
             .mapNotNull { trophy ->
@@ -251,8 +255,8 @@ object AiContextPreprocessor {
             appendLine("## Goals & Backlog")
             cleanedWishlist.forEach { w ->
                 val notePart = if (w.notes.isNotEmpty()) " — ${w.notes}" else ""
-                val cat = w.category.name.lowercase(Locale.US).replace('_', ' ')
-                appendLine("- [id:${w.id}] [Wishlist · $cat] ${w.title}$notePart")
+                val prefix = if (w.tag.isNotEmpty()) "[Wishlist · ${w.tag}]" else "[Wishlist]"
+                appendLine("- [id:${w.id}] $prefix ${w.title}$notePart")
             }
             cleanedTrophies.forEach { t ->
                 val cat = t.category.name.lowercase(Locale.US).replace('_', ' ')
